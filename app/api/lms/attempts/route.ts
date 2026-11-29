@@ -95,7 +95,7 @@ export async function POST(request: Request) {
 
   const { data: assessmentData, error: assessmentError } = await supabaseAdmin
     .from('assessments')
-    .select('id,max_attempts')
+    .select('id,course_id,max_attempts')
     .eq('id', assessment_id)
     .maybeSingle();
 
@@ -170,18 +170,28 @@ export async function POST(request: Request) {
       };
     });
 
+  const { data: enrollmentData } = await supabaseAdmin
+    .from('enrollments')
+    .select('id')
+    .eq('user_id', effectiveUserId)
+    .eq('course_id', assessmentData.course_id)
+    .maybeSingle();
+
   const score = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : null;
   const status = allAutoGraded ? 'graded' : 'submitted';
+  const nowIso = new Date().toISOString();
 
   const { data: attemptData, error: attemptError } = await supabaseAdmin.from('attempts').insert({
     assessment_id,
     user_id: effectiveUserId,
+    enrollment_id: enrollmentData?.id ?? null,
     status,
     score,
     metadata: { total_points: totalPoints, earned_points: earnedPoints },
-    started_at: new Date().toISOString(),
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
+    started_at: nowIso,
+    submitted_at: nowIso,
+    created_at: nowIso,
+    updated_at: nowIso
   }).select().single();
 
   if (attemptError || !attemptData) {

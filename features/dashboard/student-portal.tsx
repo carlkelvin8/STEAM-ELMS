@@ -5,6 +5,8 @@ import { Award, BookOpen, ClipboardCheck, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
+import { AssessmentPlayer } from '@/features/dashboard/assessment-player';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import {
   fetchLearningHistory,
@@ -65,6 +67,7 @@ export function StudentPortal() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeAction, setActiveAction] = useState<{ title: string; detail: string } | null>(null);
+  const [activeAssessment, setActiveAssessment] = useState<{ id: string; title: string } | null>(null);
   const userId = session?.user.id ?? 'current-user';
 
   useEffect(() => {
@@ -334,12 +337,7 @@ export function StudentPortal() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
-                          setActiveAction({
-                            title: `Assessment: ${assessment.title}`,
-                            detail: `${assessment.course} · ${assessment.type} · Due ${assessment.dueDate}`
-                          })
-                        }
+                        onClick={() => setActiveAssessment({ id: assessment.id, title: assessment.title })}
                       >
                         Open assessment
                       </Button>
@@ -421,6 +419,15 @@ export function StudentPortal() {
           </Card>
         </div>
       </div>
+      <Dialog
+        open={Boolean(activeAssessment)}
+        onOpenChange={(open) => {
+          if (!open) setActiveAssessment(null);
+        }}
+        title={activeAssessment?.title ?? 'Assessment'}
+      >
+        {activeAssessment ? <AssessmentPlayer assessmentId={activeAssessment.id} userId={userId} /> : null}
+      </Dialog>
     </div>
   );
 }

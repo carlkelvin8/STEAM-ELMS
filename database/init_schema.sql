@@ -185,9 +185,12 @@ CREATE TABLE IF NOT EXISTS assessments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   course_id uuid NOT NULL,
   lesson_id uuid,
+  created_by uuid,
   title text NOT NULL,
   description text,
   assessment_type assessment_type NOT NULL DEFAULT 'quiz',
+  due_date timestamp with time zone,
+  status course_status NOT NULL DEFAULT 'draft',
   passing_score numeric(5,2) DEFAULT 0,
   max_attempts int DEFAULT 1,
   duration_minutes int,
@@ -196,12 +199,13 @@ CREATE TABLE IF NOT EXISTS assessments (
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE,
-  FOREIGN KEY (lesson_id) REFERENCES lessons (id) ON DELETE SET NULL
+  FOREIGN KEY (lesson_id) REFERENCES lessons (id) ON DELETE SET NULL,
+  FOREIGN KEY (created_by) REFERENCES app_users (id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS questions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  assessment_id uuid NOT NULL,
+  assessment_id uuid,
   question_type question_type NOT NULL,
   prompt text NOT NULL,
   choices jsonb,
@@ -217,7 +221,8 @@ CREATE TABLE IF NOT EXISTS questions (
 CREATE TABLE IF NOT EXISTS attempts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   assessment_id uuid NOT NULL,
-  enrollment_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  enrollment_id uuid,
   started_at timestamp with time zone NOT NULL DEFAULT now(),
   submitted_at timestamp with time zone,
   status attempt_status NOT NULL DEFAULT 'in_progress',
@@ -226,7 +231,8 @@ CREATE TABLE IF NOT EXISTS attempts (
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   FOREIGN KEY (assessment_id) REFERENCES assessments (id) ON DELETE CASCADE,
-  FOREIGN KEY (enrollment_id) REFERENCES enrollments (id) ON DELETE CASCADE
+  FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE,
+  FOREIGN KEY (enrollment_id) REFERENCES enrollments (id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS answers (
