@@ -1,0 +1,149 @@
+import type { Assessment, Attempt, Question, QuestionType, AssessmentType } from '@/database/schema';
+
+export type AssessmentPayload = {
+  title: string;
+  course_id: string;
+  assessment_type: AssessmentType;
+  due_date: string;
+  max_attempts: number;
+  passing_score?: number;
+  published: boolean;
+  created_by: string;
+  metadata?: Record<string, unknown>;
+};
+
+export type QuestionPayload = {
+  assessment_id?: string;
+  prompt: string;
+  question_type: QuestionType;
+  choices?: string[];
+  correct_answer?: string | string[] | boolean;
+  points: number;
+  bank?: string;
+  position: number;
+  metadata?: Record<string, unknown>;
+};
+
+export type AttemptPayload = {
+  assessment_id: string;
+  user_id: string;
+  answers: Array<{
+    question_id: string;
+    response: string | string[] | boolean;
+  }>;
+};
+
+export type ManualGradePayload = {
+  attempt_id: string;
+  score: number;
+  feedback?: string;
+  status: 'graded' | 'returned';
+};
+
+export type QuestionBankSummary = {
+  name: string;
+  questions: number;
+};
+
+export async function fetchAssessments(userId?: string): Promise<Assessment[]> {
+  const search = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+  const response = await fetch(`/api/lms/assessments${search}`);
+  if (!response.ok) {
+    throw new Error('Unable to fetch assessments');
+  }
+  return response.json();
+}
+
+export async function fetchAssessmentDetails(assessmentId: string): Promise<Assessment> {
+  const response = await fetch(`/api/lms/assessments?assessment_id=${encodeURIComponent(assessmentId)}`);
+  if (!response.ok) {
+    throw new Error('Unable to load assessment details');
+  }
+  return response.json().then((data) => data[0]);
+}
+
+export async function createAssessment(payload: AssessmentPayload): Promise<Assessment> {
+  const response = await fetch('/api/lms/assessments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to create assessment');
+  }
+
+  return response.json();
+}
+
+export async function fetchQuestions(assessmentId?: string, bank?: string): Promise<Question[]> {
+  const params = new URLSearchParams();
+  if (assessmentId) params.append('assessment_id', assessmentId);
+  if (bank) params.append('bank', bank);
+  const response = await fetch(`/api/lms/questions?${params.toString()}`);
+  if (!response.ok) {
+    throw new Error('Unable to load questions');
+  }
+  return response.json();
+}
+
+export async function createQuestion(payload: QuestionPayload): Promise<Question> {
+  const response = await fetch('/api/lms/questions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to create question');
+  }
+  return response.json();
+}
+
+export async function submitAttempt(payload: AttemptPayload): Promise<Attempt> {
+  const response = await fetch('/api/lms/attempts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to submit attempt');
+  }
+
+  return response.json();
+}
+
+export async function fetchAttempts(userId?: string, assessmentId?: string): Promise<Attempt[]> {
+  const params = new URLSearchParams();
+  if (userId) params.append('user_id', userId);
+  if (assessmentId) params.append('assessment_id', assessmentId);
+  const response = await fetch(`/api/lms/attempts?${params.toString()}`);
+  if (!response.ok) {
+    throw new Error('Unable to fetch attempts');
+  }
+  return response.json();
+}
+
+export async function gradeAttempt(payload: ManualGradePayload): Promise<Attempt> {
+  const response = await fetch('/api/lms/attempts', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to grade attempt');
+  }
+  return response.json();
+}
+
+export async function fetchQuestionBanks(): Promise<QuestionBankSummary[]> {
+  const response = await fetch('/api/lms/questions?bank_only=true');
+  if (!response.ok) {
+    throw new Error('Unable to fetch question banks');
+  }
+  return response.json();
+}
