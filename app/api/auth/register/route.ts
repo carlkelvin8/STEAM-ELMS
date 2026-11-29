@@ -1,0 +1,68 @@
+import { NextResponse } from 'next/server';
+import { parseJsonBody } from '@/lib/apiAuth';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+
+export async function POST(request: Request) {
+  const parsed = await parseJsonBody<{
+    email: string;
+    password: string;
+    firstName: string;
+    lastName: string;
+    role: 'student' | 'instructor';
+  }>(request);
+  if (parsed.error) return parsed.error;
+
+  const { email, password, firstName, lastName, role } = parsed.data;
+
+  if (!email || !password || !firstName || !lastName) {
+    return NextResponse.json({ message: 'Missing required registration fields.' }, { status: 400 });
+  }
+
+  if (password.length < 8) {
+    return NextResponse.json({ message: 'Password must be at least 8 characters long.' }, { status: 400 });
+  }
+
+  const allowedRole = role === 'instructor' ? 'instructor' : 'student';
+
+  const { data: userData, error: createError } = await supabaseAdmin.auth.admin.createUser({
+    email,
+    password,
+    user_metadata: {
+      first_name: firstName,
+      last_name: lastName,
+      role: allowedRole
+    }
+  });
+
+  if (createError || !userData.user) {
+    return NextResponse.json({ message: createError?.message || 'Unable to create user.' }, { status: 500 });
+  }
+
+  const userId = userData.user.id;
+
+  const { error: appUserError } = await supabaseAdmin.from('app_users').insert({
+    id: userId,
+    email
+  });
+
+  if (appUserError) {
+    await supabaseAdmin.auth.admin.deleteUser(userId);
+    return NextResponse.json({ message: appUserError.message }, { status: 500 });
+  }
+
+  const { error: profileError } = await supabaseAdmin.from('profiles').insert({
+    user_id: userId,
+    first_name: firstName,
+    last_name: lastName,
+    display_name: `${firstName} ${lastName}`,
+    role: allowedRole
+  });
+
+  if (profileError) {
+    await supabaseAdmin.from('app_users').delete().eq('id', userId);
+    await supabaseAdmin.auth.admin.deleteUser(userId);
+    return NextResponse.json({ message: profileError.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ message: 'Registration successful. Check your email to verify your account.' }, { status: 201 });
+}
