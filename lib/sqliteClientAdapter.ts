@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { getSqliteDb, hashPassword } from '@/lib/sqliteDb';
+import { getSqliteDb, hashPassword } from './sqliteDb.ts';
 import type { SessionPayload } from '@/lib/sessionToken';
 
 const JSON_COLUMNS = new Set([
