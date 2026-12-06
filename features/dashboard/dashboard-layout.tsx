@@ -20,6 +20,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlayCircle,
   Presentation,
   Settings2,
@@ -163,6 +165,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/dashboard';
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
@@ -173,10 +176,22 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       setNotificationsRead(localStorage.getItem('sf_notifications_read') === 'true');
+      setSidebarCollapsed(localStorage.getItem('sf_sidebar_collapsed') === 'true');
     } catch {
       setNotificationsRead(false);
+      setSidebarCollapsed(false);
     }
   }, []);
+
+  const toggleDesktopSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('sf_sidebar_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const profileRef = useDismiss(profileOpen, () => setProfileOpen(false));
   const notificationsRef = useDismiss(notificationsOpen, () => setNotificationsOpen(false));
@@ -274,7 +289,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="app-shell">
+    <div className={cn('app-shell', sidebarCollapsed && 'is-collapsed')}>
       <aside className={cn('sidebar', sidebarOpen && 'is-open')} aria-label="Sidebar">
         <div className="sidebar__head">
           <Brand href="/" subtitle="Learning Platform" />
@@ -373,6 +388,16 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <div className="ws-header__row">
             <button type="button" className="btn-icon d-lg-none" aria-label="Open menu" onClick={() => setSidebarOpen(true)}>
               <Menu size={16} />
+            </button>
+            <button
+              type="button"
+              className="btn-icon d-none d-lg-inline-flex"
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={toggleDesktopSidebar}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             </button>
 
             <div className="ws-title">
