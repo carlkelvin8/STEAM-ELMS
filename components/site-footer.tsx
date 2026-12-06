@@ -136,7 +136,7 @@ export function SiteFooter() {
   const currentYear = new Date().getFullYear();
   const activeUpdate = CAMPUS_UPDATES[activeUpdateIndex];
 
-  const handleBackToTop = (event: MouseEvent<HTMLAnchorElement>) => {
+  const handleBackToTop = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -308,8 +308,8 @@ export function SiteFooter() {
             </span>
           </div>
 
-          <a
-            href="#"
+          <button
+            type="button"
             onClick={handleBackToTop}
             className="sf-footer-v2__top-btn"
             aria-label="Back to top"
@@ -318,7 +318,7 @@ export function SiteFooter() {
             <span className="sf-footer-v2__top-icon" aria-hidden="true">
               <ArrowUp size={13} />
             </span>
-          </a>
+          </button>
         </div>
       </div>
 

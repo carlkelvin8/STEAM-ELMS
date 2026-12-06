@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { signOut } from '@/services/authService';
@@ -33,6 +34,16 @@ export default function LogoutPage() {
           {status === 'Signing out…' ? <span className="spinner" /> : null}
           {status}
         </p>
+        {status !== 'Signing out…' ? (
+          <div className="mt-4 d-flex justify-content-center gap-2">
+            <Link href="/login" className="btn btn-primary btn-sm">
+              Go to Sign in
+            </Link>
+            <Link href="/" className="btn btn-outline-secondary btn-sm">
+              Home
+            </Link>
+          </div>
+        ) : null}
       </div>
     </div>
   );

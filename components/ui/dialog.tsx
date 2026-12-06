@@ -13,6 +13,7 @@ interface DialogProps {
 
 export function Dialog({ open, title, description, onOpenChange, children }: DialogProps) {
   const [mounted, setMounted] = React.useState(false);
+  const titleId = React.useId();
 
   React.useEffect(() => {
     setMounted(true);
@@ -45,6 +46,7 @@ export function Dialog({ open, title, description, onOpenChange, children }: Dia
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onOpenChange(false);
@@ -54,7 +56,7 @@ export function Dialog({ open, title, description, onOpenChange, children }: Dia
       <div className="modal-dialog modal-lg modal-dialog-centered" role="document">
         <div className="modal-content">
           <div className="modal-header">
-            <h5 className="modal-title fw-bold">{title}</h5>
+            <h5 id={titleId} className="modal-title fw-bold">{title}</h5>
             <button type="button" className="btn-close" aria-label="Close" onClick={() => onOpenChange(false)} />
           </div>
           {description ? <div className="modal-body pb-0"><p className="small text-muted mb-0">{description}</p></div> : null}

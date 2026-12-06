@@ -544,7 +544,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   </button>
 
                   {notificationsOpen ? (
-                    <div className="popover-panel ws-popover" style={{ width: 356 }} role="dialog" aria-label="Notifications">
+                    <div className="popover-panel ws-popover" style={{ width: 356, maxWidth: 'calc(100vw - 1.5rem)' }} role="dialog" aria-label="Notifications">
                       <div className="popover-panel__head">
                         <div className="d-flex align-items-center gap-2">
                           <span className="fw-semibold text-strong small">Notifications</span>
