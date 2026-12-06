@@ -504,6 +504,7 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
       <AnnouncementsPanel
         canPost={role === 'instructor' || role === 'administrator'}
         currentUserId={userId}
+        currentUserRole={role}
       />
 
       {showPortal && role === 'student' ? <StudentPortal /> : null}
