@@ -1,8 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { FALLBACK_REPLY, getBotReply } from '../lib/chatbotIntents.ts';
+import { FALLBACK_REPLY, getBotReply, INTENT_RULES } from '../lib/chatbotIntents.ts';
 
 describe('chatbotIntents', () => {
+  it('contains no markdown asterisks in any bot reply', () => {
+    assert.ok(!FALLBACK_REPLY.includes('*'));
+    for (const rule of INTENT_RULES) {
+      assert.ok(!rule.reply.includes('*'), `Unexpected asterisk in reply: ${rule.reply}`);
+    }
+  });
   it('returns password reset instructions instead of demo accounts', () => {
     const reply = getBotReply('How do I reset my password?');
     assert.ok(reply.includes('/reset-password'));
