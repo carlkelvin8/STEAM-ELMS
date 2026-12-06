@@ -31,6 +31,11 @@ import {
   type ShapeId,
   type Vec3
 } from '@/features/ar/ar-data';
+import {
+  drawRealisticPlanet,
+  drawRealisticSun,
+  drawSpaceBackdrop
+} from '@/features/ar/solar-renderer';
 
 type PolyRenderMode = 'solid' | 'xray' | 'wireframe';
 
@@ -68,13 +73,7 @@ const LABS: Array<{
   }
 ];
 
-// Deterministic starfield & asteroid belt for zero-flicker rendering
-const STARS = Array.from({ length: 70 }, (_, i) => ({
-  x: ((i * 137.5) % 100) / 100,
-  y: ((i * 73.1 + 19) % 100) / 100,
-  size: (i % 3) * 0.6 + 0.7,
-  phase: i * 0.8
-}));
+// Deterministic asteroid belt for zero-flicker rendering
 
 const ASTEROIDS = Array.from({ length: 48 }, (_, i) => ({
   angle: (i / 48) * Math.PI * 2 + (i % 5) * 0.08,
@@ -267,15 +266,9 @@ export function ArLabsExperience() {
 
       ctx.clearRect(0, 0, w, h);
 
-      // Starfield in Simulated AR mode
+      // Deep space Milky Way & multi-spectral starfield in Simulated AR mode
       if (!cameraOn && activeLab === 'solar') {
-        for (const star of STARS) {
-          const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 1.8 + star.phase));
-          ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(star.x * w, star.y * h, star.size, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        drawSpaceBackdrop(ctx, w, h, elapsed);
       }
 
       // AR Surface Tracking Grid & Anchor Ring
@@ -318,16 +311,17 @@ export function ArLabsExperience() {
       if (activeLab === 'solar') {
         const drawList: Array<{ z: number; draw: () => void }> = [];
         const hits: Array<{ name: string; x: number; y: number; r: number }> = [];
+        const sunProj = projectPoint(rotatePoint([0, 0, 0], rotRef.current.x, rotRef.current.y), cx, cy, zoom);
 
         if (showOrbits) {
           for (const planet of PLANETS) {
             if (planet.orbit === 0) continue;
             ctx.strokeStyle =
-              planet.name === selectedPlanet ? 'rgba(56, 189, 248, 0.55)' : 'rgba(255, 255, 255, 0.14)';
-            ctx.lineWidth = planet.name === selectedPlanet ? 1.5 : 1;
+              planet.name === selectedPlanet ? 'rgba(56, 189, 248, 0.55)' : 'rgba(255, 255, 255, 0.12)';
+            ctx.lineWidth = planet.name === selectedPlanet ? 1.5 : 0.9;
             ctx.beginPath();
-            for (let s = 0; s <= 56; s += 1) {
-              const a = (s / 56) * Math.PI * 2;
+            for (let s = 0; s <= 72; s += 1) {
+              const a = (s / 72) * Math.PI * 2;
               const pt = projectPoint(
                 rotatePoint([Math.cos(a) * planet.orbit, 0, Math.sin(a) * planet.orbit], rotRef.current.x, rotRef.current.y),
                 cx,
@@ -338,12 +332,31 @@ export function ArLabsExperience() {
               else ctx.lineTo(pt.x, pt.y);
             }
             ctx.stroke();
+
+            // Glowing orbital wake trail behind planet
+            const currentAngle = elapsed * planet.speed * orbitSpeed;
+            ctx.strokeStyle =
+              planet.name === selectedPlanet ? 'rgba(56, 189, 248, 0.85)' : 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = planet.name === selectedPlanet ? 2.2 : 1.4;
+            ctx.beginPath();
+            for (let t = 0; t <= 14; t += 1) {
+              const a = currentAngle - (t / 14) * 0.45;
+              const pt = projectPoint(
+                rotatePoint([Math.cos(a) * planet.orbit, 0, Math.sin(a) * planet.orbit], rotRef.current.x, rotRef.current.y),
+                cx,
+                cy,
+                zoom
+              );
+              if (t === 0) ctx.moveTo(pt.x, pt.y);
+              else ctx.lineTo(pt.x, pt.y);
+            }
+            ctx.stroke();
           }
         }
 
         // Asteroid belt between Mars and Jupiter
-        ctx.fillStyle = 'rgba(203, 213, 225, 0.45)';
-        for (const rock of ASTEROIDS) {
+        for (let i = 0; i < ASTEROIDS.length; i += 1) {
+          const rock = ASTEROIDS[i];
           const a = rock.angle + elapsed * 0.12 * orbitSpeed;
           const pt = projectPoint(
             rotatePoint([Math.cos(a) * rock.radius, rock.y, Math.sin(a) * rock.radius], rotRef.current.x, rotRef.current.y),
@@ -351,7 +364,11 @@ export function ArLabsExperience() {
             cy,
             zoom
           );
-          ctx.fillRect(pt.x, pt.y, 1.8 * pt.scale, 1.8 * pt.scale);
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(226, 232, 240, 0.65)' : 'rgba(148, 163, 184, 0.45)';
+          const rockSize = (i % 4 === 0 ? 2.4 : 1.6) * pt.scale;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, rockSize * 0.6, 0, Math.PI * 2);
+          ctx.fill();
         }
 
         for (const planet of PLANETS) {
@@ -369,38 +386,11 @@ export function ArLabsExperience() {
           drawList.push({
             z: proj.z,
             draw: () => {
-              // Sun corona glow
               if (planet.name === 'Sun') {
-                const pulse = 1 + 0.08 * Math.sin(elapsed * 3);
-                const glow = ctx.createRadialGradient(proj.x, proj.y, r * 0.4, proj.x, proj.y, r * 2.3 * pulse);
-                glow.addColorStop(0, 'rgba(253, 224, 71, 0.65)');
-                glow.addColorStop(0.5, 'rgba(245, 158, 11, 0.25)');
-                glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-                ctx.fillStyle = glow;
-                ctx.beginPath();
-                ctx.arc(proj.x, proj.y, r * 2.3 * pulse, 0, Math.PI * 2);
-                ctx.fill();
+                drawRealisticSun(ctx, proj.x, proj.y, r, elapsed);
+              } else {
+                drawRealisticPlanet(ctx, planet, proj.x, proj.y, r, sunProj.x, sunProj.y, elapsed);
               }
-
-              // Saturn rings behind/around planet
-              if (planet.hasRings) {
-                ctx.save();
-                ctx.translate(proj.x, proj.y);
-                ctx.rotate(-0.32);
-                ctx.strokeStyle = 'rgba(253, 230, 138, 0.72)';
-                ctx.lineWidth = Math.max(2, 3.5 * proj.scale);
-                ctx.beginPath();
-                ctx.ellipse(0, 0, r * 2.05, r * 0.62, 0, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
-                ctx.lineWidth = Math.max(1, 1.5 * proj.scale);
-                ctx.beginPath();
-                ctx.ellipse(0, 0, r * 1.6, r * 0.48, 0, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.restore();
-              }
-
-              drawShadedSphere(ctx, proj.x, proj.y, r, planet.highlight, planet.color, planet.shadow);
 
               if (planet.name === selectedPlanet) {
                 ctx.strokeStyle = '#38bdf8';
@@ -420,7 +410,25 @@ export function ArLabsExperience() {
                   worldPos[2] + Math.sin(mAngle) * 16
                 ];
                 const mProj = projectPoint(rotatePoint(mPos, rotRef.current.x, rotRef.current.y), cx, cy, zoom);
-                drawShadedSphere(ctx, mProj.x, mProj.y, Math.max(2, 2.3 * mProj.scale), '#f8fafc', '#cbd5e1', '#475569');
+                drawShadedSphere(ctx, mProj.x, mProj.y, Math.max(2, 2.3 * mProj.scale), '#f8fafc', '#cbd5e1', '#1e293b');
+              }
+
+              // Jupiter's 4 Galilean moons (Io, Europa, Ganymede, Callisto)
+              if (planet.name === 'Jupiter') {
+                for (let m = 0; m < 4; m += 1) {
+                  const mAngle = elapsed * (2.6 - m * 0.45) * orbitSpeed + m * 1.6;
+                  const mDist = 17 + m * 4.2;
+                  const mPos: Vec3 = [
+                    worldPos[0] + Math.cos(mAngle) * mDist,
+                    Math.sin(mAngle + m) * 1.8,
+                    worldPos[2] + Math.sin(mAngle) * mDist
+                  ];
+                  const mProj = projectPoint(rotatePoint(mPos, rotRef.current.x, rotRef.current.y), cx, cy, zoom);
+                  ctx.fillStyle = m === 0 ? '#fde047' : '#e2e8f0';
+                  ctx.beginPath();
+                  ctx.arc(mProj.x, mProj.y, Math.max(1.2, 1.5 * mProj.scale), 0, Math.PI * 2);
+                  ctx.fill();
+                }
               }
 
               if (showLabels) {
