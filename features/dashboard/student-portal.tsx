@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { AssessmentPlayer } from '@/features/dashboard/assessment-player';
+import { LessonComments } from '@/features/dashboard/lesson-comments';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import type { Course } from '@/database/schema';
 import {
@@ -578,6 +579,7 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
             <div className="rounded-3 border p-3 bg-light-subtle">
               <p className="mb-0">{activeLesson.body}</p>
             </div>
+            <LessonComments lessonId={activeLesson.id} currentUserId={userId} />
             <div className="d-flex justify-content-end gap-2">
               <Button variant="ghost" onClick={() => setActiveLesson(null)}>
                 Close
