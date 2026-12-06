@@ -16,10 +16,11 @@ export async function GET(request: Request) {
   const db = getSqliteDb();
   const rows = db
     .prepare(
-      `SELECT id, lesson_id, user_id, author_name, body, created_at
-       FROM lesson_comments
-       WHERE lesson_id = ?
-       ORDER BY created_at ASC`
+      `SELECT c.id, c.lesson_id, c.user_id, c.author_name, c.body, c.created_at, p.avatar_url
+       FROM lesson_comments c
+       LEFT JOIN profiles p ON p.user_id = c.user_id
+       WHERE c.lesson_id = ?
+       ORDER BY c.created_at ASC`
     )
     .all(lessonId);
 

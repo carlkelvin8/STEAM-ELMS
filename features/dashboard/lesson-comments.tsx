@@ -10,6 +10,7 @@ type LessonComment = {
   lesson_id: string;
   user_id: string;
   author_name: string;
+  avatar_url?: string | null;
   body: string;
   created_at: string;
 };
@@ -74,9 +75,21 @@ export function LessonComments({
         ) : (
           comments.map((comment) => (
             <div key={comment.id} className="rounded-3 border p-2 px-3 d-flex justify-content-between gap-2">
-              <div className="min-w-0">
-                <p className="small fw-semibold mb-0">{comment.author_name}</p>
-                <p className="small mb-0">{comment.body}</p>
+              <div className="d-flex gap-2 min-w-0">
+                <span
+                  className="avatar avatar--sm overflow-hidden flex-shrink-0"
+                  style={{ width: 26, height: 26, fontSize: '0.68rem' }}
+                >
+                  {comment.avatar_url ? (
+                    <img src={comment.avatar_url} alt="" className="w-100 h-100 object-fit-cover" />
+                  ) : (
+                    comment.author_name.slice(0, 2).toUpperCase()
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="small fw-semibold mb-0">{comment.author_name}</p>
+                  <p className="small mb-0">{comment.body}</p>
+                </div>
               </div>
               {comment.user_id === currentUserId ? (
                 <Button
