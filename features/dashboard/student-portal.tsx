@@ -10,6 +10,7 @@ import { AssessmentPlayer } from '@/features/dashboard/assessment-player';
 import { AttemptHistory } from '@/features/dashboard/attempt-history';
 import { LessonComments } from '@/features/dashboard/lesson-comments';
 import { LessonMaterials } from '@/features/dashboard/lesson-materials';
+import { LeaderboardCard } from '@/features/dashboard/leaderboard-card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
@@ -539,6 +540,8 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
           ) : null}
         </div>
       ) : null}
+
+      {section === 'all' || section === 'analytics' ? <LeaderboardCard currentUserId={userId} /> : null}
 
       <Dialog
         open={Boolean(activeAssessment)}
