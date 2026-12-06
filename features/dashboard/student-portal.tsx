@@ -11,6 +11,7 @@ import { AttemptHistory } from '@/features/dashboard/attempt-history';
 import { LessonComments } from '@/features/dashboard/lesson-comments';
 import { LessonMaterials } from '@/features/dashboard/lesson-materials';
 import { LessonNotesPanel } from '@/features/dashboard/lesson-notes-panel';
+import { StudyStreakCard } from '@/features/dashboard/study-streak-card';
 import { fetchLessonNotes, saveLessonNote } from '@/services/lessonNotesService';
 import { LeaderboardCard } from '@/features/dashboard/leaderboard-card';
 import { Input } from '@/components/ui/input';
@@ -510,6 +511,8 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
       ) : null}
 
       {section === 'all' || section === 'assessments' ? <AttemptHistory userId={userId} /> : null}
+
+      {section === 'all' || section === 'analytics' ? <StudyStreakCard history={history} /> : null}
 
       {section === 'all' || section === 'certificates' || section === 'analytics' ? (
         <div className="row g-4">
