@@ -22,6 +22,7 @@ import {
   updateQuestion
 } from '@/services/assessmentService';
 import { fetchCourses } from '@/services/lmsService';
+import { resolveQuizTimeLimitMinutes } from '@/lib/quizTimer';
 import type { Assessment, AssessmentType, Course, Question, QuestionType } from '@/database/schema';
 
 const questionTypes = [
@@ -44,6 +45,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
     due_date: string;
     max_attempts: number;
     passing_score: number;
+    time_limit_minutes: string;
     published: boolean;
     bank: string;
   }>({
@@ -52,6 +54,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
     due_date: defaultDueDate(),
     max_attempts: 1,
     passing_score: 70,
+    time_limit_minutes: '',
     published: true,
     bank: ''
   });
@@ -218,6 +221,11 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
     setSaving(true);
     setStatusMessage('Saving assessment…');
     try {
+      const parsedLimit = Number(assessmentForm.time_limit_minutes);
+      const timeLimit =
+        assessmentForm.time_limit_minutes.trim() && Number.isFinite(parsedLimit) && parsedLimit > 0
+          ? Math.min(300, Math.round(parsedLimit))
+          : undefined;
       const created = await createAssessment({
         title: assessmentForm.title,
         course_id: courseId,
@@ -227,11 +235,14 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
         passing_score: assessmentForm.passing_score,
         published: assessmentForm.published,
         created_by: userId,
-        metadata: { bank: assessmentForm.bank }
+        metadata: {
+          bank: assessmentForm.bank,
+          ...(timeLimit ? { time_limit_minutes: timeLimit } : {})
+        }
       });
       setAssessments((current) => [created, ...current]);
       setSelectedAssessmentId(created.id);
-      setAssessmentForm((current) => ({ ...current, title: '', bank: '' }));
+      setAssessmentForm((current) => ({ ...current, title: '', bank: '', time_limit_minutes: '' }));
       setStatusMessage('Assessment created. Add questions below.');
     } catch (error) {
       console.error(error);
@@ -262,6 +273,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
     if (!editingAssessment || !editingAssessment.title.trim()) return;
     setSaving(true);
     try {
+      const editedLimit = resolveQuizTimeLimitMinutes(editingAssessment);
       const updated = await updateAssessment(editingAssessment.id, {
         title: editingAssessment.title,
         assessment_type: editingAssessment.assessment_type,
@@ -269,7 +281,11 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
         max_attempts: editingAssessment.max_attempts,
         passing_score: editingAssessment.passing_score,
         published: Boolean(editingAssessment.published),
-        status: editingAssessment.published ? 'published' : 'draft'
+        status: editingAssessment.published ? 'published' : 'draft',
+        metadata: {
+          ...(editingAssessment.metadata ?? {}),
+          time_limit_minutes: editedLimit ?? null
+        }
       });
       setAssessments((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
       setEditingAssessment(null);
@@ -387,7 +403,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
               </label>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-3">
               <label className="space-y-2 text-sm text-muted">
                 Passing score (%)
                 <Input
@@ -396,6 +412,17 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                   max={100}
                   value={assessmentForm.passing_score}
                   onChange={(event) => setAssessmentForm((current) => ({ ...current, passing_score: Number(event.target.value) }))}
+                />
+              </label>
+              <label className="space-y-2 text-sm text-muted">
+                Time limit (min, optional)
+                <Input
+                  type="number"
+                  min={1}
+                  max={300}
+                  placeholder="Untimed"
+                  value={assessmentForm.time_limit_minutes}
+                  onChange={(event) => setAssessmentForm((current) => ({ ...current, time_limit_minutes: event.target.value }))}
                 />
               </label>
               <label className="space-y-2 text-sm text-muted">
@@ -693,7 +720,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
               />
             </label>
             <div className="row g-3">
-              <div className="col-6">
+              <div className="col-4">
                 <label className="small text-muted d-block">
                   Due date
                   <Input
@@ -703,9 +730,9 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                   />
                 </label>
               </div>
-              <div className="col-6">
+              <div className="col-4">
                 <label className="small text-muted d-block">
-                  Passing score (%)
+                  Passing (%)
                   <Input
                     type="number"
                     min={0}
@@ -714,6 +741,29 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                     onChange={(e) =>
                       setEditingAssessment({ ...editingAssessment, passing_score: Number(e.target.value) })
                     }
+                  />
+                </label>
+              </div>
+              <div className="col-4">
+                <label className="small text-muted d-block">
+                  Time limit (min)
+                  <Input
+                    type="number"
+                    min={1}
+                    max={300}
+                    placeholder="Untimed"
+                    value={resolveQuizTimeLimitMinutes(editingAssessment) ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value.trim();
+                      const nextMinutes = val ? Math.max(1, Math.min(300, Number(val))) : null;
+                      setEditingAssessment({
+                        ...editingAssessment,
+                        metadata: {
+                          ...(editingAssessment.metadata ?? {}),
+                          time_limit_minutes: nextMinutes
+                        }
+                      });
+                    }}
                   />
                 </label>
               </div>
