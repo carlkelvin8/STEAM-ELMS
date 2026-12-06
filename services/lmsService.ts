@@ -1,4 +1,3 @@
-import { supabase } from '@/lib/supabaseClient';
 import type { Course, CourseStatus, Lesson, Module } from '@/database/schema';
 
 export type CoursePayload = {
@@ -202,23 +201,19 @@ export async function deleteLesson(id: string): Promise<void> {
 }
 
 export async function uploadLessonAsset(moduleId: string, file: File) {
-  const bucketName = 'course-assets';
-  const safeFileName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
-  const storagePath = `${moduleId}/${safeFileName}`;
+  const formData = new FormData();
+  formData.append('moduleId', moduleId);
+  formData.append('file', file);
 
-  const { data, error } = await supabase.storage.from(bucketName).upload(storagePath, file, {
-    cacheControl: '3600',
-    upsert: false
+  const response = await fetch('/api/lms/upload', {
+    method: 'POST',
+    body: formData
   });
 
-  if (error) {
-    throw error;
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to upload lesson asset');
   }
 
-  const { data: publicUrlData } = supabase.storage.from(bucketName).getPublicUrl(data.path);
-
-  return {
-    path: data.path,
-    publicUrl: publicUrlData.publicUrl
-  };
+  return response.json() as Promise<{ path: string; publicUrl: string }>;
 }
