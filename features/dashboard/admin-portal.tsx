@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
+import { downloadCsv } from '@/utils/csvExport';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -269,9 +270,26 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
                     <CardTitle>User management</CardTitle>
                     <CardDescription>View, create, edit roles, and remove platform users.</CardDescription>
                   </div>
-                  <Button size="sm" onClick={() => setCreateUserOpen(true)}>
-                    <Plus size={14} className="me-1" /> Add user
-                  </Button>
+                  <div className="d-flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        downloadCsv('users-export.csv', users, [
+                          { header: 'Name', accessor: (u) => u.name },
+                          { header: 'Email', accessor: (u) => u.email },
+                          { header: 'Role', accessor: (u) => u.role },
+                          { header: 'Status', accessor: (u) => u.status },
+                          { header: 'Last seen', accessor: (u) => u.lastLogin }
+                        ])
+                      }
+                    >
+                      <Download size={14} className="me-1" /> Export CSV
+                    </Button>
+                    <Button size="sm" onClick={() => setCreateUserOpen(true)}>
+                      <Plus size={14} className="me-1" /> Add user
+                    </Button>
+                  </div>
                 </CardHeader>
                 <div className="px-3 pb-2 d-flex flex-wrap gap-2">
                   <Input

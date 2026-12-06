@@ -7,7 +7,11 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { AssessmentPlayer } from '@/features/dashboard/assessment-player';
+import { AttemptHistory } from '@/features/dashboard/attempt-history';
 import { LessonComments } from '@/features/dashboard/lesson-comments';
+import { LessonMaterials } from '@/features/dashboard/lesson-materials';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import type { Course } from '@/database/schema';
 import {
@@ -75,6 +79,8 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
   const [activeLesson, setActiveLesson] = useState<StudentLessonSummary | null>(null);
   const [activeAssessment, setActiveAssessment] = useState<{ id: string; title: string } | null>(null);
   const [activeCertificate, setActiveCertificate] = useState<StudentCertificateSummary | null>(null);
+  const [courseSearch, setCourseSearch] = useState('');
+  const [levelFilter, setLevelFilter] = useState<'all' | 'beginner' | 'intermediate' | 'advanced'>('all');
   const userId = session?.user.id ?? 'current-user';
 
   const loadAll = useCallback(async () => {
@@ -175,12 +181,43 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                 <CardDescription>Continue learning with your current course roster.</CardDescription>
               </CardHeader>
               <div className="card-body pt-0">
+                <div className="d-flex flex-wrap gap-2 mb-3">
+                  <Input
+                    value={courseSearch}
+                    onChange={(e) => setCourseSearch(e.target.value)}
+                    placeholder="Search enrolled courses..."
+                    aria-label="Search enrolled courses"
+                    style={{ maxWidth: 260 }}
+                  />
+                  <div style={{ minWidth: 150 }}>
+                    <Select
+                      value={levelFilter}
+                      onChange={(e) => setLevelFilter(e.target.value as typeof levelFilter)}
+                      aria-label="Filter courses by level"
+                    >
+                      <option value="all">All levels</option>
+                      <option value="beginner">Beginner</option>
+                      <option value="intermediate">Intermediate</option>
+                      <option value="advanced">Advanced</option>
+                    </Select>
+                  </div>
+                </div>
                 {loading ? (
                   <p className="small text-muted">Loading course progress…</p>
                 ) : enrollments.length === 0 ? (
                   <p className="small text-muted">You are not enrolled in any courses yet. Enroll in a published course below.</p>
                 ) : (
-                  enrollments.map((course, index) => (
+                  enrollments
+                    .filter((course) => {
+                      const matchesLevel = levelFilter === 'all' || course.level === levelFilter;
+                      const q = courseSearch.trim().toLowerCase();
+                      const matchesQuery =
+                        !q ||
+                        course.title.toLowerCase().includes(q) ||
+                        course.summary.toLowerCase().includes(q);
+                      return matchesLevel && matchesQuery;
+                    })
+                    .map((course, index) => (
                     <div key={course.id} className="card tile mb-3">
                       <div className="card-body">
                         <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
@@ -430,6 +467,8 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
         </div>
       ) : null}
 
+      {section === 'all' || section === 'assessments' ? <AttemptHistory userId={userId} /> : null}
+
       {section === 'all' || section === 'certificates' || section === 'analytics' ? (
         <div className="row g-4">
           {section === 'all' || section === 'certificates' ? (
@@ -579,6 +618,7 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
             <div className="rounded-3 border p-3 bg-light-subtle">
               <p className="mb-0">{activeLesson.body}</p>
             </div>
+            <LessonMaterials lessonId={activeLesson.id} canEdit={false} />
             <LessonComments lessonId={activeLesson.id} currentUserId={userId} />
             <div className="d-flex justify-content-end gap-2">
               <Button variant="ghost" onClick={() => setActiveLesson(null)}>

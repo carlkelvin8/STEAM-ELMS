@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
+import { LessonMaterials } from '@/features/dashboard/lesson-materials';
 import {
   createCourse,
   createLesson,
@@ -83,6 +84,8 @@ export function InstructorPortal() {
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [editingModule, setEditingModule] = useState<Module | null>(null);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
+  const [courseSearch, setCourseSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | CourseStatus>('all');
 
   const userId = session?.user.id;
 
@@ -717,6 +720,27 @@ export function InstructorPortal() {
           <CardDescription>Review, edit, or delete courses, modules, and lessons stored in the learning system.</CardDescription>
         </CardHeader>
         <div className="overflow-hidden px-6 pb-6">
+          <div className="d-flex flex-wrap gap-2 mb-3">
+            <Input
+              value={courseSearch}
+              onChange={(e) => setCourseSearch(e.target.value)}
+              placeholder="Search courses by title..."
+              aria-label="Search instructor courses"
+              style={{ maxWidth: 260 }}
+            />
+            <div style={{ minWidth: 150 }}>
+              <Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+                aria-label="Filter courses by status"
+              >
+                <option value="all">All statuses</option>
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="archived">Archived</option>
+              </Select>
+            </div>
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -728,7 +752,14 @@ export function InstructorPortal() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {courses.map((course) => {
+              {courses
+                .filter((course) => {
+                  const matchesStatus = statusFilter === 'all' || course.status === statusFilter;
+                  const q = courseSearch.trim().toLowerCase();
+                  const matchesQuery = !q || course.title.toLowerCase().includes(q);
+                  return matchesStatus && matchesQuery;
+                })
+                .map((course) => {
                 const courseModules = allModules.filter((module) => module.course_id === course.id);
                 const courseModuleIds = new Set(courseModules.map((m) => m.id));
                 const courseLessons = allLessons.filter((lesson) => courseModuleIds.has(lesson.module_id));
@@ -967,6 +998,7 @@ export function InstructorPortal() {
                 {saving ? 'Saving…' : 'Save changes'}
               </Button>
             </div>
+            <LessonMaterials lessonId={editingLesson.id} canEdit={true} />
           </div>
         ) : null}
       </Dialog>
