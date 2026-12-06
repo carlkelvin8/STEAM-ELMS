@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
+import { assertCourseOwner, assertModuleOwner, parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export async function GET(request: Request) {
@@ -40,6 +40,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'Missing required module fields.' }, { status: 400 });
   }
 
+  try {
+    const ownerError = assertCourseOwner(course_id, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+  } catch {
+    return NextResponse.json({ message: 'Unable to verify course ownership.' }, { status: 500 });
+  }
+
   const { data, error } = await supabaseAdmin.from('modules').insert({
     course_id,
     title,
@@ -71,6 +78,13 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: 'Module id is required.' }, { status: 400 });
   }
 
+  try {
+    const ownerError = assertModuleOwner(id, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+  } catch {
+    return NextResponse.json({ message: 'Unable to verify module ownership.' }, { status: 500 });
+  }
+
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (title !== undefined) updates.title = title;
   if (summary !== undefined) updates.summary = summary;
@@ -95,6 +109,25 @@ export async function DELETE(request: Request) {
   const id = url.searchParams.get('id');
   if (!id) {
     return NextResponse.json({ message: 'Module id is required.' }, { status: 400 });
+  }
+
+  try {
+    const ownerError = assertModuleOwner(id, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+  } catch {
+    return NextResponse.json({ message: 'Unable to verify module ownership.' }, { status: 500 });
+  }
+
+  const { data: existing, error: lookupError } = await supabaseAdmin
+    .from('modules')
+    .select('id')
+    .eq('id', id)
+    .maybeSingle();
+  if (lookupError) {
+    return NextResponse.json({ message: lookupError.message }, { status: 500 });
+  }
+  if (!existing) {
+    return NextResponse.json({ message: 'Module not found.' }, { status: 404 });
   }
 
   const { error } = await supabaseAdmin.from('modules').delete().eq('id', id);

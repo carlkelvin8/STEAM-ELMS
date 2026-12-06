@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
+import { assertLessonOwner, assertMaterialOwner, parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
 import { getSqliteDb } from '@/lib/sqliteDb';
 
 export async function GET(request: Request) {
@@ -13,17 +13,21 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'lesson_id is required.' }, { status: 400 });
   }
 
-  const db = getSqliteDb();
-  const rows = db
-    .prepare(
-      `SELECT id, lesson_id, title, material_type, source_url, created_at
-       FROM learning_materials
-       WHERE lesson_id = ?
-       ORDER BY created_at ASC`
-    )
-    .all(lessonId);
+  try {
+    const db = getSqliteDb();
+    const rows = db
+      .prepare(
+        `SELECT id, lesson_id, title, material_type, source_url, created_at
+         FROM learning_materials
+         WHERE lesson_id = ?
+         ORDER BY created_at ASC`
+      )
+      .all(lessonId);
 
-  return NextResponse.json(rows);
+    return NextResponse.json(rows);
+  } catch {
+    return NextResponse.json({ message: 'Unable to load learning materials.' }, { status: 500 });
+  }
 }
 
 const ALLOWED_MATERIAL_TYPES = new Set(['video', 'document', 'presentation', 'link', 'resource']);
@@ -65,23 +69,26 @@ export async function POST(request: Request) {
     );
   }
 
-  const id = crypto.randomUUID();
-  const now = new Date().toISOString();
-  const db = getSqliteDb();
-
   try {
+    const ownerError = assertLessonOwner(lessonId, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const db = getSqliteDb();
+
     db.prepare(
       `INSERT INTO learning_materials (id, lesson_id, title, material_type, source_url, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`
     ).run(id, lessonId, title, materialType, sourceUrl, now);
+
+    return NextResponse.json(
+      { id, lesson_id: lessonId, title, material_type: materialType, source_url: sourceUrl, created_at: now },
+      { status: 201 }
+    );
   } catch {
     return NextResponse.json({ message: 'Unable to attach material to that lesson.' }, { status: 400 });
   }
-
-  return NextResponse.json(
-    { id, lesson_id: lessonId, title, material_type: materialType, source_url: sourceUrl, created_at: now },
-    { status: 201 }
-  );
 }
 
 export async function DELETE(request: Request) {
@@ -94,7 +101,18 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ message: 'Material id is required.' }, { status: 400 });
   }
 
-  const db = getSqliteDb();
-  db.prepare('DELETE FROM learning_materials WHERE id = ?').run(id);
-  return NextResponse.json({ deleted: true, id });
+  try {
+    const ownerError = assertMaterialOwner(id, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+
+    const db = getSqliteDb();
+    const result = db.prepare('DELETE FROM learning_materials WHERE id = ?').run(id);
+    const changes = Number((result as { changes?: number | bigint }).changes ?? 0);
+    if (changes === 0) {
+      return NextResponse.json({ message: 'Material not found.' }, { status: 404 });
+    }
+    return NextResponse.json({ deleted: true, id });
+  } catch {
+    return NextResponse.json({ message: 'Unable to delete material.' }, { status: 500 });
+  }
 }
