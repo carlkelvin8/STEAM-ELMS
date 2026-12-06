@@ -7,6 +7,7 @@ export type AdminUserSummary = {
   firstName?: string;
   lastName?: string;
   email: string;
+  avatarUrl?: string | null;
   role: 'student' | 'instructor' | 'administrator';
   status: 'active' | 'pending' | 'suspended';
   lastLogin: string;

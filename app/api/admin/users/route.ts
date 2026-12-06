@@ -18,6 +18,7 @@ export async function GET() {
          p.last_name,
          p.display_name,
          p.role,
+         p.avatar_url,
          u.last_seen_at,
          u.created_at
        FROM app_users u
@@ -32,6 +33,7 @@ export async function GET() {
     last_name: string | null;
     display_name: string | null;
     role: string | null;
+    avatar_url: string | null;
     last_seen_at: string | null;
     created_at: string;
   }>;
@@ -46,6 +48,7 @@ export async function GET() {
       firstName: row.first_name ?? '',
       lastName: row.last_name ?? '',
       email: row.email,
+      avatarUrl: row.avatar_url ?? null,
       role:
         row.role === 'administrator' || row.role === 'instructor'
           ? row.role
