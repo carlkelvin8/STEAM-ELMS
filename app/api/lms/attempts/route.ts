@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
+import { logActivity } from '@/lib/activityLogger';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 type QuestionRecord = {
@@ -25,9 +26,15 @@ function scoreQuestion(question: QuestionRecord, response: unknown) {
   }
 
   if (question.question_type === 'multiple_choice') {
-    const answer = Array.isArray(normalized) ? normalized : [String(normalized)];
-    const correctAnswers = Array.isArray(correct) ? correct : [String(correct)];
-    const match = correctAnswers.length === answer.length && correctAnswers.every((value: string) => answer.includes(value));
+    const answer = (Array.isArray(normalized) ? normalized : [String(normalized)]).map((v) =>
+      String(v).trim().toLowerCase()
+    );
+    const correctAnswers = (Array.isArray(correct) ? correct : [String(correct)]).map((v) =>
+      String(v).trim().toLowerCase()
+    );
+    const match =
+      correctAnswers.length === answer.length &&
+      correctAnswers.every((value: string) => answer.includes(value));
     return { score: match ? points : 0, autoGraded: true };
   }
 
@@ -218,6 +225,15 @@ export async function POST(request: Request) {
     }
   }
 
+  logActivity({
+    userId: effectiveUserId,
+    actorEmail: auth.user.email ?? '',
+    action: 'assessment_submitted',
+    entityType: 'attempt',
+    entityId: attemptId,
+    detail: `Submitted assessment ${assessment_id} (${status}${score !== null ? `, ${score}%` : ''})`
+  });
+
   return NextResponse.json({ ...attemptData, answers: answerRows }, { status: 201 });
 }
 
@@ -239,16 +255,46 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: 'Missing required grading fields.' }, { status: 400 });
   }
 
-  const { data, error } = await supabaseAdmin.from('attempts').update({
-    score,
-    metadata: { reviewed_feedback: feedback },
-    status,
-    updated_at: new Date().toISOString()
-  }).eq('id', attempt_id).select().single();
+  const { data: existing } = await supabaseAdmin
+    .from('attempts')
+    .select('metadata')
+    .eq('id', attempt_id)
+    .maybeSingle();
+
+  const existingMeta =
+    existing?.metadata && typeof existing.metadata === 'object'
+      ? (existing.metadata as Record<string, unknown>)
+      : {};
+
+  const trimmedFeedback = feedback?.trim() || null;
+
+  const { data, error } = await supabaseAdmin
+    .from('attempts')
+    .update({
+      score,
+      metadata: {
+        ...existingMeta,
+        ...(trimmedFeedback ? { feedback: trimmedFeedback, reviewed_feedback: trimmedFeedback } : {})
+      },
+      status,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', attempt_id)
+    .select()
+    .single();
 
   if (error || !data) {
     return NextResponse.json({ message: error?.message || 'Unable to update attempt.' }, { status: 500 });
   }
+
+  logActivity({
+    userId: auth.user.id,
+    actorEmail: auth.user.email ?? '',
+    action: 'assessment_graded',
+    entityType: 'attempt',
+    entityId: attempt_id,
+    detail: `Graded attempt with score ${score}`
+  });
 
   return NextResponse.json(data);
 }
