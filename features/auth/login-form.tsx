@@ -16,6 +16,12 @@ function destinationForRole(role?: string) {
   return '/dashboard';
 }
 
+const TEST_ACCOUNTS = [
+  { label: 'Student', email: 'student@saintfrancis.edu', password: 'Password123!' },
+  { label: 'Instructor', email: 'instructor@saintfrancis.edu', password: 'Password123!' },
+  { label: 'Admin', email: 'admin@saintfrancis.edu', password: 'Password123!' }
+] as const;
+
 export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -107,6 +113,26 @@ export function LoginForm() {
           >
             {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>
+        </div>
+      </div>
+
+      <div className="mb-3 p-3 rounded-3 border bg-body-tertiary">
+        <div className="small fw-semibold text-muted mb-2">Quick-fill test account</div>
+        <div className="d-flex flex-wrap gap-2">
+          {TEST_ACCOUNTS.map((account) => (
+            <button
+              key={account.email}
+              type="button"
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => {
+                setEmail(account.email);
+                setPassword(account.password);
+                setError(null);
+              }}
+            >
+              {account.label}
+            </button>
+          ))}
         </div>
       </div>
 

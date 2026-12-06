@@ -47,13 +47,27 @@ export async function POST(request: Request) {
   }>(request);
   if (parsed.error) return parsed.error;
 
-  const { title, course_id, assessment_type, due_date, max_attempts, passing_score, published, created_by, metadata } = parsed.data;
+  const { title, course_id, assessment_type, due_date, max_attempts, passing_score, published, status, created_by, metadata } = parsed.data as {
+    title?: string;
+    course_id?: string;
+    assessment_type?: string;
+    due_date?: string;
+    max_attempts?: number;
+    passing_score?: number;
+    published?: boolean;
+    status?: string;
+    created_by?: string;
+    metadata?: Record<string, unknown>;
+  };
 
   const ownerId = auth.role === 'administrator' && created_by ? created_by : auth.user.id;
 
   if (!title || !course_id || !assessment_type || !due_date || !max_attempts) {
     return NextResponse.json({ message: 'Missing required assessment fields.' }, { status: 400 });
   }
+
+  const isPublished = published ?? status === 'published';
+  const resolvedStatus = status ?? (isPublished ? 'published' : 'draft');
 
   const { data, error } = await supabaseAdmin.from('assessments').insert({
     title,
@@ -62,10 +76,10 @@ export async function POST(request: Request) {
     due_date,
     max_attempts,
     passing_score: passing_score ?? 100,
-    published: published ?? false,
+    published: isPublished,
     created_by: ownerId,
     metadata,
-    status: 'draft'
+    status: resolvedStatus
   }).select().single();
 
   if (error || !data) {
@@ -73,4 +87,83 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json(data, { status: 201 });
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireApiAuth(['instructor', 'administrator']);
+  if (auth.error) return auth.error;
+
+  const parsed = await parseJsonBody<{
+    id?: string;
+    title?: string;
+    assessment_type?: string;
+    due_date?: string;
+    max_attempts?: number;
+    passing_score?: number;
+    published?: boolean;
+    status?: string;
+  }>(request);
+  if (parsed.error) return parsed.error;
+
+  const { id, title, assessment_type, due_date, max_attempts, passing_score, published, status } = parsed.data;
+  if (!id) {
+    return NextResponse.json({ message: 'Assessment id is required.' }, { status: 400 });
+  }
+
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (title !== undefined) updates.title = title;
+  if (assessment_type !== undefined) updates.assessment_type = assessment_type;
+  if (due_date !== undefined) updates.due_date = due_date;
+  if (max_attempts !== undefined) updates.max_attempts = max_attempts;
+  if (passing_score !== undefined) updates.passing_score = passing_score;
+  if (published !== undefined) {
+    updates.published = published;
+    if (status === undefined) {
+      updates.status = published ? 'published' : 'draft';
+    }
+  }
+  if (status !== undefined) {
+    updates.status = status;
+    if (published === undefined) {
+      updates.published = status === 'published';
+    }
+  }
+
+  let query = supabaseAdmin.from('assessments').update(updates).eq('id', id);
+  if (auth.role !== 'administrator') {
+    query = query.eq('created_by', auth.user.id);
+  }
+
+  const { data, error } = await query.select().maybeSingle();
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+  if (!data) {
+    return NextResponse.json({ message: 'Assessment not found or forbidden.' }, { status: 404 });
+  }
+
+  return NextResponse.json(data);
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireApiAuth(['instructor', 'administrator']);
+  if (auth.error) return auth.error;
+
+  const url = new URL(request.url);
+  const id = url.searchParams.get('id');
+  if (!id) {
+    return NextResponse.json({ message: 'Assessment id is required.' }, { status: 400 });
+  }
+
+  let query = supabaseAdmin.from('assessments').delete().eq('id', id);
+  if (auth.role !== 'administrator') {
+    query = query.eq('created_by', auth.user.id);
+  }
+
+  const { error } = await query;
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ deleted: true, id });
 }

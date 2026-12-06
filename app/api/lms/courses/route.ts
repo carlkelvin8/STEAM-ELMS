@@ -69,3 +69,73 @@ export async function POST(request: Request) {
 
   return NextResponse.json(data, { status: 201 });
 }
+
+export async function PATCH(request: Request) {
+  const auth = await requireApiAuth(['instructor', 'administrator']);
+  if (auth.error) return auth.error;
+
+  const parsed = await parseJsonBody<{
+    id?: string;
+    title?: string;
+    summary?: string;
+    description?: string;
+    level?: 'beginner' | 'intermediate' | 'advanced';
+    status?: 'draft' | 'published' | 'archived';
+  }>(request);
+  if (parsed.error) return parsed.error;
+
+  const { id, title, summary, description, level, status } = parsed.data;
+  if (!id) {
+    return NextResponse.json({ message: 'Course id is required.' }, { status: 400 });
+  }
+
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (title !== undefined) updates.title = title;
+  if (summary !== undefined) updates.summary = summary;
+  if (description !== undefined) updates.description = description;
+  if (level !== undefined) updates.level = level;
+  if (status !== undefined) {
+    updates.status = status;
+    if (status === 'published') {
+      updates.published_at = new Date().toISOString();
+    }
+  }
+
+  let query = supabaseAdmin.from('courses').update(updates).eq('id', id);
+  if (auth.role !== 'administrator') {
+    query = query.eq('created_by', auth.user.id);
+  }
+
+  const { data, error } = await query.select().maybeSingle();
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+  if (!data) {
+    return NextResponse.json({ message: 'Course not found or forbidden.' }, { status: 404 });
+  }
+
+  return NextResponse.json(data);
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireApiAuth(['instructor', 'administrator']);
+  if (auth.error) return auth.error;
+
+  const url = new URL(request.url);
+  const id = url.searchParams.get('id');
+  if (!id) {
+    return NextResponse.json({ message: 'Course id is required.' }, { status: 400 });
+  }
+
+  let query = supabaseAdmin.from('courses').delete().eq('id', id);
+  if (auth.role !== 'administrator') {
+    query = query.eq('created_by', auth.user.id);
+  }
+
+  const { error } = await query;
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ deleted: true, id });
+}

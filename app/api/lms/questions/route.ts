@@ -89,3 +89,65 @@ export async function POST(request: Request) {
 
   return NextResponse.json(data, { status: 201 });
 }
+
+export async function PATCH(request: Request) {
+  const auth = await requireApiAuth(['instructor', 'administrator']);
+  if (auth.error) return auth.error;
+
+  const parsed = await parseJsonBody<{
+    id?: string;
+    prompt?: string;
+    question_type?: string;
+    choices?: string[];
+    correct_answer?: string | string[] | boolean;
+    points?: number;
+    position?: number;
+    bank?: string;
+    metadata?: Record<string, unknown>;
+  }>(request);
+  if (parsed.error) return parsed.error;
+
+  const { id, prompt, question_type, choices, correct_answer, points, position, bank, metadata } = parsed.data;
+  if (!id) {
+    return NextResponse.json({ message: 'Question id is required.' }, { status: 400 });
+  }
+
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (prompt !== undefined) updates.prompt = prompt;
+  if (question_type !== undefined) updates.question_type = question_type;
+  if (choices !== undefined) updates.choices = choices;
+  if (correct_answer !== undefined) updates.correct_answer = correct_answer;
+  if (points !== undefined) updates.points = points;
+  if (position !== undefined) updates.position = position;
+  if (bank !== undefined || metadata !== undefined) {
+    updates.metadata = { ...(metadata ?? {}), ...(bank !== undefined ? { bank } : {}) };
+  }
+
+  const { data, error } = await supabaseAdmin.from('questions').update(updates).eq('id', id).select().maybeSingle();
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+  if (!data) {
+    return NextResponse.json({ message: 'Question not found.' }, { status: 404 });
+  }
+
+  return NextResponse.json(data);
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireApiAuth(['instructor', 'administrator']);
+  if (auth.error) return auth.error;
+
+  const url = new URL(request.url);
+  const id = url.searchParams.get('id');
+  if (!id) {
+    return NextResponse.json({ message: 'Question id is required.' }, { status: 400 });
+  }
+
+  const { error } = await supabaseAdmin.from('questions').delete().eq('id', id);
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ deleted: true, id });
+}

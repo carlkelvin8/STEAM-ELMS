@@ -53,3 +53,54 @@ export async function POST(request: Request) {
 
   return NextResponse.json(data, { status: 201 });
 }
+
+export async function PATCH(request: Request) {
+  const auth = await requireApiAuth(['instructor', 'administrator']);
+  if (auth.error) return auth.error;
+
+  const parsed = await parseJsonBody<{
+    id?: string;
+    title?: string;
+    summary?: string;
+    position?: number;
+  }>(request);
+  if (parsed.error) return parsed.error;
+
+  const { id, title, summary, position } = parsed.data;
+  if (!id) {
+    return NextResponse.json({ message: 'Module id is required.' }, { status: 400 });
+  }
+
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (title !== undefined) updates.title = title;
+  if (summary !== undefined) updates.summary = summary;
+  if (position !== undefined) updates.position = position;
+
+  const { data, error } = await supabaseAdmin.from('modules').update(updates).eq('id', id).select().maybeSingle();
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+  if (!data) {
+    return NextResponse.json({ message: 'Module not found.' }, { status: 404 });
+  }
+
+  return NextResponse.json(data);
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireApiAuth(['instructor', 'administrator']);
+  if (auth.error) return auth.error;
+
+  const url = new URL(request.url);
+  const id = url.searchParams.get('id');
+  if (!id) {
+    return NextResponse.json({ message: 'Module id is required.' }, { status: 400 });
+  }
+
+  const { error } = await supabaseAdmin.from('modules').delete().eq('id', id);
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ deleted: true, id });
+}
