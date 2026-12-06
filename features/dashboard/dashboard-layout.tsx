@@ -198,6 +198,17 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const notificationsRef = useDismiss(notificationsOpen, () => setNotificationsOpen(false));
 
   useEffect(() => {
+    const onProfileUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ avatarUrl?: string | null }>).detail;
+      if (detail && 'avatarUrl' in detail) {
+        setAvatarUrl(detail.avatarUrl ?? null);
+      }
+    };
+    window.addEventListener('sf-profile-updated', onProfileUpdated);
+    return () => window.removeEventListener('sf-profile-updated', onProfileUpdated);
+  }, []);
+
+  useEffect(() => {
     if (!session?.user.id) return;
     let active = true;
 

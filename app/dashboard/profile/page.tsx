@@ -54,6 +54,9 @@ export default function StudentProfilePage() {
         return;
       }
       setAvatarUrl(body.avatarUrl);
+      window.dispatchEvent(
+        new CustomEvent('sf-profile-updated', { detail: { avatarUrl: body.avatarUrl } })
+      );
       setMessage('Profile picture updated!');
     } catch {
       setError('Unable to upload profile picture.');
@@ -80,6 +83,9 @@ export default function StudentProfilePage() {
       });
       if (response.ok) {
         setAvatarUrl(null);
+        window.dispatchEvent(
+          new CustomEvent('sf-profile-updated', { detail: { avatarUrl: null } })
+        );
         setMessage('Profile picture removed.');
       }
     } finally {
