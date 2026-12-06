@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import {
   createQuestion,
   deleteAssessment,
   deleteQuestion,
+  duplicateAssessment,
   fetchAssessments,
   fetchQuestions,
   fetchQuestionBanks,
@@ -280,6 +281,22 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
     }
   };
 
+  const handleDuplicateAssessment = async (assessment: Assessment) => {
+    setSaving(true);
+    try {
+      const { assessment: cloned, copiedQuestions } = await duplicateAssessment(assessment.id);
+      setAssessments((prev) => [cloned, ...prev]);
+      setSelectedAssessmentId(cloned.id);
+      setStatusMessage(
+        `Duplicated "${assessment.title}" as "${cloned.title}" (${copiedQuestions} questions).`
+      );
+    } catch (error) {
+      setStatusMessage((error as Error)?.message ?? 'Unable to duplicate assessment.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDeleteAssessment = (assessment: Assessment) => {
     setPendingDelete({
       label: `assessment "${assessment.title}"`,
@@ -446,6 +463,16 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                         disabled={saving}
                       >
                         {isPublished ? 'Unpublish' : 'Publish'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Duplicate ${assessment.title}`}
+                        onClick={() => handleDuplicateAssessment(assessment)}
+                        disabled={saving}
+                      >
+                        <Copy size={13} /> Clone
                       </Button>
                       <Button
                         type="button"
