@@ -4268,3 +4268,19 @@ a.type-card:hover {
   border-radius: 999px;
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+
+@media print {
+  .sidebar,
+  .ws-header,
+  .sf-chatbot,
+  .no-print,
+  .modal-header .btn-close {
+    display: none !important;
+  }
+
+  .cert-printable {
+    border: 2px solid #5b4de8 !important;
+    box-shadow: none !important;
+  }
+}

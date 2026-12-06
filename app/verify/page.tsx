@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Award, CheckCircle2, Search, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -23,14 +23,14 @@ export default function VerifyCertificatePage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<VerifyResult | null>(null);
 
-  const handleVerify = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!code.trim()) return;
+  const runVerification = async (rawCode: string) => {
+    const trimmed = rawCode.trim();
+    if (!trimmed) return;
     setLoading(true);
     setResult(null);
     try {
       const response = await fetch(
-        `/api/lms/certificates/verify?code=${encodeURIComponent(code.trim())}`
+        `/api/lms/certificates/verify?code=${encodeURIComponent(trimmed)}`
       );
       const data = (await response.json()) as VerifyResult;
       setResult(data);
@@ -39,6 +39,20 @@ export default function VerifyCertificatePage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const initialCode = params.get('code');
+    if (initialCode) {
+      setCode(initialCode);
+      void runVerification(initialCode);
+    }
+  }, []);
+
+  const handleVerify = async (event: FormEvent) => {
+    event.preventDefault();
+    await runVerification(code);
   };
 
   return (

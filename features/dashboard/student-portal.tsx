@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Award, Bookmark, BookOpen, CheckCircle2, ClipboardCheck, PlayCircle } from 'lucide-react';
+import { Award, Bookmark, BookOpen, CheckCircle2, ClipboardCheck, ExternalLink, PlayCircle, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
+import { QrCodeSvg } from '@/components/ui/qr-code-svg';
 import { AssessmentPlayer } from '@/features/dashboard/assessment-player';
 import { AttemptHistory } from '@/features/dashboard/attempt-history';
 import { LessonComments } from '@/features/dashboard/lesson-comments';
@@ -701,14 +703,50 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
         title="Certificate of Completion"
       >
         {activeCertificate ? (
-          <div className="text-center p-3 border rounded-3">
-            <Award size={36} className="text-primary mb-2" />
-            <h4 className="fw-bold mb-1">{activeCertificate.course}</h4>
-            <p className="text-muted small mb-2">Issued on {activeCertificate.issuedAt}</p>
-            <Badge variant="success">Verification Code: {activeCertificate.code}</Badge>
-            <div className="d-flex justify-content-center gap-2 mt-3">
-              <Button size="sm" variant="secondary" onClick={() => window.print()}>
-                Print / Save PDF
+          <div className="d-grid gap-3">
+            <div className="cert-printable rounded-4 border p-4 text-center bg-body position-relative">
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <span className="small fw-bold text-uppercase text-primary" style={{ letterSpacing: '0.08em' }}>
+                  Saint Francis STEAM Academy
+                </span>
+                <Badge variant="success">Verified Credential</Badge>
+              </div>
+              <Award size={44} className="text-primary mb-2" />
+              <p className="small text-muted mb-1">This certifies that</p>
+              <h3 className="h4 fw-bold text-strong mb-2">
+                {`${session?.user?.user_metadata?.first_name ?? ''} ${session?.user?.user_metadata?.last_name ?? ''}`.trim() ||
+                  session?.user?.email ||
+                  'Learner'}
+              </h3>
+              <p className="small text-muted mb-1">has successfully completed</p>
+              <h4 className="h5 fw-bold text-primary mb-3">{activeCertificate.course}</h4>
+
+              <div className="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-3 pt-3 border-top text-start">
+                <div>
+                  <p className="small text-muted mb-1">Issued on {activeCertificate.issuedAt}</p>
+                  <Badge variant="secondary">Code: {activeCertificate.code}</Badge>
+                </div>
+                <div className="text-center">
+                  <QrCodeSvg
+                    value={`${typeof window !== 'undefined' ? window.location.origin : ''}/verify?code=${encodeURIComponent(activeCertificate.code)}`}
+                    size={88}
+                  />
+                  <span className="d-block text-muted mt-1" style={{ fontSize: '0.68rem' }}>
+                    Scan to verify
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="d-flex flex-wrap justify-content-end gap-2 no-print">
+              <Link
+                href={`/verify?code=${encodeURIComponent(activeCertificate.code)}`}
+                className="btn btn-outline-secondary btn-sm"
+              >
+                <ExternalLink size={14} className="me-1" /> Open verification page
+              </Link>
+              <Button size="sm" onClick={() => window.print()}>
+                <Printer size={14} className="me-1" /> Print / Save PDF
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setActiveCertificate(null)}>
                 Close
