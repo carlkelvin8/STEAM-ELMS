@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,6 +20,7 @@ import {
   deleteCourse,
   deleteLesson,
   deleteModule,
+  duplicateCourse,
   fetchAllLessons,
   fetchAllModules,
   fetchCourses,
@@ -206,6 +207,29 @@ export function InstructorPortal() {
       setUploadMessage(`Course "${updated.title}" updated.`);
     } catch (error) {
       setUploadMessage((error as Error)?.message ?? 'Unable to update course.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDuplicateCourse = async (course: Course) => {
+    setSaving(true);
+    try {
+      const { course: cloned, copiedModules, copiedLessons } = await duplicateCourse(course.id);
+      const [refreshedCourses, refreshedModules, refreshedLessons] = await Promise.all([
+        fetchCourses(userId),
+        fetchAllModules(),
+        fetchAllLessons()
+      ]);
+      setCourses(refreshedCourses);
+      setAllModules(refreshedModules);
+      setAllLessons(refreshedLessons);
+      setSelectedCourseId(cloned.id);
+      setUploadMessage(
+        `Duplicated "${course.title}" as "${cloned.title}" (${copiedModules} modules, ${copiedLessons} lessons).`
+      );
+    } catch (error) {
+      setUploadMessage((error as Error)?.message ?? 'Unable to duplicate course.');
     } finally {
       setSaving(false);
     }
@@ -798,6 +822,16 @@ export function InstructorPortal() {
                     </TableCell>
                     <TableCell className="text-end">
                       <div className="d-inline-flex gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Duplicate ${course.title}`}
+                          onClick={() => handleDuplicateCourse(course)}
+                          disabled={saving}
+                        >
+                          <Copy size={14} /> Clone
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
