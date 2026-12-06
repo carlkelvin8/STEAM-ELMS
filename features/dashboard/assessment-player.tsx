@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Clock } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { Clock, FileUp, Paperclip } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,6 +29,8 @@ export function AssessmentPlayer({
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
   const [result, setResult] = useState<{ score: number | null; status: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingQuestionId, setUploadingQuestionId] = useState<string | null>(null);
+  const [attachedFiles, setAttachedFiles] = useState<Record<string, { fileName: string; url: string }>>({});
   const [error, setError] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
 
@@ -64,6 +66,36 @@ export function AssessmentPlayer({
 
   const handleInput = (questionId: string, response: string | string[] | boolean) => {
     setAnswers((current) => ({ ...current, [questionId]: { question_id: questionId, response } }));
+  };
+
+  const handleFileUpload = async (questionId: string, event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setUploadingQuestionId(questionId);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/lms/upload/student', { method: 'POST', body: formData });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.publicUrl) {
+        throw new Error(data?.message || 'Unable to upload file.');
+      }
+      setAttachedFiles((prev) => ({
+        ...prev,
+        [questionId]: { fileName: data.fileName ?? file.name, url: data.publicUrl }
+      }));
+      const prevText =
+        typeof answers[questionId]?.response === 'string' ? (answers[questionId].response as string) : '';
+      const attachmentLine = `Attachment: ${data.publicUrl}`;
+      const nextText = prevText ? `${prevText}\n${attachmentLine}` : attachmentLine;
+      handleInput(questionId, nextText);
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to upload attachment.');
+    } finally {
+      setUploadingQuestionId(null);
+      event.target.value = '';
+    }
   };
 
   const handleSubmit = useCallback(async () => {
@@ -190,18 +222,72 @@ export function AssessmentPlayer({
                 ))}
               </div>
             ) : question.question_type === 'short_answer' ? (
-              <Input
-                value={typeof response === 'string' ? response : ''}
-                onChange={(event) => handleInput(question.id, event.target.value)}
-                placeholder="Type your answer"
-              />
+              <div className="d-grid gap-2">
+                <Input
+                  value={typeof response === 'string' ? response : ''}
+                  onChange={(event) => handleInput(question.id, event.target.value)}
+                  placeholder="Type your answer"
+                  aria-label={`Answer for question ${index + 1}`}
+                />
+                {assessment.assessment_type === 'assignment' ? (
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    <label className="btn btn-outline-secondary btn-sm mb-0">
+                      <FileUp size={14} className="me-1" />
+                      {uploadingQuestionId === question.id ? 'Uploading…' : 'Attach file / PDF'}
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.ppt,.pptx,.zip"
+                        className="visually-hidden"
+                        disabled={uploadingQuestionId === question.id}
+                        onChange={(e) => handleFileUpload(question.id, e)}
+                      />
+                    </label>
+                    {attachedFiles[question.id] ? (
+                      <a
+                        href={attachedFiles[question.id].url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="small text-decoration-none d-inline-flex align-items-center gap-1"
+                      >
+                        <Paperclip size={13} /> {attachedFiles[question.id].fileName}
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             ) : (
-              <Textarea
-                value={typeof response === 'string' ? response : ''}
-                onChange={(event) => handleInput(question.id, event.target.value)}
-                placeholder="Write your response"
-                rows={5}
-              />
+              <div className="d-grid gap-2">
+                <Textarea
+                  value={typeof response === 'string' ? response : ''}
+                  onChange={(event) => handleInput(question.id, event.target.value)}
+                  placeholder="Write your response"
+                  aria-label={`Response for question ${index + 1}`}
+                  rows={5}
+                />
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <label className="btn btn-outline-secondary btn-sm mb-0">
+                    <FileUp size={14} className="me-1" />
+                    {uploadingQuestionId === question.id ? 'Uploading…' : 'Attach project file / PDF'}
+                    <input
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.ppt,.pptx,.zip"
+                      className="visually-hidden"
+                      disabled={uploadingQuestionId === question.id}
+                      onChange={(e) => handleFileUpload(question.id, e)}
+                    />
+                  </label>
+                  {attachedFiles[question.id] ? (
+                    <a
+                      href={attachedFiles[question.id].url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="small text-decoration-none d-inline-flex align-items-center gap-1"
+                    >
+                      <Paperclip size={13} /> {attachedFiles[question.id].fileName}
+                    </a>
+                  ) : null}
+                </div>
+              </div>
             )}
           </div>
         );
