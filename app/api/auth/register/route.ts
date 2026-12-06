@@ -12,17 +12,25 @@ export async function POST(request: Request) {
   }>(request);
   if (parsed.error) return parsed.error;
 
-  const { email, password, firstName, lastName, role } = parsed.data;
+  const email = parsed.data.email?.trim().toLowerCase();
+  const password = parsed.data.password;
+  const firstName = parsed.data.firstName?.trim();
+  const lastName = parsed.data.lastName?.trim();
 
   if (!email || !password || !firstName || !lastName) {
     return NextResponse.json({ message: 'Missing required registration fields.' }, { status: 400 });
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ message: 'Please enter a valid email address.' }, { status: 400 });
   }
 
   if (password.length < 8) {
     return NextResponse.json({ message: 'Password must be at least 8 characters long.' }, { status: 400 });
   }
 
-  const allowedRole = role === 'instructor' ? 'instructor' : 'student';
+  // Public self-registration creates student accounts only; admins assign staff roles.
+  const allowedRole = 'student';
 
   const { data: userData, error: createError } = await supabaseAdmin.auth.admin.createUser({
     email,

@@ -51,12 +51,20 @@ export async function PATCH(request: Request) {
 
   const firstName = parsed.data.firstName?.trim();
   const lastName = parsed.data.lastName?.trim();
-  const biography = parsed.data.biography?.trim() ?? '';
+  const biography = (parsed.data.biography?.trim() ?? '').slice(0, 1000);
   const avatarUrl = parsed.data.avatarUrl;
   const newPassword = parsed.data.newPassword?.trim();
 
   if (!firstName || !lastName) {
     return NextResponse.json({ message: 'First and last name are required.' }, { status: 400 });
+  }
+  if (
+    typeof avatarUrl === 'string' &&
+    avatarUrl.length > 0 &&
+    !avatarUrl.startsWith('/uploads/') &&
+    !/^https?:\/\//i.test(avatarUrl)
+  ) {
+    return NextResponse.json({ message: 'Invalid avatar URL.' }, { status: 400 });
   }
   if (newPassword && newPassword.length < 8) {
     return NextResponse.json(

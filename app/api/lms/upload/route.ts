@@ -4,6 +4,24 @@ import { NextResponse } from 'next/server';
 import { requireApiAuth } from '@/lib/apiAuth';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = new Set([
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.gif',
+  '.mp4',
+  '.webm',
+  '.txt',
+  '.csv',
+  '.doc',
+  '.docx',
+  '.ppt',
+  '.pptx',
+  '.xls',
+  '.xlsx'
+]);
 
 export async function POST(request: Request) {
   const auth = await requireApiAuth(['instructor', 'administrator']);
@@ -26,14 +44,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'File exceeds 10 MB limit.' }, { status: 413 });
   }
 
+  const ext = path.extname(file.name).toLowerCase();
+  if (!ALLOWED_EXTENSIONS.has(ext)) {
+    return NextResponse.json(
+      { message: `Unsupported file type (${ext || 'unknown'}).` },
+      { status: 400 }
+    );
+  }
+
   const safeFileName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
   const relativePath = `/uploads/${moduleId}/${safeFileName}`;
   const targetDir = path.join(process.cwd(), 'public', 'uploads', moduleId);
   const targetPath = path.join(targetDir, safeFileName);
 
-  await fs.mkdir(targetDir, { recursive: true });
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await fs.writeFile(targetPath, buffer);
+  try {
+    await fs.mkdir(targetDir, { recursive: true });
+    const buffer = Buffer.from(await file.arrayBuffer());
+    await fs.writeFile(targetPath, buffer);
+  } catch {
+    return NextResponse.json({ message: 'Failed to store uploaded file.' }, { status: 500 });
+  }
 
   return NextResponse.json({ path: relativePath, publicUrl: relativePath }, { status: 201 });
 }
