@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireApiAuth } from '@/lib/apiAuth';
+import { evaluateAtRiskLearners } from '@/lib/atRiskAlerts';
 import { getSqliteDb } from '@/lib/sqliteDb';
 
 export async function GET() {
@@ -56,8 +57,16 @@ export async function GET() {
       .all() as Array<{ id: string; course_id: string }>;
 
     const attempts = db
-      .prepare(`SELECT assessment_id, score FROM attempts`)
-      .all() as Array<{ assessment_id: string; score: number | null }>;
+      .prepare(`SELECT user_id, assessment_id, score FROM attempts`)
+      .all() as Array<{ user_id: string; assessment_id: string; score: number | null }>;
+
+    const attendanceSessions = db
+      .prepare(`SELECT id, course_id, status FROM attendance_sessions`)
+      .all() as Array<{ id: string; course_id: string; status: string }>;
+
+    const attendanceRecords = db
+      .prepare(`SELECT session_id, user_id, status FROM attendance_records`)
+      .all() as Array<{ session_id: string; user_id: string; status: string }>;
 
     const courseMap = new Map(courses.map((c) => [c.id, c]));
 
@@ -89,20 +98,66 @@ export async function GET() {
       };
     });
 
-    const studentRoster = enrollments
-      .filter((e) => courseIds.has(e.course_id))
-      .map((e) => ({
-        id: e.id,
-        studentName:
-          e.display_name || `${e.first_name ?? ''} ${e.last_name ?? ''}`.trim() || e.email,
-        email: e.email,
-        avatarUrl: e.avatar_url ?? null,
-        courseTitle: courseMap.get(e.course_id)?.title ?? 'Course',
-        progress: Number(e.progress ?? 0),
-        status: e.status
-      }));
+    const scopedEnrollments = enrollments.filter((e) => courseIds.has(e.course_id));
 
-    return NextResponse.json({ courseStats, studentRoster });
+    const studentRoster = scopedEnrollments.map((e) => ({
+      id: e.id,
+      studentName:
+        e.display_name || `${e.first_name ?? ''} ${e.last_name ?? ''}`.trim() || e.email,
+      email: e.email,
+      avatarUrl: e.avatar_url ?? null,
+      courseTitle: courseMap.get(e.course_id)?.title ?? 'Course',
+      progress: Number(e.progress ?? 0),
+      status: e.status
+    }));
+
+    const atRiskLearners = evaluateAtRiskLearners(
+      scopedEnrollments.map((e) => {
+        const courseAssessIds = new Set(
+          assessments.filter((a) => a.course_id === e.course_id).map((a) => a.id)
+        );
+        const learnerScores = attempts
+          .filter(
+            (att) =>
+              att.user_id === e.user_id &&
+              courseAssessIds.has(att.assessment_id) &&
+              typeof att.score === 'number'
+          )
+          .map((att) => Number(att.score));
+        const avgScore =
+          learnerScores.length > 0
+            ? Math.round(learnerScores.reduce((sum, s) => sum + s, 0) / learnerScores.length)
+            : null;
+
+        const courseSessions = attendanceSessions.filter((s) => s.course_id === e.course_id);
+        let missedSessions = 0;
+        for (const sess of courseSessions) {
+          const rec = attendanceRecords.find(
+            (r) => r.session_id === sess.id && r.user_id === e.user_id
+          );
+          if (rec?.status === 'absent' || (!rec && sess.status === 'closed')) {
+            missedSessions += 1;
+          }
+        }
+
+        return {
+          id: e.id,
+          userId: e.user_id,
+          studentName:
+            e.display_name || `${e.first_name ?? ''} ${e.last_name ?? ''}`.trim() || e.email,
+          email: e.email,
+          avatarUrl: e.avatar_url ?? null,
+          courseId: e.course_id,
+          courseTitle: courseMap.get(e.course_id)?.title ?? 'Course',
+          progress: Number(e.progress ?? 0),
+          status: e.status,
+          avgScore,
+          missedSessions
+        };
+      })
+    );
+
+    return NextResponse.json({ courseStats, studentRoster, atRiskLearners });
   } catch {
     return NextResponse.json({ message: 'Unable to load instructor reports.' }, { status: 500 });
   }

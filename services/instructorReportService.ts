@@ -18,9 +18,14 @@ export type StudentRosterRow = {
   status: string;
 };
 
+import type { AtRiskLearnerAlert } from '@/lib/atRiskAlerts';
+
+export type { AtRiskLearnerAlert };
+
 export type InstructorReportData = {
   courseStats: CourseReportStat[];
   studentRoster: StudentRosterRow[];
+  atRiskLearners?: AtRiskLearnerAlert[];
 };
 
 export async function fetchInstructorReport(): Promise<InstructorReportData> {
