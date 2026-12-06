@@ -11,6 +11,7 @@ import {
   BookOpen,
   Box,
   Building2,
+  CalendarCheck,
   ClipboardCheck,
   FileText,
   Flag,
@@ -53,6 +54,7 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/dashboard/enrollments', label: 'Enrollments', description: 'Current courses and progress', icon: BookOpen },
     { href: '/dashboard/lessons', label: 'Lessons', description: 'Next lessons to continue', icon: PlayCircle },
     { href: '/dashboard/assessments', label: 'Assessments', description: 'Open assessments and due dates', icon: ClipboardCheck },
+    { href: '/dashboard/attendance', label: 'Attendance', description: 'Check in and view attendance', icon: CalendarCheck },
     { href: '/dashboard/ar-labs', label: 'AR Labs', description: 'Interactive 3D Augmented Reality STEAM labs', icon: Box, badge: 'AR' },
     { href: '/dashboard/certificates', label: 'Certificates', description: 'Earned course credentials', icon: Award },
     { href: '/dashboard/analytics', label: 'Analytics', description: 'Learning history and performance', icon: BarChart3 },
@@ -62,6 +64,7 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/instructor', label: 'Overview', description: 'Instructor performance metrics', icon: LayoutDashboard },
     { href: '/instructor/courses', label: 'Courses', description: 'Manage published content & modules', icon: BookOpen },
     { href: '/instructor/assessments', label: 'Assessments', description: 'Assessment builder and grading', icon: ClipboardCheck },
+    { href: '/instructor/attendance', label: 'Attendance', description: 'Roll call and check-in codes', icon: CalendarCheck },
     { href: '/instructor/ar-labs', label: 'AR Labs', description: 'Preview and assign AR STEAM labs', icon: Box, badge: 'AR' },
     { href: '/instructor/reports', label: 'Reports', description: 'Student analytics and insights', icon: BarChart3 }
   ],
