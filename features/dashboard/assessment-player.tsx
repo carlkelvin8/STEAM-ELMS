@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,6 +30,7 @@ export function AssessmentPlayer({
   const [result, setResult] = useState<{ score: number | null; status: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
 
   useEffect(() => {
     setAssessment(null);
@@ -46,6 +48,7 @@ export function AssessmentPlayer({
         }
         setAssessment(assessmentData);
         setQuestions(questionData);
+        setRemainingSeconds((assessmentData.duration_minutes ?? 15) * 60);
       } catch (err) {
         console.error(err);
         setError('Unable to load assessment content.');
@@ -63,7 +66,7 @@ export function AssessmentPlayer({
     setAnswers((current) => ({ ...current, [questionId]: { question_id: questionId, response } }));
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
     if (!assessment) {
       return;
     }
@@ -87,7 +90,26 @@ export function AssessmentPlayer({
     } finally {
       setSaving(false);
     }
-  };
+  }, [answers, assessment, onSubmitted, userId]);
+
+  useEffect(() => {
+    if (remainingSeconds === null || result || saving) return;
+    if (remainingSeconds <= 0) {
+      handleSubmit();
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setRemainingSeconds((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [handleSubmit, remainingSeconds, result, saving]);
+
+  const formattedTimer = useMemo(() => {
+    if (remainingSeconds === null) return null;
+    const mins = Math.floor(remainingSeconds / 60);
+    const secs = remainingSeconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }, [remainingSeconds]);
 
   if (error) {
     return (
@@ -113,10 +135,17 @@ export function AssessmentPlayer({
 
   return (
     <section className="space-y-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="space-y-2">
-        <p className="text-sm uppercase tracking-[0.28em] text-slate-500">Assessment player</p>
-        <h2 className="text-2xl font-semibold text-slate-900">{assessment.title}</h2>
-        <p className="text-sm text-slate-600">Type: {assessment.assessment_type}</p>
+      <div className="d-flex flex-wrap align-items-start justify-content-between gap-2">
+        <div className="space-y-2">
+          <p className="text-sm uppercase tracking-[0.28em] text-slate-500">Assessment player</p>
+          <h2 className="text-2xl font-semibold text-slate-900">{assessment.title}</h2>
+          <p className="text-sm text-slate-600">Type: {assessment.assessment_type}</p>
+        </div>
+        {formattedTimer && !result ? (
+          <Badge variant={remainingSeconds !== null && remainingSeconds <= 60 ? 'warning' : 'secondary'}>
+            <Clock size={13} className="me-1" /> {formattedTimer}
+          </Badge>
+        ) : null}
       </div>
 
       {preparedQuestions.map((question, index) => {
