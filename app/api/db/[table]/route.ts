@@ -16,6 +16,8 @@ const ALLOWED_TABLES = new Set([
   'analytics_events'
 ]);
 
+const CONTENT_TABLES = new Set(['courses', 'modules', 'lessons', 'assessments', 'questions']);
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ table: string }> }
@@ -39,12 +41,38 @@ export async function POST(
 
   const { action, columns, rows, values, filters, orderBy, limitVal, singleMode } = parsed.data;
 
-  // Require auth for mutations (except analytics_events) and private reads
   const isPublicRead = action === 'select' && table === 'courses';
   const isAnalyticsInsert = action === 'insert' && table === 'analytics_events';
-  if (!isPublicRead && !isAnalyticsInsert) {
-    const auth = await requireApiAuth();
-    if (auth.error) return auth.error;
+  const auth = !isPublicRead && !isAnalyticsInsert ? await requireApiAuth() : null;
+  if (auth?.error) return auth.error;
+
+  const role = auth?.role ?? 'student';
+  const userId = auth?.user?.id ?? '';
+  const isMutation = action === 'insert' || action === 'update' || action === 'delete';
+
+  // Role-based table & action enforcement
+  if (table === 'analytics_events' && action === 'select' && role !== 'administrator') {
+    return NextResponse.json({ message: 'Forbidden: administrator access required.' }, { status: 403 });
+  }
+  if (table === 'institutions' && isMutation && role !== 'administrator') {
+    return NextResponse.json({ message: 'Forbidden: administrator access required.' }, { status: 403 });
+  }
+  if (CONTENT_TABLES.has(table) && isMutation && role !== 'instructor' && role !== 'administrator') {
+    return NextResponse.json({ message: 'Forbidden: instructor or administrator access required.' }, { status: 403 });
+  }
+  if (table === 'questions' && action === 'select' && role === 'student') {
+    return NextResponse.json({ message: 'Forbidden: students cannot query raw question answers.' }, { status: 403 });
+  }
+  if (table === 'profiles' && isMutation && role !== 'administrator') {
+    if (action === 'delete' || action === 'insert') {
+      return NextResponse.json({ message: 'Forbidden.' }, { status: 403 });
+    }
+    if (values && 'role' in values) {
+      return NextResponse.json({ message: 'Forbidden: cannot modify role.' }, { status: 403 });
+    }
+  }
+  if ((table === 'attempts' || table === 'answers') && (action === 'update' || action === 'delete') && role === 'student') {
+    return NextResponse.json({ message: 'Forbidden: students cannot modify graded attempts.' }, { status: 403 });
   }
 
   const client = createSqliteClient();
@@ -72,10 +100,28 @@ export async function POST(
     }
   }
 
+  // Row-level scoping for unauthenticated reads and student sessions
+  if (!auth && table === 'courses') {
+    query = query.eq('status', 'published');
+  } else if (auth && role === 'student') {
+    if (table === 'profiles') {
+      query = query.eq('id', userId);
+    } else if (table === 'enrollments' || table === 'attempts') {
+      query = query.eq('user_id', userId);
+    } else if (table === 'courses' || table === 'assessments') {
+      query = query.eq('status', 'published');
+    } else if (table === 'lessons') {
+      query = query.eq('published', true);
+    }
+  }
+
   if (orderBy?.col) {
     query = query.order(orderBy.col, { ascending: orderBy.ascending ?? true });
   }
   if (typeof limitVal === 'number') {
+    if (!Number.isInteger(limitVal) || limitVal < 1 || limitVal > 500) {
+      return NextResponse.json({ message: 'Invalid limit value.' }, { status: 400 });
+    }
     query = query.limit(limitVal);
   }
   if (singleMode === 'single') {
