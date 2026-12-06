@@ -19,7 +19,7 @@ export const INTENT_RULES: IntentRule[] = [
   {
     keywords: ['reset', 'forgot', 'recover', 'change password', 'nakalimutan'],
     reply:
-      'Para mag-reset ng password:\n1. Pumunta sa `/reset-password` (o i-click ang **Forgot password?** sa `/login`).\n2. Ilagay ang iyong registered email address at i-click ang **Send reset link**.\n*(Para sa mga seeded demo accounts, ang default password ay `Password123!`.)*'
+      'Para mag-reset ng password:\n1. Pumunta sa /reset-password (o i-click ang "Forgot password?" sa /login).\n2. Ilagay ang iyong registered email address at i-click ang "Send reset link".\n(Para sa mga seeded demo accounts, ang default password ay Password123!.)'
   },
   {
     keywords: ['demo', 'account', 'login', 'sign in', 'password', 'email', 'pasok', 'paano mag login'],
@@ -54,7 +54,7 @@ export const INTENT_RULES: IntentRule[] = [
   {
     keywords: ['augment', 'ar ', 'ar labs', 'augmented', '3d', 'vr', 'webxr'],
     reply:
-      'May built-in **AR Labs** na ang Saint Francis LMS! Makikita ito sa sidebar ng Student (`/dashboard/ar-labs`), Instructor (`/instructor/ar-labs`), at Admin (`/admin/ar-labs`) portals, kabilang ang AR Solar System Explorer, AR Molecular & Atomic Lab, at AR 3D Polyhedra Studio.'
+      'May built-in AR Labs na ang Saint Francis LMS! Makikita ito sa sidebar ng Student (/dashboard/ar-labs), Instructor (/instructor/ar-labs), at Admin (/admin/ar-labs) portals, kabilang ang AR Solar System Explorer, AR Molecular & Atomic Lab, at AR 3D Polyhedra Studio.'
   },
   {
     keywords: ['ano', 'meron', 'features', 'help', 'tulong', 'about', 'what'],
@@ -64,7 +64,7 @@ export const INTENT_RULES: IntentRule[] = [
 ];
 
 export const FALLBACK_REPLY =
-  'Hindi ko pa sigurado ang sagot diyan (hard-coded assistant lang ako sa ngayon 😊). Subukan mong itanong ang tungkol sa: **demo accounts**, **courses**, **quizzes**, **student/instructor/admin portal**, o **SQLite**.';
+  'Hindi ko pa sigurado ang sagot diyan (hard-coded assistant lang ako sa ngayon 😊). Subukan mong itanong ang tungkol sa: demo accounts, courses, quizzes, student/instructor/admin portal, o SQLite.';
 
 export function getBotReply(input: string): string {
   const normalized = input.trim().toLowerCase();
