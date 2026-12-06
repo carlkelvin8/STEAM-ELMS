@@ -39,7 +39,15 @@ export async function POST(request: Request) {
   }>(request);
   if (parsed.error) return parsed.error;
 
-  const { title, summary, description, level, status, created_by } = parsed.data;
+  const { title, summary, description, level, status, created_by, metadata } = parsed.data as {
+    title?: string;
+    summary?: string;
+    description?: string;
+    level?: string;
+    status?: string;
+    created_by?: string;
+    metadata?: Record<string, unknown>;
+  };
 
   const ownerId = auth.role === 'administrator' && created_by ? created_by : auth.user.id;
 
@@ -63,7 +71,8 @@ export async function POST(request: Request) {
     level,
     status: status ?? 'draft',
     slug,
-    created_by: ownerId
+    created_by: ownerId,
+    metadata
   }).select().single();
 
   if (error || !data) {
@@ -84,10 +93,11 @@ export async function PATCH(request: Request) {
     description?: string;
     level?: 'beginner' | 'intermediate' | 'advanced';
     status?: 'draft' | 'published' | 'archived';
+    metadata?: Record<string, unknown>;
   }>(request);
   if (parsed.error) return parsed.error;
 
-  const { id, title, summary, description, level, status } = parsed.data;
+  const { id, title, summary, description, level, status, metadata } = parsed.data;
   if (!id) {
     return NextResponse.json({ message: 'Course id is required.' }, { status: 400 });
   }
@@ -97,6 +107,7 @@ export async function PATCH(request: Request) {
   if (summary !== undefined) updates.summary = summary;
   if (description !== undefined) updates.description = description;
   if (level !== undefined) updates.level = level;
+  if (metadata !== undefined) updates.metadata = metadata;
   if (status !== undefined) {
     updates.status = status;
     if (status === 'published') {

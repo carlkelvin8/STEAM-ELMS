@@ -1,4 +1,9 @@
 import { supabase } from '@/lib/supabaseClient';
+import {
+  evaluateCourseModuleUnlocks,
+  resolveCourseUnlockPolicy,
+  type ModuleUnlockStatus
+} from '@/lib/moduleUnlock';
 import type { Assessment, Attempt, Course, Lesson, Module } from '@/database/schema';
 
 export type StudentCourseSummary = {
@@ -15,6 +20,7 @@ export type StudentLessonSummary = {
   id: string;
   courseId: string;
   moduleId: string;
+  modulePosition: number;
   title: string;
   summary: string;
   body: string;
@@ -22,6 +28,9 @@ export type StudentLessonSummary = {
   module: string;
   duration: string;
   status: 'upcoming' | 'in progress' | 'completed';
+  completed: boolean;
+  unlocked: boolean;
+  lockReason: string | null;
 };
 
 export type StudentAssessmentSummary = {
@@ -174,13 +183,17 @@ export async function fetchStudentLessons(userId: string): Promise<StudentLesson
         id: lesson.id,
         courseId: mod?.course_id ?? '',
         moduleId: lesson.module_id,
+        modulePosition: mod?.position ?? 0,
         title: lesson.title,
         summary: lesson.summary ?? '',
         body,
         course: course?.title ?? 'STEAM Course',
         module: mod?.title ?? 'Module',
         duration: lesson.duration_minutes ? `${lesson.duration_minutes} min` : '15 min',
-        status
+        status,
+        completed: status === 'completed',
+        unlocked: true,
+        lockReason: null
       };
     });
 }
@@ -283,9 +296,10 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
     };
   }
 
-  const [enrollmentsRes, coursesRes, modulesRes, lessonsRes, assessmentsRes, attemptsRes] =
+  const [enrollmentsRes, progressRes, coursesRes, modulesRes, lessonsRes, assessmentsRes, attemptsRes] =
     await Promise.all([
       supabase.from('enrollments').select('*').eq('user_id', userId),
+      supabase.from('progress_tracking').select('enrollment_id, lesson_id, completed'),
       fetch('/api/lms/courses'),
       fetch('/api/lms/modules'),
       fetch('/api/lms/lessons'),
@@ -324,6 +338,48 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
     });
 
   const enrolledMap = new Map(enrollments.map((e) => [e.id, e]));
+  const enrollmentIdSet = new Set(enrollments.map((e) => e.enrollmentId).filter(Boolean));
+  const completedLessonIds = new Set<string>();
+  const progressRows = (progressRes.data ?? []) as Array<{
+    enrollment_id: string;
+    lesson_id: string;
+    completed: boolean | number;
+  }>;
+  for (const row of progressRows) {
+    if (Boolean(row.completed) && (enrollmentIdSet.size === 0 || enrollmentIdSet.has(row.enrollment_id))) {
+      completedLessonIds.add(row.lesson_id);
+    }
+  }
+
+  const moduleUnlockById = new Map<string, ModuleUnlockStatus>();
+  for (const course of courses) {
+    const courseModules = modules.filter((m) => m.course_id === course.id);
+    if (courseModules.length === 0) continue;
+    const courseQuizzes = rawAssessments.filter(
+      (a) =>
+        a.course_id === course.id &&
+        a.assessment_type === 'quiz' &&
+        (a.published || a.status === 'published')
+    );
+    const quizIds = new Set(courseQuizzes.map((q) => q.id));
+    const quizScores = attempts
+      .filter((att) => quizIds.has(att.assessment_id) && typeof att.score === 'number')
+      .map((att) => Number(att.score));
+    const bestQuizScore = quizScores.length > 0 ? Math.max(...quizScores) : null;
+
+    const unlockMap = evaluateCourseModuleUnlocks({
+      modules: courseModules,
+      lessons: rawLessons,
+      completedLessonIds,
+      policy: resolveCourseUnlockPolicy(course.metadata),
+      hasCourseQuizzes: courseQuizzes.length > 0,
+      bestQuizScore
+    });
+    for (const [modId, unlockState] of Object.entries(unlockMap)) {
+      moduleUnlockById.set(modId, unlockState);
+    }
+  }
+
   const availableCourses = courses.filter((c) => c.status === 'published' && !enrolledMap.has(c.id));
 
   const lessons: StudentLessonSummary[] = rawLessons
@@ -337,8 +393,10 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
       const course = mod ? courseMap.get(mod.course_id) : undefined;
       const enrollment = mod ? enrolledMap.get(mod.course_id) : undefined;
       const progress = enrollment?.progress ?? 0;
+      const isLessonCompleted = completedLessonIds.has(lesson.id) || progress >= 100;
       const status: StudentLessonSummary['status'] =
-        progress >= 100 ? 'completed' : progress > 0 ? 'in progress' : 'upcoming';
+        isLessonCompleted ? 'completed' : progress > 0 ? 'in progress' : 'upcoming';
+      const unlockState = mod ? moduleUnlockById.get(mod.id) : undefined;
 
       const contentObj =
         lesson.content && typeof lesson.content === 'object'
@@ -353,13 +411,17 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
         id: lesson.id,
         courseId: mod?.course_id ?? '',
         moduleId: lesson.module_id,
+        modulePosition: mod?.position ?? 0,
         title: lesson.title,
         summary: lesson.summary ?? '',
         body,
         course: course?.title ?? 'STEAM Course',
         module: mod?.title ?? 'Module',
         duration: lesson.duration_minutes ? `${lesson.duration_minutes} min` : '15 min',
-        status
+        status,
+        completed: isLessonCompleted,
+        unlocked: unlockState ? unlockState.unlocked : true,
+        lockReason: unlockState ? unlockState.lockReason : null
       };
     });
 

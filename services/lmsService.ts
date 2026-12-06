@@ -7,6 +7,7 @@ export type CoursePayload = {
   level: 'beginner' | 'intermediate' | 'advanced';
   status?: CourseStatus;
   created_by: string;
+  metadata?: Record<string, unknown>;
 };
 
 export type ModulePayload = {
