@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { Building2, Download, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { Building2, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { EmptyState, SkeletonCards, SkeletonRows } from '@/components/skeleton';
+import { parseBulkUsersCsv } from '@/lib/csvUserImport';
 import { downloadCsv } from '@/utils/csvExport';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { UserAvatar } from '@/components/ui/user-avatar';
 import {
   AdminUserSummary,
+  bulkImportAdminUsers,
   createAdminUser,
   createInstitution,
   deleteAdminUser,
@@ -117,6 +119,40 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
   const [createInstOpen, setCreateInstOpen] = useState(false);
   const [newInstitution, setNewInstitution] = useState({ name: '', website: '' });
   const [activeReport, setActiveReport] = useState<ReportSummary | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsvText, setImportCsvText] = useState('');
+  const [importPassword, setImportPassword] = useState('Password123!');
+
+  const parsedCsv = useMemo(() => parseBulkUsersCsv(importCsvText), [importCsvText]);
+
+  const handleCsvFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setImportCsvText(text);
+    event.target.value = '';
+  };
+
+  const handleBulkImport = async () => {
+    if (parsedCsv.validUsers.length === 0) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await bulkImportAdminUsers(parsedCsv.validUsers, importPassword);
+      setImportOpen(false);
+      setImportCsvText('');
+      setStatusMessage(
+        `Imported ${result.createdCount} user${result.createdCount === 1 ? '' : 's'}${
+          result.skippedCount > 0 ? ` (${result.skippedCount} skipped as duplicate/existing)` : ''
+        }.`
+      );
+      await load();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to import CSV users.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -300,6 +336,13 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
                       }
                     >
                       <Download size={14} className="me-1" /> Export CSV
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setImportOpen(true)}
+                    >
+                      <Upload size={14} className="me-1" /> Import CSV
                     </Button>
                     <Button size="sm" onClick={() => setCreateUserOpen(true)}>
                       <Plus size={14} className="me-1" /> Add user
@@ -816,6 +859,113 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
             >
               {saving ? 'Deleting…' : 'Delete'}
             </button>
+          </div>
+        </div>
+      </Dialog>
+      <Dialog
+        open={importOpen}
+        onOpenChange={(open) => {
+          setImportOpen(open);
+          if (!open) setImportCsvText('');
+        }}
+        title="Bulk import users (CSV)"
+        description="Upload a .csv roster with columns: firstName, lastName, email, role."
+      >
+        <div className="d-grid gap-3">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <label className="btn btn-secondary btn-sm mb-0">
+              <Upload size={14} className="me-1" /> Choose .csv file
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="visually-hidden"
+                onChange={handleCsvFileChange}
+              />
+            </label>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                setImportCsvText(
+                  'firstName,lastName,email,role\nAlex,Rivera,alex.new@saintfrancis.edu,student\nElena,Santos,elena.new@saintfrancis.edu,instructor'
+                )
+              }
+            >
+              Load sample CSV
+            </Button>
+          </div>
+          <label className="small text-muted">
+            Or paste CSV rows
+            <textarea
+              className="form-control mt-1 font-monospace small"
+              rows={4}
+              placeholder="firstName,lastName,email,role"
+              value={importCsvText}
+              onChange={(e) => setImportCsvText(e.target.value)}
+            />
+          </label>
+          <label className="small text-muted">
+            Default initial password (min 8 chars)
+            <Input
+              type="text"
+              value={importPassword}
+              onChange={(e) => setImportPassword(e.target.value)}
+            />
+          </label>
+
+          {parsedCsv.rows.length > 0 ? (
+            <div className="d-grid gap-2">
+              <div className="d-flex align-items-center justify-content-between small">
+                <span className="fw-semibold text-strong">
+                  Preview ({parsedCsv.validUsers.length} valid, {parsedCsv.errorCount} invalid)
+                </span>
+              </div>
+              <div className="table-responsive" style={{ maxHeight: 220 }}>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>#</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Validation</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {parsedCsv.rows.slice(0, 50).map((row) => (
+                      <TableRow key={`${row.rowNumber}-${row.email}`}>
+                        <TableCell>{row.rowNumber}</TableCell>
+                        <TableCell>{`${row.firstName} ${row.lastName}`.trim() || '—'}</TableCell>
+                        <TableCell className="text-truncate" style={{ maxWidth: 160 }}>{row.email || '—'}</TableCell>
+                        <TableCell className="text-capitalize">{row.role}</TableCell>
+                        <TableCell>
+                          {row.valid ? (
+                            <Badge variant="success">Ready</Badge>
+                          ) : (
+                            <Badge variant="danger">{row.error}</Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="d-flex justify-content-end gap-2 mt-1">
+            <Button variant="ghost" onClick={() => setImportOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleBulkImport}
+              disabled={saving || parsedCsv.validUsers.length === 0 || importPassword.trim().length < 8}
+            >
+              {saving
+                ? 'Importing…'
+                : `Import ${parsedCsv.validUsers.length} valid user${parsedCsv.validUsers.length === 1 ? '' : 's'}`}
+            </Button>
           </div>
         </div>
       </Dialog>

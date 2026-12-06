@@ -123,6 +123,32 @@ export async function deleteAdminUser(id: string): Promise<void> {
   }
 }
 
+export async function bulkImportAdminUsers(
+  users: Array<{
+    firstName: string;
+    lastName: string;
+    email: string;
+    role: 'student' | 'instructor' | 'administrator';
+  }>,
+  defaultPassword?: string
+): Promise<{
+  createdCount: number;
+  skippedCount: number;
+  skippedEmails: string[];
+  createdUsers: AdminUserSummary[];
+}> {
+  const response = await fetch('/api/admin/users/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ users, defaultPassword })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to import users.');
+  }
+  return response.json();
+}
+
 export async function fetchInstitutions(): Promise<InstitutionSummary[]> {
   const [instRes, coursesRes, users] = await Promise.all([
     supabase.from('institutions').select('*'),
