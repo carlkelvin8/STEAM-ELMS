@@ -9,6 +9,7 @@ import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 export default function InstructorAssessmentsPage() {
   const { session } = useSupabaseAuth();
   const userId = session?.user.id ?? '';
+  const isAdmin = session?.user?.user_metadata?.role === 'administrator';
 
   return (
     <div className="container">
@@ -20,7 +21,7 @@ export default function InstructorAssessmentsPage() {
       />
       {userId ? (
         <>
-          <AssessmentBuilder userId={userId} />
+          <AssessmentBuilder userId={userId} allowAllCourses={isAdmin} />
           <GradingQueue userId={userId} />
         </>
       ) : (

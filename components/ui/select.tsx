@@ -5,8 +5,13 @@ import { cn } from '@/utils/cn';
 export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
   ({ className, children, ...props }, ref) => {
     return (
-      <div className="position-relative w-100">
-        <select ref={ref} className={cn('form-select w-100 pe-5', className)} {...props}>
+      <div className="d-block position-relative w-100">
+        <select
+          ref={ref}
+          className={cn('form-select w-100 pe-5', className)}
+          style={{ appearance: 'none', WebkitAppearance: 'none', backgroundImage: 'none' }}
+          {...props}
+        >
           {children}
         </select>
         <ChevronDown

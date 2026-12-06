@@ -34,7 +34,7 @@ function defaultDueDate(): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function AssessmentBuilder({ userId }: { userId: string }) {
+export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId: string; allowAllCourses?: boolean }) {
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState('');
   const [assessmentForm, setAssessmentForm] = useState<{
@@ -85,9 +85,10 @@ export function AssessmentBuilder({ userId }: { userId: string }) {
     async function load() {
       setStatusMessage('Loading builder data…');
       try {
+        const ownerScope = allowAllCourses ? undefined : userId;
         const [courseList, assessmentList, bankList] = await Promise.all([
-          fetchCourses(userId),
-          fetchAssessments(userId),
+          fetchCourses(ownerScope),
+          fetchAssessments(ownerScope),
           fetchQuestionBanks()
         ]);
         setCourses(courseList);
@@ -106,7 +107,7 @@ export function AssessmentBuilder({ userId }: { userId: string }) {
       }
     }
     load();
-  }, [userId]);
+  }, [userId, allowAllCourses]);
 
   useEffect(() => {
     if (!selectedAssessmentId) {
@@ -302,7 +303,7 @@ export function AssessmentBuilder({ userId }: { userId: string }) {
           </CardHeader>
           <div className="space-y-6 px-6 pb-6">
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="d-block space-y-2 text-sm text-slate-600">
                 Course *
                 <Select value={courseId} onChange={(event) => setCourseId(event.target.value)}>
                   {courses.length === 0 ? (
@@ -327,7 +328,7 @@ export function AssessmentBuilder({ userId }: { userId: string }) {
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="d-block space-y-2 text-sm text-slate-600">
                 Type
                 <Select
                   value={assessmentForm.assessment_type}

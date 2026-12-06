@@ -21,17 +21,18 @@ export function Dialog({ open, title, description, onOpenChange, children }: Dia
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        event.preventDefault();
         onOpenChange(false);
       }
     }
 
     if (open) {
-      document.addEventListener('keydown', onKeyDown);
+      window.addEventListener('keydown', onKeyDown, true);
       document.body.style.overflow = 'hidden';
     }
 
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       document.body.style.overflow = '';
     };
   }, [open, onOpenChange]);

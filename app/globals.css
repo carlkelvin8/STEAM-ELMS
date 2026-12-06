@@ -424,6 +424,10 @@ select {
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
+select.form-select::picker-icon {
+  display: none !important;
+}
+
 .form-control::placeholder {
   color: var(--muted);
   opacity: 0.8;
@@ -2149,12 +2153,12 @@ input[type='radio'] {
 }
 
 .app-main {
-  padding: 1.25rem 1.25rem 2.5rem;
+  padding: 1.25rem 1.25rem 5.5rem;
 }
 
 @media (min-width: 992px) {
   .app-main {
-    padding: 1.5rem 1.75rem 3rem;
+    padding: 1.5rem 1.75rem 5.5rem;
   }
 }
 
@@ -2967,7 +2971,7 @@ input[type='radio'] {
   gap: 0.55rem;
   height: 38px;
   padding: 0 0.55rem 0 0.8rem;
-  min-width: 215px;
+  min-width: 175px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface-2) 78%, transparent);

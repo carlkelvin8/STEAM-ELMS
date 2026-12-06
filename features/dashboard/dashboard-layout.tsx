@@ -175,15 +175,25 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>(fallbackNotifications);
-  const [notificationsRead, setNotificationsRead] = useState(false);
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
+  const sessionRole = session?.user?.user_metadata?.role as DashboardRole | undefined;
+  // The page being viewed decides the workspace; the account role decides which other workspaces are listed.
+  const workspaceRole = roleFromPath(pathname) ?? sessionRole ?? 'student';
 
   useEffect(() => {
     try {
-      setNotificationsRead(localStorage.getItem('sf_notifications_read') === 'true');
+      const savedRead = localStorage.getItem('sf_notifications_read_ids');
+      if (savedRead) {
+        const parsed = JSON.parse(savedRead);
+        if (Array.isArray(parsed)) {
+          setReadNotificationIds(parsed.filter((item): item is string => typeof item === 'string'));
+        }
+      }
       setSidebarCollapsed(localStorage.getItem('sf_sidebar_collapsed') === 'true');
     } catch {
-      setNotificationsRead(false);
+      setReadNotificationIds([]);
       setSidebarCollapsed(false);
     }
   }, []);
@@ -279,15 +289,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [session?.user.id]);
+  }, [session?.user.id, workspaceRole]);
 
   useEffect(() => {
     setSidebarOpen(false);
   }, [pathname]);
 
-  const sessionRole = session?.user?.user_metadata?.role as DashboardRole | undefined;
-  // The page being viewed decides the workspace; the account role decides which other workspaces are listed.
-  const workspaceRole = roleFromPath(pathname) ?? sessionRole ?? 'student';
   const accountRole = sessionRole ?? workspaceRole;
   const firstName = session?.user?.user_metadata?.first_name ?? 'Guest';
   const lastName = session?.user?.user_metadata?.last_name ?? '';
@@ -306,6 +313,19 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const workspace = workspaces.find((item) => item.role === workspaceRole) ?? workspaces[0];
   const visibleWorkspaces = workspaces.filter((item) => accessibleWorkspaces[accountRole].includes(item.role) || item.role === workspaceRole);
   const WorkspaceIcon = workspace.icon;
+
+  const unreadCount = notifications.filter((n) => !readNotificationIds.includes(n.title)).length;
+  const allNotificationsRead = unreadCount === 0;
+
+  const markNotificationsRead = (titles: string[]) => {
+    setReadNotificationIds((prev) => {
+      const next = Array.from(new Set([...prev, ...titles]));
+      try {
+        localStorage.setItem('sf_notifications_read_ids', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   function requestSignOut() {
     setProfileOpen(false);
@@ -371,7 +391,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 <div className="fw-semibold text-strong small text-truncate">{roleLabel[workspaceRole]} Portal</div>
                 <div className="text-muted text-truncate" style={{ fontSize: '0.72rem' }}>Saint Francis Academy</div>
               </div>
-              <span className="sidebar__portal-tag">Active</span>
+              <span className="ws-status-dot flex-shrink-0" title="Active portal" aria-hidden="true" />
             </div>
           )}
 
@@ -466,7 +486,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
 
-              <div className="ws-status-pill d-none d-xl-inline-flex" title="Local SQLite workspace synced">
+              <div className="ws-status-pill d-none d-xxl-inline-flex" title="Local SQLite workspace synced">
                 <span className="ws-status-dot" aria-hidden="true" />
                 <span>Saint Francis Academy</span>
               </div>
@@ -491,7 +511,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <button
                     type="button"
                     className={cn('ws-action-btn', notificationsOpen && 'is-open')}
-                    aria-label={`Notifications (${notificationsRead ? 0 : notifications.length} new)`}
+                    aria-label={`Notifications (${unreadCount} new)`}
                     aria-expanded={notificationsOpen}
                     title="Notifications"
                     onClick={() => {
@@ -500,9 +520,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     }}
                   >
                     <Bell size={16} />
-                    {!notificationsRead && notifications.length > 0 ? (
-                      <span className="dot-badge">{notifications.length}</span>
-                    ) : null}
+                    {unreadCount > 0 ? <span className="dot-badge">{unreadCount}</span> : null}
                   </button>
 
                   {notificationsOpen ? (
@@ -510,37 +528,28 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                       <div className="popover-panel__head">
                         <div className="d-flex align-items-center gap-2">
                           <span className="fw-semibold text-strong small">Notifications</span>
-                          {!notificationsRead && notifications.length > 0 ? (
-                            <span className="ws-count-pill">{notifications.length} new</span>
-                          ) : null}
+                          {unreadCount > 0 ? <span className="ws-count-pill">{unreadCount} new</span> : null}
                         </div>
                         <button
                           type="button"
                           className="btn btn-link btn-sm p-0 text-decoration-none fw-medium"
-                          onClick={() => {
-                            setNotificationsRead(true);
-                            try {
-                              localStorage.setItem('sf_notifications_read', 'true');
-                            } catch {}
-                          }}
+                          onClick={() => markNotificationsRead(notifications.map((n) => n.title))}
                         >
-                          {notificationsRead ? 'All read' : 'Mark all read'}
+                          {allNotificationsRead ? 'All read' : 'Mark all read'}
                         </button>
                       </div>
                       <div className="ws-popover__list">
                         {notifications.map((notification) => {
                           const Icon = notification.icon;
+                          const isUnread = !readNotificationIds.includes(notification.title);
                           return (
                             <button
                               key={notification.title}
                               type="button"
-                              className={cn('popover-item', !notificationsRead && 'ws-notif-unread')}
+                              className={cn('popover-item', isUnread && 'ws-notif-unread')}
                               onClick={() => {
                                 setNotificationsOpen(false);
-                                setNotificationsRead(true);
-                                try {
-                                  localStorage.setItem('sf_notifications_read', 'true');
-                                } catch {}
+                                markNotificationsRead([notification.title]);
                                 setActiveNotification(notification);
                               }}
                             >
@@ -550,7 +559,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                               <span className="min-w-0 flex-grow-1">
                                 <span className="d-flex align-items-center justify-content-between gap-2">
                                   <span className="fw-semibold text-strong text-truncate">{notification.title}</span>
-                                  {!notificationsRead ? <span className="ws-unread-dot" aria-hidden="true" /> : null}
+                                  {isUnread ? <span className="ws-unread-dot" aria-hidden="true" /> : null}
                                 </span>
                                 <span className="d-block text-muted small">{notification.message}</span>
                                 <span className="d-block text-muted mt-1" style={{ fontSize: '0.72rem' }}>

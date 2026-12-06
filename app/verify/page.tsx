@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Award, CheckCircle2, Search, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardDescription, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 
 type VerifyResult = {
@@ -42,7 +42,7 @@ export default function VerifyCertificatePage() {
   };
 
   return (
-    <div className="container py-5" style={{ maxWidth: 640 }}>
+    <div className="container pb-5" style={{ maxWidth: 640, paddingTop: '6.5rem' }}>
       <div className="mb-4 d-flex justify-content-between align-items-center">
         <Link href="/" className="text-decoration-none small fw-semibold">
           ← Back to Saint Francis LMS
@@ -54,7 +54,7 @@ export default function VerifyCertificatePage() {
         <CardHeader>
           <div className="d-flex align-items-center gap-2">
             <Award size={20} className="text-primary" />
-            <CardTitle className="mb-0">Verify Certificate</CardTitle>
+            <h1 className="h4 fw-bold mb-0">Verify Certificate</h1>
           </div>
           <CardDescription>
             Enter a Saint Francis LMS verification code (e.g. SF-LMS-XXXXXXXX) to confirm authenticity.
