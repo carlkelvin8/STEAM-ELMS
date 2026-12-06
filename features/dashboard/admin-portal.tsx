@@ -92,6 +92,8 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [userSearch, setUserSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'student' | 'instructor' | 'administrator'>('all');
   const [newUser, setNewUser] = useState<{
     firstName: string;
     lastName: string;
@@ -271,6 +273,27 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
                     <Plus size={14} className="me-1" /> Add user
                   </Button>
                 </CardHeader>
+                <div className="px-3 pb-2 d-flex flex-wrap gap-2">
+                  <Input
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search users by name or email..."
+                    aria-label="Search users"
+                    style={{ maxWidth: 280 }}
+                  />
+                  <div style={{ minWidth: 160 }}>
+                    <Select
+                      value={roleFilter}
+                      onChange={(e) => setRoleFilter(e.target.value as typeof roleFilter)}
+                      aria-label="Filter by role"
+                    >
+                      <option value="all">All roles</option>
+                      <option value="student">Student</option>
+                      <option value="instructor">Instructor</option>
+                      <option value="administrator">Administrator</option>
+                    </Select>
+                  </div>
+                </div>
                 <div className="table-responsive px-3 pb-3">
                   <Table>
                     <TableHeader>
@@ -284,7 +307,17 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {users.map((user) => (
+                      {users
+                        .filter((user) => {
+                          const matchesRole = roleFilter === 'all' || user.role === roleFilter;
+                          const q = userSearch.trim().toLowerCase();
+                          const matchesQuery =
+                            !q ||
+                            user.name.toLowerCase().includes(q) ||
+                            user.email.toLowerCase().includes(q);
+                          return matchesRole && matchesQuery;
+                        })
+                        .map((user) => (
                         <TableRow key={user.id}>
                           <TableCell>{user.name}</TableCell>
                           <TableCell>{user.email}</TableCell>
