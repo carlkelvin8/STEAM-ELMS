@@ -116,6 +116,7 @@ type NotificationItem = {
   time: string;
   icon: ElementType;
   color: string;
+  href?: string;
 };
 
 const fallbackNotifications: NotificationItem[] = [
@@ -168,6 +169,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [activeNotification, setActiveNotification] = useState<NotificationItem | null>(null);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>(fallbackNotifications);
@@ -231,6 +233,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           const latestAssessment =
             assessments.find((a) => a.published || a.status === 'published') ?? assessments[0];
           if (latestAssessment) {
+            const assessHref =
+              workspaceRole === 'administrator'
+                ? '/admin/moderation'
+                : workspaceRole === 'instructor'
+                  ? '/instructor/assessments'
+                  : '/dashboard/assessments';
             items.push({
               title: latestAssessment.title,
               message:
@@ -239,17 +247,25 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   : 'Draft assessment in progress.',
               time: 'Live',
               icon: ClipboardCheck,
-              color: 'indigo'
+              color: 'indigo',
+              href: assessHref
             });
           }
           const latestCourse = courses.find((c) => c.status === 'published') ?? courses[0];
           if (latestCourse) {
+            const courseHref =
+              workspaceRole === 'administrator'
+                ? '/admin/moderation'
+                : workspaceRole === 'instructor'
+                  ? '/instructor/courses'
+                  : '/dashboard/enrollments';
             items.push({
               title: latestCourse.title,
               message: `Course status: ${latestCourse.status}.`,
               time: 'Live',
               icon: BookOpen,
-              color: 'blue'
+              color: 'blue',
+              href: courseHref
             });
           }
           items.push(...fallbackNotifications);
@@ -479,7 +495,19 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     {notifications.map((notification) => {
                       const Icon = notification.icon;
                       return (
-                        <div key={notification.title} className="popover-item">
+                        <button
+                          key={notification.title}
+                          type="button"
+                          className="popover-item w-100 text-start border-0 bg-transparent"
+                          onClick={() => {
+                            setNotificationsOpen(false);
+                            setNotificationsRead(true);
+                            try {
+                              localStorage.setItem('sf_notifications_read', 'true');
+                            } catch {}
+                            setActiveNotification(notification);
+                          }}
+                        >
                           <span className={`sq sq--${notification.color}`}>
                             <Icon size={14} />
                           </span>
@@ -490,7 +518,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                               {notification.time}
                             </span>
                           </span>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -550,6 +578,35 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
         <main className="app-main">{children}</main>
       </div>
+
+      <Dialog
+        open={Boolean(activeNotification)}
+        onOpenChange={(open) => {
+          if (!open) setActiveNotification(null);
+        }}
+        title={activeNotification?.title ?? 'Notification'}
+      >
+        {activeNotification ? (
+          <div className="d-grid gap-3">
+            <p className="mb-0">{activeNotification.message}</p>
+            <p className="small text-muted mb-0">Received: {activeNotification.time}</p>
+            <div className="d-flex justify-content-end gap-2">
+              <Button variant="ghost" onClick={() => setActiveNotification(null)}>
+                Close
+              </Button>
+              {activeNotification.href ? (
+                <Link
+                  href={activeNotification.href}
+                  className="btn btn-primary"
+                  onClick={() => setActiveNotification(null)}
+                >
+                  Open page
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
 
       <Dialog
         open={signOutConfirmOpen}
