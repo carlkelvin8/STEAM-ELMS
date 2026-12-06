@@ -11,6 +11,7 @@ import {
   BookOpen,
   Box,
   Building2,
+  Calendar,
   CalendarCheck,
   ChevronDown,
   ChevronRight,
@@ -39,6 +40,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { CommandPalette, type CommandItem } from '@/features/dashboard/command-palette';
+import { KeyboardShortcutsModal } from '@/features/dashboard/keyboard-shortcuts';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import { signOut } from '@/services/authService';
 import { cn } from '@/utils/cn';
@@ -62,6 +64,7 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/dashboard/assessments', label: 'Assessments', description: 'Open assessments and due dates', icon: ClipboardCheck },
     { href: '/dashboard/attendance', label: 'Attendance', description: 'Check in and view attendance', icon: CalendarCheck },
     { href: '/dashboard/announcements', label: 'Announcements', description: 'Teacher broadcasts & updates', icon: Megaphone },
+    { href: '/dashboard/calendar', label: 'Calendar', description: 'Weekly schedule & due dates', icon: Calendar },
     { href: '/dashboard/ar-labs', label: 'AR Labs', description: 'Interactive 3D Augmented Reality STEAM labs', icon: Box, badge: 'AR' },
     { href: '/dashboard/certificates', label: 'Certificates', description: 'Earned course credentials', icon: Award },
     { href: '/dashboard/analytics', label: 'Analytics', description: 'Learning history and performance', icon: BarChart3 },
@@ -73,6 +76,7 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/instructor/assessments', label: 'Assessments', description: 'Assessment builder and grading', icon: ClipboardCheck },
     { href: '/instructor/attendance', label: 'Attendance', description: 'Roll call and check-in codes', icon: CalendarCheck },
     { href: '/instructor/announcements', label: 'Announcements', description: 'Broadcast updates to learners', icon: Megaphone },
+    { href: '/instructor/calendar', label: 'Calendar', description: 'Weekly teaching schedule & due dates', icon: Calendar },
     { href: '/instructor/ar-labs', label: 'AR Labs', description: 'Preview and assign AR STEAM labs', icon: Box, badge: 'AR' },
     { href: '/instructor/reports', label: 'Reports', description: 'Student analytics and insights', icon: BarChart3 }
   ],
@@ -211,6 +215,25 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       return next;
     });
   };
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        toggleDesktopSidebar();
+      } else if (event.altKey && event.key.toLowerCase() === 't') {
+        event.preventDefault();
+        const current = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-bs-theme', next);
+        try {
+          localStorage.setItem('sf-theme', next);
+        } catch {}
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
 
   const profileRef = useDismiss(profileOpen, () => setProfileOpen(false));
   const notificationsRef = useDismiss(notificationsOpen, () => setNotificationsOpen(false));
@@ -514,6 +537,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               />
 
               <div className="ws-action-group">
+                <KeyboardShortcutsModal />
                 <ThemeToggle className="ws-action-btn" />
 
                 <div className="position-relative" ref={notificationsRef}>
