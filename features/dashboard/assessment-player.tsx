@@ -86,7 +86,7 @@ export function AssessmentPlayer({
       onSubmitted?.();
     } catch (err) {
       console.error(err);
-      setError('Unable to submit assessment at this time.');
+      setError((err as Error)?.message || 'Unable to submit assessment at this time.');
     } finally {
       setSaving(false);
     }
