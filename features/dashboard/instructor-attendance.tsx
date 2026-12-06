@@ -177,9 +177,43 @@ export function InstructorAttendance({ userId }: { userId: string }) {
 
         <div className="col-lg-7">
           <Card className="h-100">
-            <CardHeader>
-              <CardTitle>Attendance sessions</CardTitle>
-              <CardDescription>Select a session to mark student attendance or close check-in.</CardDescription>
+            <CardHeader className="d-flex flex-row flex-wrap align-items-center justify-content-between gap-2">
+              <div>
+                <CardTitle>Attendance sessions</CardTitle>
+                <CardDescription>Select a session to mark student attendance or close check-in.</CardDescription>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={sessions.every((s) => s.records.length === 0)}
+                onClick={() => {
+                  const allRows = sessions.flatMap((s) =>
+                    s.records.map((r) => ({
+                      sessionTitle: s.title,
+                      courseTitle: s.course_title,
+                      sessionDate: s.session_date,
+                      joinCode: s.join_code,
+                      studentName: r.student_name,
+                      studentEmail: r.student_email,
+                      status: r.status,
+                      checkedInAt: r.checked_in_at
+                    }))
+                  );
+                  downloadCsv(`attendance-all-${new Date().toISOString().slice(0, 10)}.csv`, allRows, [
+                    { header: 'Course', accessor: (r) => r.courseTitle },
+                    { header: 'Session', accessor: (r) => r.sessionTitle },
+                    { header: 'Date', accessor: (r) => r.sessionDate },
+                    { header: 'Join Code', accessor: (r) => r.joinCode },
+                    { header: 'Student', accessor: (r) => r.studentName },
+                    { header: 'Email', accessor: (r) => r.studentEmail },
+                    { header: 'Status', accessor: (r) => r.status },
+                    { header: 'Checked In At', accessor: (r) => r.checkedInAt }
+                  ]);
+                }}
+              >
+                <Download size={14} className="me-1" /> Export All CSV
+              </Button>
             </CardHeader>
             <div className="card-body pt-0 d-grid gap-2">
               {sessions.length === 0 ? (
