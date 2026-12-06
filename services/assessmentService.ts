@@ -116,10 +116,34 @@ export async function submitAttempt(payload: AttemptPayload): Promise<Attempt> {
   return response.json();
 }
 
-export async function fetchAttempts(userId?: string, assessmentId?: string): Promise<Attempt[]> {
+export type AttemptAnswerDetail = {
+  id: string;
+  attempt_id: string;
+  question_id: string;
+  response: unknown;
+  score: number | null;
+  feedback: string | null;
+  prompt: string | null;
+  question_type: string | null;
+  points: number | null;
+  position: number | null;
+};
+
+export type EnrichedAttempt = Attempt & {
+  learner_name?: string;
+  learner_email?: string;
+  answers?: AttemptAnswerDetail[];
+};
+
+export async function fetchAttempts(
+  userId?: string,
+  assessmentId?: string,
+  options?: { includeAnswers?: boolean }
+): Promise<EnrichedAttempt[]> {
   const params = new URLSearchParams();
   if (userId) params.append('user_id', userId);
   if (assessmentId) params.append('assessment_id', assessmentId);
+  if (options?.includeAnswers) params.append('include_answers', 'true');
   const response = await fetch(`/api/lms/attempts?${params.toString()}`);
   if (!response.ok) {
     throw new Error('Unable to fetch attempts');

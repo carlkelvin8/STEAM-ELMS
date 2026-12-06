@@ -62,6 +62,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const requestedUserId = url.searchParams.get('user_id');
   const assessmentId = url.searchParams.get('assessment_id');
+  const includeAnswers = url.searchParams.get('include_answers') === 'true';
 
   const isPrivileged = auth.role === 'instructor' || auth.role === 'administrator';
   const effectiveUserId = isPrivileged ? requestedUserId : auth.user.id;
@@ -79,7 +80,92 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: error.message }, { status: 500 });
   }
 
-  return NextResponse.json(data ?? []);
+  const attempts = data ?? [];
+  if (!includeAnswers || !isPrivileged || attempts.length === 0) {
+    return NextResponse.json(attempts);
+  }
+
+  try {
+    const db = getSqliteDb();
+    const userRows = db
+      .prepare(
+        `SELECT u.id, u.email, p.display_name, p.first_name, p.last_name
+         FROM app_users u
+         LEFT JOIN profiles p ON p.user_id = u.id`
+      )
+      .all() as Array<{
+      id: string;
+      email: string;
+      display_name: string | null;
+      first_name: string | null;
+      last_name: string | null;
+    }>;
+    const userMap = new Map(userRows.map((u) => [u.id, u]));
+
+    const answerRows = db
+      .prepare(
+        `SELECT
+           ans.id,
+           ans.attempt_id,
+           ans.question_id,
+           ans.response,
+           ans.score,
+           ans.feedback,
+           q.prompt,
+           q.question_type,
+           q.points,
+           q.position
+         FROM answers ans
+         LEFT JOIN questions q ON q.id = ans.question_id
+         ORDER BY q.position ASC`
+      )
+      .all() as Array<{
+      id: string;
+      attempt_id: string;
+      question_id: string;
+      response: unknown;
+      score: number | null;
+      feedback: string | null;
+      prompt: string | null;
+      question_type: string | null;
+      points: number | null;
+      position: number | null;
+    }>;
+
+    const answersByAttempt = new Map<string, typeof answerRows>();
+    for (const row of answerRows) {
+      let parsedResponse = row.response;
+      if (typeof parsedResponse === 'string') {
+        try {
+          parsedResponse = JSON.parse(parsedResponse);
+        } catch {
+          // keep raw string
+        }
+      }
+      const list = answersByAttempt.get(row.attempt_id) ?? [];
+      list.push({ ...row, response: parsedResponse });
+      answersByAttempt.set(row.attempt_id, list);
+    }
+
+    const enriched = attempts.map((att) => {
+      const learner = userMap.get(att.user_id);
+      const learnerName =
+        learner?.display_name ||
+        `${learner?.first_name ?? ''} ${learner?.last_name ?? ''}`.trim() ||
+        learner?.email ||
+        'Learner';
+      return {
+        ...att,
+        learner_name: learnerName,
+        learner_email: learner?.email ?? '',
+        answers: answersByAttempt.get(att.id) ?? []
+      };
+    });
+
+    return NextResponse.json(enriched);
+  } catch {
+    return NextResponse.json(attempts);
+  }
 }
 
 export async function POST(request: Request) {
