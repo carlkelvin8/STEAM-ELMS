@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {
   ArrowRight,
   ArrowUp,
+  ArrowUpRight,
   BookOpen,
   Building2,
   ClipboardCheck,
@@ -10,7 +11,8 @@ import {
   LineChart,
   Plus,
   Presentation,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles
 } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { HeroPreview } from '@/components/hero-preview';
@@ -354,6 +356,26 @@ export default function HomePage() {
 
       <footer className="site-footer">
         <div className="container">
+          <div className="site-footer__cta">
+            <div className="min-w-0">
+              <span className="site-footer__cta-eyebrow">
+                <Sparkles size={12} /> Saint Francis STEAM Academy
+              </span>
+              <h3 className="site-footer__cta-title">Ready to elevate your STEAM learning experience?</h3>
+              <p className="site-footer__cta-sub">
+                Unified courses, attendance, real-time analytics, and interactive 3D AR labs in one workspace.
+              </p>
+            </div>
+            <div className="site-footer__cta-actions">
+              <Link href="/login" className="btn btn-outline-secondary">
+                Sign in
+              </Link>
+              <Link href="/register" className="btn btn-primary">
+                Get started <ArrowRight size={15} />
+              </Link>
+            </div>
+          </div>
+
           <div className="site-footer__grid">
             <div className="site-footer__card site-footer__brand-card">
               <div>
@@ -367,16 +389,40 @@ export default function HomePage() {
                 <span className="site-footer__eyebrow">Jump to workspace</span>
                 <div className="site-footer__ws-list">
                   <Link href="/dashboard" className="site-footer__ws-item">
-                    <span>Student</span>
-                    <span className="site-footer__ws-meta">Courses &amp; progress</span>
+                    <span className="d-flex align-items-center gap-2 min-w-0">
+                      <span className="sq sq--sm sq--blue flex-shrink-0">
+                        <GraduationCap size={14} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="d-block">Student</span>
+                        <span className="site-footer__ws-meta">Courses &amp; progress</span>
+                      </span>
+                    </span>
+                    <ArrowUpRight size={15} className="site-footer__ws-arrow" />
                   </Link>
                   <Link href="/instructor" className="site-footer__ws-item">
-                    <span>Instructor</span>
-                    <span className="site-footer__ws-meta">Builder &amp; grading</span>
+                    <span className="d-flex align-items-center gap-2 min-w-0">
+                      <span className="sq sq--sm sq--indigo flex-shrink-0">
+                        <Presentation size={14} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="d-block">Instructor</span>
+                        <span className="site-footer__ws-meta">Builder &amp; grading</span>
+                      </span>
+                    </span>
+                    <ArrowUpRight size={15} className="site-footer__ws-arrow" />
                   </Link>
                   <Link href="/admin" className="site-footer__ws-item">
-                    <span>Administrator</span>
-                    <span className="site-footer__ws-meta">Users &amp; governance</span>
+                    <span className="d-flex align-items-center gap-2 min-w-0">
+                      <span className="sq sq--sm sq--teal flex-shrink-0">
+                        <Building2 size={14} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="d-block">Administrator</span>
+                        <span className="site-footer__ws-meta">Users &amp; governance</span>
+                      </span>
+                    </span>
+                    <ArrowUpRight size={15} className="site-footer__ws-arrow" />
                   </Link>
                 </div>
               </div>
@@ -409,6 +455,9 @@ export default function HomePage() {
                       <Link href="/dashboard">Student portal</Link>
                     </li>
                     <li>
+                      <Link href="/dashboard/ar-labs">3D AR Labs</Link>
+                    </li>
+                    <li>
                       <Link href="/instructor">Instructor studio</Link>
                     </li>
                     <li>
@@ -434,9 +483,18 @@ export default function HomePage() {
               </div>
 
               <div className="site-footer__highlights">
-                <span>Role-based security</span>
-                <span>Real-time analytics</span>
-                <span>Auto-graded assessments</span>
+                <span>
+                  <ShieldCheck size={14} /> Role-based security
+                </span>
+                <span>
+                  <LineChart size={14} /> Real-time analytics
+                </span>
+                <span>
+                  <ClipboardCheck size={14} /> Auto-graded assessments
+                </span>
+                <span>
+                  <Sparkles size={14} /> 3D AR STEAM Labs
+                </span>
               </div>
             </div>
           </div>
@@ -450,7 +508,7 @@ export default function HomePage() {
               </span>
             </div>
             <div className="site-footer__bottom-right">
-              <span>Built with Next.js &amp; Supabase</span>
+              <span className="site-footer__stack">Next.js · SQLite · Supabase</span>
               <a href="#" className="site-footer__top" aria-label="Back to top">
                 Back to top <ArrowUp size={13} />
               </a>
