@@ -15,7 +15,23 @@ export const metadata: Metadata = {
     template: '%s · Saint Francis LMS'
   },
   description: 'A secure, scalable Learning Management & Analytics Platform.',
-  metadataBase: new URL('http://localhost:3000')
+  metadataBase: new URL('http://localhost:3000'),
+  appleWebApp: {
+    capable: true,
+    title: 'Saint Francis LMS',
+    statusBarStyle: 'default'
+  },
+  openGraph: {
+    title: 'Saint Francis LMS',
+    description: 'A secure, scalable STEAM Learning Management & Analytics Platform.',
+    siteName: 'Saint Francis LMS',
+    type: 'website'
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Saint Francis LMS',
+    description: 'A secure, scalable STEAM Learning Management & Analytics Platform.'
+  }
 };
 
 export const viewport: Viewport = {
