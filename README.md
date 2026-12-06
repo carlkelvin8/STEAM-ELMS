@@ -1,45 +1,48 @@
 # Saint Francis Dofredo LMS
 
-A production-ready starter for a modern Learning Management & Analytics Platform built with Next.js 15, TypeScript, Tailwind CSS, Shadcn UI, and Supabase.
+A full-stack Learning Management & Analytics Platform built with Next.js 15, TypeScript, Bootstrap 5, and local SQLite (`node:sqlite`) with Supabase-compatible client adapters.
 
-## What is included
+## Key Features
 
-- `Next.js 15` with App Router
-- `TypeScript` configuration with path aliases
-- `Bootstrap CSS` with custom global styling
-- `ESLint` and `Prettier` setup
-- `Supabase` client bootstrap
-- Folder structure separated into `components`, `features`, `hooks`, `services`, `utils`, and `database`
+- **Role-Based Workspaces & RBAC:** Separate Student (`/dashboard`), Instructor (`/instructor`), and Administrator (`/admin`) portals with signed HTTP-only session cookies (`lib/sessionToken.ts`) and route middleware protection (`middleware.ts`).
+- **Student Portal:** Live course enrollments, course/lesson viewer modals, lesson discussion comments, auto-graded assessments, printable certificates, profile & password settings (`/dashboard/profile`), and interactive 3D **AR Labs**.
+- **Instructor Portal:** Full CRUD Course, Module, and Lesson builder, local lesson asset upload (`/api/lms/upload`), Assessment & Question Bank builder with draft/publish toggles, Submission Grading Queue, and course announcements.
+- **Administrator Console:** Full CRUD User & Role management (`/api/admin/users`) with search & role filters, Institution management, Content Moderation (publish/unpublish), live SQLite Analytics, and Reports.
+- **Francis AI Assistant:** Built-in interactive assistant (`components/ai-chatbot.tsx`) with quick prompts and intent matching.
 
-## Setup
+## Local Demo Accounts
 
-1. Copy `.env.example` to `.env.local`
-2. Add your Supabase URL and keys
-3. Install dependencies
+Seeded automatically into `database/local.sqlite` (password: `Password123!`):
+
+| Role | Email | Workspace |
+| --- | --- | --- |
+| Student | `student@saintfrancis.edu` | `/dashboard` |
+| Instructor | `instructor@saintfrancis.edu` | `/instructor` |
+| Administrator | `admin@saintfrancis.edu` | `/admin` |
+
+## Setup & Scripts
 
 ```bash
 npm install
-```
-
-4. Run development server
-
-```bash
 npm run dev
 ```
 
-## Project structure
+Verification commands:
 
-- `app/` — Next.js page and layout entrypoints
-- `components/` — reusable UI elements
-- `features/` — domain-specific feature modules
-- `hooks/` — custom React hooks
-- `services/` — Supabase and backend integration logic
-- `utils/` — shared helpers and utilities
-- `lib/` — platform-level clients and SDK wrappers
-- `database/` — schema, typed table models, and initialization SQL
+```bash
+npm test       # Run Node native unit tests (tests/*.test.ts)
+npm run typecheck
+npm run lint
+npm run build
+```
 
-## Notes
+## Project Structure
 
-- Keep UI elements under `components/ui` for Shadcn-style composable primitives.
-- Use `lib/supabaseClient.ts` for a single source of truth for Supabase access.
-- Add business logic to `features/*` so domain behavior stays decoupled from presentation.
+- `app/` — Next.js App Router pages and REST API routes (`app/api/*`)
+- `components/` — Reusable UI primitives (`components/ui/*`), header, theme toggle, Francis AI
+- `features/` — Domain modules (`auth/`, `dashboard/`, `ar/`)
+- `services/` — Client API service modules
+- `lib/` — Local SQLite DB, client adapter, session tokens, auth helpers, chatbot intents
+- `database/` — Schema definitions (`database/schema.ts`) and SQLite storage
+- `tests/` — Automated unit test suites
+- `screenshot/` — Client review screenshots across all 24 pages
