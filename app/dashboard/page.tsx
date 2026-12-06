@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, Clock, GraduationCap, Languages, PlayCircle } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
+import { AnalyticsCharts } from '@/features/dashboard/analytics-charts';
 import { DashboardShell } from '@/features/dashboard/dashboard-shell';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import { fetchStudentPortalData } from '@/services/studentPortalService';
@@ -60,6 +61,7 @@ export default function DashboardPage() {
       />
 
       <DashboardShell role="student" showPortal={false} />
+      <AnalyticsCharts />
     </div>
   );
 }
