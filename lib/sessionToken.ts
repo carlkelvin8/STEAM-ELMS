@@ -12,7 +12,12 @@ export interface SessionPayload {
 const DEFAULT_SECRET = 'saint-francis-lms-local-sqlite-dev-secret-key';
 
 function getSecret(): string {
-  return process.env.LOCAL_AUTH_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || DEFAULT_SECRET;
+  const secret = process.env.LOCAL_AUTH_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('LOCAL_AUTH_SECRET or SUPABASE_SERVICE_ROLE_KEY must be set in production.');
+  }
+  return DEFAULT_SECRET;
 }
 
 function toBase64Url(bytes: Uint8Array): string {

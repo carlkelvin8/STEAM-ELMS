@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { User } from '@supabase/supabase-js';
 import { createSupabaseServer } from '@/lib/supabaseServer';
+import { getSqliteDb } from '@/lib/sqliteDb';
 
 export type ApiRole = 'student' | 'instructor' | 'administrator';
 
@@ -64,4 +65,80 @@ export async function parseJsonBody<T>(request: Request): Promise<{ data: T; err
   } catch {
     return { error: NextResponse.json({ message: 'Invalid JSON request body.' }, { status: 400 }) };
   }
+}
+
+function checkOwnerRow(
+  query: string,
+  id: string,
+  role: ApiRole,
+  userId: string,
+  entityLabel: string,
+): NextResponse | null {
+  if (role === 'administrator') return null;
+  const db = getSqliteDb();
+  const row = db.prepare(query).get(id) as { created_by?: string | null } | undefined;
+  if (!row) {
+    return NextResponse.json({ message: `${entityLabel} not found.` }, { status: 404 });
+  }
+  if (row.created_by !== userId) {
+    return NextResponse.json(
+      { message: `Forbidden: you do not own this ${entityLabel.toLowerCase()}.` },
+      { status: 403 },
+    );
+  }
+  return null;
+}
+
+export function assertCourseOwner(courseId: string, role: ApiRole, userId: string): NextResponse | null {
+  return checkOwnerRow('SELECT created_by FROM courses WHERE id = ?', courseId, role, userId, 'Course');
+}
+
+export function assertModuleOwner(moduleId: string, role: ApiRole, userId: string): NextResponse | null {
+  return checkOwnerRow(
+    'SELECT c.created_by FROM modules m JOIN courses c ON c.id = m.course_id WHERE m.id = ?',
+    moduleId,
+    role,
+    userId,
+    'Module',
+  );
+}
+
+export function assertLessonOwner(lessonId: string, role: ApiRole, userId: string): NextResponse | null {
+  return checkOwnerRow(
+    'SELECT c.created_by FROM lessons l JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id WHERE l.id = ?',
+    lessonId,
+    role,
+    userId,
+    'Lesson',
+  );
+}
+
+export function assertMaterialOwner(materialId: string, role: ApiRole, userId: string): NextResponse | null {
+  return checkOwnerRow(
+    'SELECT c.created_by FROM learning_materials lm JOIN lessons l ON l.id = lm.lesson_id JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id WHERE lm.id = ?',
+    materialId,
+    role,
+    userId,
+    'Material',
+  );
+}
+
+export function assertAssessmentOwner(assessmentId: string, role: ApiRole, userId: string): NextResponse | null {
+  return checkOwnerRow(
+    "SELECT COALESCE(NULLIF(a.created_by, ''), c.created_by) AS created_by FROM assessments a LEFT JOIN courses c ON c.id = a.course_id WHERE a.id = ?",
+    assessmentId,
+    role,
+    userId,
+    'Assessment',
+  );
+}
+
+export function assertQuestionOwner(questionId: string, role: ApiRole, userId: string): NextResponse | null {
+  return checkOwnerRow(
+    "SELECT COALESCE(NULLIF(a.created_by, ''), c.created_by) AS created_by FROM questions q JOIN assessments a ON a.id = q.assessment_id LEFT JOIN courses c ON c.id = a.course_id WHERE q.id = ?",
+    questionId,
+    role,
+    userId,
+    'Question',
+  );
 }
