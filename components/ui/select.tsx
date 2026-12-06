@@ -1,12 +1,20 @@
 import * as React from 'react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
 export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
   ({ className, children, ...props }, ref) => {
     return (
-      <select ref={ref} className={cn('form-select w-100', className)} {...props}>
-        {children}
-      </select>
+      <div className="position-relative w-100">
+        <select ref={ref} className={cn('form-select w-100 pe-5', className)} {...props}>
+          {children}
+        </select>
+        <ChevronDown
+          size={15}
+          aria-hidden="true"
+          className="position-absolute top-50 end-0 translate-middle-y me-3 pe-none text-muted"
+        />
+      </div>
     );
   }
 );
