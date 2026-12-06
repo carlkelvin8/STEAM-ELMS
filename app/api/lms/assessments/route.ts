@@ -21,6 +21,9 @@ export async function GET(request: Request) {
   if (userId) {
     query = query.eq('created_by', userId);
   }
+  if (auth.role === 'student') {
+    query = query.eq('published', true);
+  }
 
   const { data, error } = await query.order('created_at', { ascending: false });
   if (error) {
@@ -62,8 +65,14 @@ export async function POST(request: Request) {
 
   const ownerId = auth.role === 'administrator' && created_by ? created_by : auth.user.id;
 
-  if (!title || !course_id || !assessment_type || !due_date || !max_attempts) {
+  if (!title?.trim() || !course_id || !assessment_type || !due_date || !max_attempts) {
     return NextResponse.json({ message: 'Missing required assessment fields.' }, { status: 400 });
+  }
+  if (typeof max_attempts !== 'number' || max_attempts < 1 || max_attempts > 100) {
+    return NextResponse.json({ message: 'max_attempts must be between 1 and 100.' }, { status: 400 });
+  }
+  if (passing_score !== undefined && (typeof passing_score !== 'number' || passing_score < 0 || passing_score > 100)) {
+    return NextResponse.json({ message: 'passing_score must be between 0 and 100.' }, { status: 400 });
   }
 
   const isPublished = published ?? status === 'published';

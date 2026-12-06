@@ -13,6 +13,9 @@ export async function GET(request: Request) {
   if (createdBy) {
     query = query.eq('created_by', createdBy);
   }
+  if (auth.role === 'student') {
+    query = query.eq('status', 'published');
+  }
 
   const { data, error } = await query.order('created_at', { ascending: false });
   if (error) {

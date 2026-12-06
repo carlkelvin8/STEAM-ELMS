@@ -226,6 +226,16 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ message: 'Invalid attendance status.' }, { status: 400 });
     }
 
+    const sessionRow = db
+      .prepare('SELECT id, created_by FROM attendance_sessions WHERE id = ?')
+      .get(parsed.data.session_id) as { id: string; created_by: string } | undefined;
+    if (!sessionRow) {
+      return NextResponse.json({ message: 'Attendance session not found.' }, { status: 404 });
+    }
+    if (auth.role !== 'administrator' && sessionRow.created_by !== auth.user.id) {
+      return NextResponse.json({ message: 'Forbidden: you do not own this attendance session.' }, { status: 403 });
+    }
+
     const now = new Date().toISOString();
     const existing = db
       .prepare('SELECT id FROM attendance_records WHERE session_id = ? AND user_id = ?')
