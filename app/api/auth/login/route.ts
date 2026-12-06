@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { parseJsonBody } from '@/lib/apiAuth';
 import { getSqliteDb, verifyPassword } from '@/lib/sqliteDb';
 import { SESSION_COOKIE_NAME, signSessionToken, type SessionPayload } from '@/lib/sessionToken';
+import { logActivity } from '@/lib/activityLogger';
 
 export async function POST(request: Request) {
   const parsed = await parseJsonBody<{ email?: string; password?: string }>(request);
@@ -45,6 +46,14 @@ export async function POST(request: Request) {
   const lastName = profileRow?.last_name ?? (meta.last_name as string | undefined) ?? '';
 
   db.prepare('UPDATE app_users SET last_seen_at = ? WHERE id = ?').run(new Date().toISOString(), userRow.id);
+  logActivity({
+    userId: userRow.id,
+    actorEmail: userRow.email,
+    action: 'signin',
+    entityType: 'auth',
+    entityId: userRow.id,
+    detail: `Signed in as ${role}`
+  });
 
   const payload: SessionPayload = {
     userId: userRow.id,
