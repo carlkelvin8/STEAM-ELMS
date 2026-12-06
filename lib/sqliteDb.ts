@@ -251,6 +251,8 @@ function initSchema(db: SqliteDatabase) {
       title TEXT NOT NULL,
       body TEXT NOT NULL,
       target_role TEXT NOT NULL DEFAULT 'all',
+      priority TEXT NOT NULL DEFAULT 'normal',
+      pinned INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
       FOREIGN KEY (author_id) REFERENCES app_users(id) ON DELETE CASCADE
@@ -302,6 +304,15 @@ function initSchema(db: SqliteDatabase) {
       FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
     );
   `);
+
+  const announcementCols = db.prepare(`PRAGMA table_info(announcements)`).all() as Array<{ name: string }>;
+  const colNames = new Set(announcementCols.map((col) => col.name));
+  if (!colNames.has('priority')) {
+    db.exec(`ALTER TABLE announcements ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal';`);
+  }
+  if (!colNames.has('pinned')) {
+    db.exec(`ALTER TABLE announcements ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;`);
+  }
 }
 
 function seedDatabase(db: SqliteDatabase) {
