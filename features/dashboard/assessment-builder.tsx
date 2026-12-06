@@ -167,11 +167,16 @@ export function AssessmentBuilder({ userId }: { userId: string }) {
     if (!editingQuestion || !editingQuestion.prompt.trim()) return;
     setSaving(true);
     try {
+      const normalizedCorrect =
+        editingQuestion.question_type === 'boolean'
+          ? String(editingQuestion.correct_answer).trim().toLowerCase() === 'true'
+          : (editingQuestion.correct_answer as unknown as string | string[] | boolean | undefined);
+
       const updated = await updateQuestion(editingQuestion.id, {
         prompt: editingQuestion.prompt,
         points: editingQuestion.points,
         position: editingQuestion.position,
-        correct_answer: editingQuestion.correct_answer as unknown as string | string[] | boolean | undefined
+        correct_answer: normalizedCorrect
       });
       setQuestions((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
       setEditingQuestion(null);
