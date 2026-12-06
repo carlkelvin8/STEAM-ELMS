@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Clock, FileUp, Paperclip } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { AlertTriangle, Clock, FileUp, Paperclip } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { formatCountdown, isLowTimeWarning, resolveQuizTimeLimitMinutes } from '@/lib/quizTimer';
 import { submitAttempt, fetchAssessmentDetails, fetchQuestions } from '@/services/assessmentService';
 import type { Question, Assessment } from '@/database/schema';
 
@@ -33,11 +34,15 @@ export function AssessmentPlayer({
   const [attachedFiles, setAttachedFiles] = useState<Record<string, { fileName: string; url: string }>>({});
   const [error, setError] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [autoSubmitted, setAutoSubmitted] = useState(false);
+  const autoSubmitTriggeredRef = useRef(false);
 
   useEffect(() => {
     setAssessment(null);
     setError('');
     setResult(null);
+    setAutoSubmitted(false);
+    autoSubmitTriggeredRef.current = false;
     async function load() {
       try {
         const [assessmentData, questionData] = await Promise.all([
@@ -50,7 +55,8 @@ export function AssessmentPlayer({
         }
         setAssessment(assessmentData);
         setQuestions(questionData);
-        setRemainingSeconds((assessmentData.duration_minutes ?? 15) * 60);
+        const limitMinutes = resolveQuizTimeLimitMinutes(assessmentData);
+        setRemainingSeconds(limitMinutes ? limitMinutes * 60 : null);
       } catch (err) {
         console.error(err);
         setError('Unable to load assessment content.');
@@ -127,7 +133,11 @@ export function AssessmentPlayer({
   useEffect(() => {
     if (remainingSeconds === null || result || saving) return;
     if (remainingSeconds <= 0) {
-      handleSubmit();
+      if (!autoSubmitTriggeredRef.current) {
+        autoSubmitTriggeredRef.current = true;
+        setAutoSubmitted(true);
+        void handleSubmit();
+      }
       return;
     }
     const timer = window.setInterval(() => {
@@ -136,11 +146,10 @@ export function AssessmentPlayer({
     return () => window.clearInterval(timer);
   }, [handleSubmit, remainingSeconds, result, saving]);
 
+  const lowTimeWarning = isLowTimeWarning(remainingSeconds);
   const formattedTimer = useMemo(() => {
     if (remainingSeconds === null) return null;
-    const mins = Math.floor(remainingSeconds / 60);
-    const secs = remainingSeconds % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    return formatCountdown(remainingSeconds);
   }, [remainingSeconds]);
 
   if (error) {
@@ -174,11 +183,20 @@ export function AssessmentPlayer({
           <p className="text-sm text-muted">Type: {assessment.assessment_type}</p>
         </div>
         {formattedTimer && !result ? (
-          <Badge variant={remainingSeconds !== null && remainingSeconds <= 60 ? 'warning' : 'secondary'}>
+          <Badge variant={lowTimeWarning ? 'danger' : 'secondary'}>
             <Clock size={13} className="me-1" /> {formattedTimer}
           </Badge>
+        ) : !result ? (
+          <Badge variant="secondary">Untimed</Badge>
         ) : null}
       </div>
+
+      {lowTimeWarning && !result ? (
+        <div className="alert alert-warning d-flex align-items-center gap-2 mb-0" role="alert">
+          <AlertTriangle size={16} />
+          <span>Less than 1 minute remaining! Your assessment will auto-submit when the timer reaches 00:00.</span>
+        </div>
+      ) : null}
 
       {preparedQuestions.map((question, index) => {
         const response = answers[question.id]?.response;
@@ -296,7 +314,10 @@ export function AssessmentPlayer({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           {result ? (
-            <p className="text-sm text-muted">Result: {result.status} {result.score !== null ? `· Score ${result.score}%` : ''}</p>
+            <p className="text-sm text-muted">
+              {autoSubmitted ? 'Time expired — auto-submitted. ' : ''}
+              Result: {result.status} {result.score !== null ? `· Score ${result.score}%` : ''}
+            </p>
           ) : (
             <p className="text-sm text-muted">Your attempt will be auto-scored for objective questions.</p>
           )}
