@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Award, Bookmark, BookOpen, CheckCircle2, ClipboardCheck, ExternalLink, Lock, PlayCircle, Printer, SearchX } from 'lucide-react';
+import { Award, Bookmark, BookOpen, CheckCircle2, ClipboardCheck, ExternalLink, GraduationCap, Lock, PlayCircle, Printer, SearchX } from 'lucide-react';
 import { EmptyState, SkeletonRows } from '@/components/skeleton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -270,7 +270,12 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                               <p className="small text-muted mb-0">{course.summary}</p>
                             </div>
                           </div>
-                          <div className="d-flex align-items-center gap-2">
+                          <div className="d-flex align-items-center gap-2 flex-wrap">
+                            {course.finalGrade !== null && course.finalGrade !== undefined ? (
+                              <Badge variant={course.finalGrade >= 70 ? 'success' : 'warning'}>
+                                Final: {course.finalGrade}% ({course.letterGrade})
+                              </Badge>
+                            ) : null}
                             <Badge variant={course.status === 'active' || course.status === 'completed' ? 'success' : 'secondary'}>
                               {course.status}
                             </Badge>
@@ -283,6 +288,11 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                             </Button>
                           </div>
                         </div>
+                        {course.gradeRemarks ? (
+                          <p className="small text-muted mt-2 mb-0">
+                            <strong>Instructor remarks:</strong> {course.gradeRemarks}
+                          </p>
+                        ) : null}
                         <div className="mt-3">
                           <div className="d-flex justify-content-between small mb-2">
                             <span className="text-muted">Progress</span>
@@ -326,6 +336,34 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                         </Button>
                       </div>
                     ))}
+                  </div>
+                ) : null}
+
+                {enrollments.some((c) => c.finalGrade !== null && c.finalGrade !== undefined) ? (
+                  <div className="mt-4 pt-3 border-top">
+                    <p className="small fw-semibold text-strong mb-2 d-flex align-items-center gap-1">
+                      <GraduationCap size={15} /> Official Final Grades
+                    </p>
+                    <div className="d-grid gap-2">
+                      {enrollments
+                        .filter((c) => c.finalGrade !== null && c.finalGrade !== undefined)
+                        .map((c) => (
+                          <div
+                            key={`grade-${c.id}`}
+                            className="d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 border p-2 px-3"
+                          >
+                            <div>
+                              <span className="small fw-semibold text-strong">{c.title}</span>
+                              {c.gradeRemarks ? (
+                                <p className="small text-muted mb-0">{c.gradeRemarks}</p>
+                              ) : null}
+                            </div>
+                            <Badge variant={(c.finalGrade ?? 0) >= 70 ? 'success' : 'warning'}>
+                              {c.finalGrade}% ({c.letterGrade})
+                            </Badge>
+                          </div>
+                        ))}
+                    </div>
                   </div>
                 ) : null}
               </div>

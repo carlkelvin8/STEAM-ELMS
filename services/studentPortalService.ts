@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabaseClient';
+import { extractFinalGrade } from '@/lib/finalGrades';
 import {
   evaluateCourseModuleUnlocks,
   resolveCourseUnlockPolicy,
@@ -14,6 +15,10 @@ export type StudentCourseSummary = {
   level: string;
   progress: number;
   status: 'active' | 'completed' | 'pending';
+  finalGrade?: number | null;
+  letterGrade?: string | null;
+  gradeRemarks?: string | null;
+  gradedAt?: string | null;
 };
 
 export type StudentLessonSummary = {
@@ -76,6 +81,7 @@ export async function fetchStudentEnrollments(userId: string): Promise<StudentCo
     course_id: string;
     status: 'active' | 'completed' | 'dropped' | 'pending';
     progress: number;
+    metadata?: unknown;
   }>;
   const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
   const courseMap = new Map(courses.map((c) => [c.id, c]));
@@ -84,6 +90,7 @@ export async function fetchStudentEnrollments(userId: string): Promise<StudentCo
     .filter((e) => e.status !== 'dropped')
     .map((e) => {
       const course = courseMap.get(e.course_id);
+      const gradeInfo = extractFinalGrade(e.metadata);
       return {
         id: e.course_id,
         enrollmentId: e.id,
@@ -91,7 +98,11 @@ export async function fetchStudentEnrollments(userId: string): Promise<StudentCo
         summary: course?.summary || course?.description || 'Enrolled course',
         level: course?.level ?? 'beginner',
         progress: Number(e.progress ?? 0),
-        status: e.status === 'completed' ? 'completed' : e.status === 'pending' ? 'pending' : 'active'
+        status: e.status === 'completed' ? 'completed' : e.status === 'pending' ? 'pending' : 'active',
+        finalGrade: gradeInfo.finalGrade,
+        letterGrade: gradeInfo.letterGrade,
+        gradeRemarks: gradeInfo.gradeRemarks,
+        gradedAt: gradeInfo.gradedAt
       };
     });
 }
@@ -312,6 +323,7 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
     course_id: string;
     status: 'active' | 'completed' | 'dropped' | 'pending';
     progress: number;
+    metadata?: unknown;
   }>;
   const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
   const modules: Module[] = modulesRes.ok ? await modulesRes.json() : [];
@@ -326,6 +338,7 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
     .filter((e) => e.status !== 'dropped')
     .map((e) => {
       const course = courseMap.get(e.course_id);
+      const gradeInfo = extractFinalGrade(e.metadata);
       return {
         id: e.course_id,
         enrollmentId: e.id,
@@ -333,7 +346,11 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
         summary: course?.summary || course?.description || 'Enrolled course',
         level: course?.level ?? 'beginner',
         progress: Number(e.progress ?? 0),
-        status: e.status === 'completed' ? 'completed' : e.status === 'pending' ? 'pending' : 'active'
+        status: e.status === 'completed' ? 'completed' : e.status === 'pending' ? 'pending' : 'active',
+        finalGrade: gradeInfo.finalGrade,
+        letterGrade: gradeInfo.letterGrade,
+        gradeRemarks: gradeInfo.gradeRemarks,
+        gradedAt: gradeInfo.gradedAt
       };
     });
 
