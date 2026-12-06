@@ -172,6 +172,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [signingOut, setSigningOut] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>(fallbackNotifications);
   const [notificationsRead, setNotificationsRead] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -202,14 +203,19 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
     Promise.all([
       fetch('/api/lms/courses').then((r) => (r.ok ? r.json() : [])),
-      fetch('/api/lms/assessments').then((r) => (r.ok ? r.json() : []))
+      fetch('/api/lms/assessments').then((r) => (r.ok ? r.json() : [])),
+      fetch('/api/auth/profile').then((r) => (r.ok ? r.json() : null))
     ])
       .then(
-        ([courses, assessments]: [
+        ([courses, assessments, profileData]: [
           Array<{ title: string; status: string }>,
-          Array<{ title: string; published?: boolean; status?: string }>
+          Array<{ title: string; published?: boolean; status?: string }>,
+          { avatarUrl?: string | null } | null
         ]) => {
           if (!active) return;
+          if (profileData?.avatarUrl !== undefined) {
+            setAvatarUrl(profileData.avatarUrl ?? null);
+          }
           const items: NotificationItem[] = [];
           const latestAssessment =
             assessments.find((a) => a.published || a.status === 'published') ?? assessments[0];
@@ -362,8 +368,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
         <div className="sidebar__footer">
           <div className="sidebar__user">
-            <span className="sidebar__user-avatar" aria-hidden="true">
-              {initials}
+            <span className="sidebar__user-avatar overflow-hidden" aria-hidden="true">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
+              ) : (
+                initials
+              )}
             </span>
             <div className="min-w-0 flex-grow-1">
               <div className="sidebar__user-name text-truncate">{displayName}</div>
@@ -488,14 +498,26 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     setNotificationsOpen(false);
                   }}
                 >
-                  <span className="avatar avatar--sm">{initials || 'G'}</span>
+                  <span className="avatar avatar--sm overflow-hidden">
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
+                    ) : (
+                      initials || 'G'
+                    )}
+                  </span>
                 </button>
 
                 {profileOpen ? (
                   <div className="popover-panel" style={{ minWidth: 240 }} role="menu">
                     <div className="popover-panel__head">
                       <div className="d-flex align-items-center gap-3 min-w-0">
-                        <span className="avatar">{initials || 'G'}</span>
+                        <span className="avatar overflow-hidden">
+                          {avatarUrl ? (
+                            <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
+                          ) : (
+                            initials || 'G'
+                          )}
+                        </span>
                         <div className="min-w-0">
                           <p className="mb-0 fw-semibold text-strong text-truncate">{displayName || 'Guest'}</p>
                           <p className="mb-0 small text-muted text-truncate">{email ?? roleLabel[accountRole]}</p>
