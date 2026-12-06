@@ -19,6 +19,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { ProgressRing } from '@/components/ui/progress-ring';
+import { Skeleton } from '@/components/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import { StudentPortal } from '@/features/dashboard/student-portal';
@@ -232,11 +233,13 @@ function Sparkline({ values, id }: { values: number[]; id: string }) {
 export function DashboardShell({ role, showPortal = true }: { role: DashboardRole; showPortal?: boolean }) {
   const { session } = useSupabaseAuth();
   const [overview, setOverview] = useState<OverviewState>(initialOverview[role]);
+  const [loadingOverview, setLoadingOverview] = useState(true);
   const ThumbIcon = thumbIcons[role];
   const userId = session?.user.id;
 
   useEffect(() => {
     let active = true;
+    setLoadingOverview(true);
 
     async function loadOverview() {
       if (role === 'student') {
@@ -376,7 +379,11 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
       }
     }
 
-    loadOverview().catch((err) => console.error(err));
+    loadOverview()
+      .catch((err) => console.error(err))
+      .finally(() => {
+        if (active) setLoadingOverview(false);
+      });
 
     return () => {
       active = false;
@@ -397,7 +404,13 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
                   </span>
                   <p className="metric__label">{card.title}</p>
                 </div>
-                <p className="metric__value">{card.value}</p>
+                <p className="metric__value">
+                  {loadingOverview && card.value === '…' ? (
+                    <Skeleton width={74} height={28} />
+                  ) : (
+                    card.value
+                  )}
+                </p>
                 <div className="d-flex align-items-center gap-2 flex-wrap">
                   {card.badge ? <Badge variant={card.badge.variant}>{card.badge.label}</Badge> : null}
                   <span className="metric__desc">{card.description}</span>
@@ -431,7 +444,27 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {overview.activity.length === 0 ? (
+                  {loadingOverview ? (
+                    Array.from({ length: 3 }).map((_, index) => (
+                      <TableRow key={`skeleton-${index}`}>
+                        <TableCell>
+                          <div className="d-flex align-items-center gap-3">
+                            <Skeleton width={28} height={28} />
+                            <div className="d-grid gap-1 flex-grow-1">
+                              <Skeleton width="55%" height={14} />
+                              <Skeleton width="78%" height={11} />
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton width={64} height={20} />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton width={48} height={16} />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : overview.activity.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={3} className="text-center small text-muted">
                         No recent items yet.
@@ -488,7 +521,13 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
                     <li key={item.label} className="prop">
                       <Icon size={16} />
                       <span className="prop__label">{item.label}</span>
-                      <span className="prop__value">{item.value}</span>
+                      <span className="prop__value">
+                        {loadingOverview && item.value === '…' ? (
+                          <Skeleton width={40} height={18} />
+                        ) : (
+                          item.value
+                        )}
+                      </span>
                     </li>
                   );
                 })}

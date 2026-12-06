@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Award, Bookmark, BookOpen, CheckCircle2, ClipboardCheck, ExternalLink, PlayCircle, Printer } from 'lucide-react';
+import { Award, Bookmark, BookOpen, CheckCircle2, ClipboardCheck, ExternalLink, PlayCircle, Printer, SearchX } from 'lucide-react';
+import { EmptyState, SkeletonRows } from '@/components/skeleton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -215,21 +216,46 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                   </div>
                 </div>
                 {loading ? (
-                  <p className="small text-muted">Loading course progress…</p>
+                  <SkeletonRows count={3} />
                 ) : enrollments.length === 0 ? (
-                  <p className="small text-muted">You are not enrolled in any courses yet. Enroll in a published course below.</p>
-                ) : (
-                  enrollments
-                    .filter((course) => {
-                      const matchesLevel = levelFilter === 'all' || course.level === levelFilter;
-                      const q = courseSearch.trim().toLowerCase();
-                      const matchesQuery =
-                        !q ||
-                        course.title.toLowerCase().includes(q) ||
-                        course.summary.toLowerCase().includes(q);
-                      return matchesLevel && matchesQuery;
-                    })
-                    .map((course, index) => (
+                  <EmptyState
+                    icon={BookOpen}
+                    title="No enrolled courses yet"
+                    description="Enroll in a published course below to start tracking your progress."
+                  />
+                ) : (() => {
+                  const filteredEnrollments = enrollments.filter((course) => {
+                    const matchesLevel = levelFilter === 'all' || course.level === levelFilter;
+                    const q = courseSearch.trim().toLowerCase();
+                    const matchesQuery =
+                      !q ||
+                      course.title.toLowerCase().includes(q) ||
+                      course.summary.toLowerCase().includes(q);
+                    return matchesLevel && matchesQuery;
+                  });
+                  if (filteredEnrollments.length === 0) {
+                    return (
+                      <EmptyState
+                        icon={SearchX}
+                        title="No courses match your filters"
+                        description="Try adjusting your search query or level filter."
+                        action={
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setCourseSearch('');
+                              setLevelFilter('all');
+                            }}
+                          >
+                            Clear filters
+                          </Button>
+                        }
+                      />
+                    );
+                  }
+                  return filteredEnrollments.map((course, index) => (
                     <div key={course.id} className="card tile mb-3">
                       <div className="card-body">
                         <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
@@ -278,8 +304,8 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                         </div>
                       </div>
                     </div>
-                  ))
-                )}
+                  ));
+                })()}
 
                 {availableCourses.length > 0 ? (
                   <div className="mt-4 pt-3 border-top">
@@ -368,11 +394,24 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                 </CardHeader>
                 <div className="card-body pt-0">
                   {loading ? (
-                    <p className="small text-muted">Loading lessons…</p>
+                    <SkeletonRows count={3} />
                   ) : lessons.filter((l) => !bookmarkedOnly || bookmarkedLessonIds.includes(l.id)).length === 0 ? (
-                    <p className="small text-muted">
-                      {bookmarkedOnly ? 'No bookmarked lessons yet.' : 'No lessons available yet.'}
-                    </p>
+                    <EmptyState
+                      icon={bookmarkedOnly ? Bookmark : PlayCircle}
+                      title={bookmarkedOnly ? 'No bookmarked lessons yet' : 'No lessons available yet'}
+                      description={
+                        bookmarkedOnly
+                          ? 'Bookmark a lesson to pin it here for quick exam review.'
+                          : 'Lessons will appear once published by your instructor.'
+                      }
+                      action={
+                        bookmarkedOnly ? (
+                          <Button type="button" size="sm" variant="secondary" onClick={() => setBookmarkedOnly(false)}>
+                            Show all lessons
+                          </Button>
+                        ) : undefined
+                      }
+                    />
                   ) : (
                     lessons
                       .filter((l) => !bookmarkedOnly || bookmarkedLessonIds.includes(l.id))
@@ -465,9 +504,13 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                 </CardHeader>
                 <div className="card-body pt-0">
                   {loading ? (
-                    <p className="small text-muted">Loading assessments…</p>
+                    <SkeletonRows count={3} />
                   ) : assessments.length === 0 ? (
-                    <p className="small text-muted">No published assessments available right now.</p>
+                    <EmptyState
+                      icon={ClipboardCheck}
+                      title="No published assessments"
+                      description="Upcoming quizzes and assignments will appear here once published."
+                    />
                   ) : (
                     assessments.map((assessment) => (
                       <div key={assessment.id} className="card tile mb-3">
@@ -529,9 +572,13 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                 </CardHeader>
                 <div className="card-body pt-0">
                   {loading ? (
-                    <p className="small text-muted">Loading certificates…</p>
+                    <SkeletonRows count={2} />
                   ) : certificates.length === 0 ? (
-                    <p className="small text-muted">Complete a course (100% progress) to earn a certificate.</p>
+                    <EmptyState
+                      icon={Award}
+                      title="No certificates earned yet"
+                      description="Complete a course (100% progress) to unlock a verifiable certificate."
+                    />
                   ) : (
                     certificates.map((certificate) => (
                       <div key={certificate.id} className="card tile mb-3">

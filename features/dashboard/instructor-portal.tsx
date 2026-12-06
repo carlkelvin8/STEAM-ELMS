@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Copy, Pencil, Trash2 } from 'lucide-react';
+import { BookOpen, Copy, Pencil, SearchX, Trash2 } from 'lucide-react';
+import { EmptyState, Skeleton } from '@/components/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -88,14 +89,17 @@ export function InstructorPortal() {
   const [pendingDelete, setPendingDelete] = useState<{ label: string; onConfirm: () => Promise<void> } | null>(null);
   const [courseSearch, setCourseSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | CourseStatus>('all');
+  const [loadingCourses, setLoadingCourses] = useState(true);
 
   const userId = session?.user.id;
 
   useEffect(() => {
     if (!userId) {
+      setLoadingCourses(false);
       return;
     }
 
+    setLoadingCourses(true);
     Promise.all([fetchCourses(userId), fetchAllModules(), fetchAllLessons()])
       .then(([courseList, moduleList, lessonList]) => {
         setCourses(courseList);
@@ -111,6 +115,9 @@ export function InstructorPortal() {
         setCourses([]);
         setAllModules([]);
         setAllLessons([]);
+      })
+      .finally(() => {
+        setLoadingCourses(false);
       });
   }, [userId]);
 
@@ -792,77 +799,133 @@ export function InstructorPortal() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {courses
-                .filter((course) => {
+              {loadingCourses ? (
+                Array.from({ length: 3 }).map((_, index) => (
+                  <TableRow key={`course-skeleton-${index}`}>
+                    <TableCell>
+                      <Skeleton width="65%" height={16} />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton width={28} height={16} />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton width={28} height={16} />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton width={68} height={22} />
+                    </TableCell>
+                    <TableCell className="text-end">
+                      <Skeleton width={120} height={26} />
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (() => {
+                const filteredCourses = courses.filter((course) => {
                   const matchesStatus = statusFilter === 'all' || course.status === statusFilter;
                   const q = courseSearch.trim().toLowerCase();
                   const matchesQuery = !q || course.title.toLowerCase().includes(q);
                   return matchesStatus && matchesQuery;
-                })
-                .map((course) => {
-                const courseModules = allModules.filter((module) => module.course_id === course.id);
-                const courseModuleIds = new Set(courseModules.map((m) => m.id));
-                const courseLessons = allLessons.filter((lesson) => courseModuleIds.has(lesson.module_id));
+                });
 
-                return (
-                  <TableRow key={course.id}>
-                    <TableCell>
-                      <button
-                        type="button"
-                        className="btn btn-link p-0 text-start fw-semibold text-decoration-none"
-                        onClick={() => setSelectedCourseId(course.id)}
-                      >
-                        {course.title}
-                      </button>
-                    </TableCell>
-                    <TableCell>{courseModules.length}</TableCell>
-                    <TableCell>{courseLessons.length}</TableCell>
-                    <TableCell>
-                      <Badge variant={course.status === 'published' ? 'success' : 'secondary'}>{course.status}</Badge>
-                    </TableCell>
-                    <TableCell className="text-end">
-                      <div className="d-inline-flex gap-1">
-                        <Button
+                if (courses.length === 0) {
+                  return (
+                    <TableRow>
+                      <TableCell colSpan={5}>
+                        <EmptyState
+                          icon={BookOpen}
+                          title="No instructor courses created yet"
+                          description="Create your first course above to start building modules and lessons."
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                }
+
+                if (filteredCourses.length === 0) {
+                  return (
+                    <TableRow>
+                      <TableCell colSpan={5}>
+                        <EmptyState
+                          icon={SearchX}
+                          title="No courses match your filters"
+                          description="Try clearing your search query or switching the status filter."
+                          action={
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setCourseSearch('');
+                                setStatusFilter('all');
+                              }}
+                            >
+                              Clear filters
+                            </Button>
+                          }
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                }
+
+                return filteredCourses.map((course) => {
+                  const courseModules = allModules.filter((module) => module.course_id === course.id);
+                  const courseModuleIds = new Set(courseModules.map((m) => m.id));
+                  const courseLessons = allLessons.filter((lesson) => courseModuleIds.has(lesson.module_id));
+
+                  return (
+                    <TableRow key={course.id}>
+                      <TableCell>
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Duplicate ${course.title}`}
-                          onClick={() => handleDuplicateCourse(course)}
-                          disabled={saving}
+                          className="btn btn-link p-0 text-start fw-semibold text-decoration-none"
+                          onClick={() => setSelectedCourseId(course.id)}
                         >
-                          <Copy size={14} /> Clone
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Edit ${course.title}`}
-                          onClick={() => setEditingCourse(course)}
-                        >
-                          <Pencil size={14} /> Edit
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Delete ${course.title}`}
-                          onClick={() => handleDeleteCourse(course)}
-                          disabled={saving}
-                        >
-                          <Trash2 size={14} /> Delete
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              {courses.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-sm text-muted">
-                    No instructor courses created yet.
-                  </TableCell>
-                </TableRow>
-              ) : null}
+                          {course.title}
+                        </button>
+                      </TableCell>
+                      <TableCell>{courseModules.length}</TableCell>
+                      <TableCell>{courseLessons.length}</TableCell>
+                      <TableCell>
+                        <Badge variant={course.status === 'published' ? 'success' : 'secondary'}>{course.status}</Badge>
+                      </TableCell>
+                      <TableCell className="text-end">
+                        <div className="d-inline-flex gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Duplicate ${course.title}`}
+                            onClick={() => handleDuplicateCourse(course)}
+                            disabled={saving}
+                          >
+                            <Copy size={14} /> Clone
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Edit ${course.title}`}
+                            onClick={() => setEditingCourse(course)}
+                          >
+                            <Pencil size={14} /> Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Delete ${course.title}`}
+                            onClick={() => handleDeleteCourse(course)}
+                            disabled={saving}
+                          >
+                            <Trash2 size={14} /> Delete
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                });
+              })()}
             </TableBody>
           </Table>
         </div>

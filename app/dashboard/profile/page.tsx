@@ -8,8 +8,10 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { UserAvatar } from '@/components/ui/user-avatar';
+import { Skeleton, SkeletonRows } from '@/components/skeleton';
 
 export default function StudentProfilePage() {
+  const [loadingProfile, setLoadingProfile] = useState(true);
   const [email, setEmail] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -32,7 +34,8 @@ export default function StudentProfilePage() {
         setBiography(data.biography ?? '');
         setAvatarUrl(data.avatarUrl ?? null);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingProfile(false));
   }, []);
 
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -139,6 +142,18 @@ export default function StudentProfilePage() {
           <CardTitle>Account details</CardTitle>
           <CardDescription>Changes are saved directly to your local SQLite profile.</CardDescription>
         </CardHeader>
+        {loadingProfile ? (
+          <div className="card-body pt-0 d-grid gap-3">
+            <div className="d-flex align-items-center gap-3 rounded-3 border p-3">
+              <Skeleton width={72} height={72} circle />
+              <div className="d-grid gap-2 flex-grow-1">
+                <Skeleton width={140} height={28} />
+                <Skeleton width={220} height={13} />
+              </div>
+            </div>
+            <SkeletonRows count={3} />
+          </div>
+        ) : (
         <form onSubmit={handleSave} className="card-body pt-0 d-grid gap-3">
           {message ? <div className="alert alert-success mb-0">{message}</div> : null}
           {error ? <div className="alert alert-danger mb-0">{error}</div> : null}
@@ -222,6 +237,7 @@ export default function StudentProfilePage() {
             </Button>
           </div>
         </form>
+        )}
       </Card>
     </div>
   );

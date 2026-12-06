@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Building2, Download, Pencil, Plus, Trash2 } from 'lucide-react';
+import { EmptyState, SkeletonCards, SkeletonRows } from '@/components/skeleton';
 import { downloadCsv } from '@/utils/csvExport';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -269,7 +270,9 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
         </div>
       ) : null}
       {loading ? (
-        <p className="small text-muted mb-3">Loading administration data…</p>
+        <div className="mb-4">
+          <SkeletonCards count={3} />
+        </div>
       ) : null}
 
       {section === 'all' || section === 'users' || section === 'institutions' ? (
@@ -408,8 +411,14 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
                   </Button>
                 </CardHeader>
                 <div className="card-body pt-0">
-                  {institutions.length === 0 ? (
-                    <p className="small text-muted">No institutions found.</p>
+                  {loading ? (
+                    <SkeletonRows count={3} />
+                  ) : institutions.length === 0 ? (
+                    <EmptyState
+                      icon={Building2}
+                      title="No institutions found"
+                      description="Add an institution to start managing campus cohorts."
+                    />
                   ) : (
                     institutions.map((institution) => (
                       <div key={institution.id} className="card tile mb-3">
@@ -548,7 +557,7 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
                   <CardDescription>Live engagement, adoption, and catalog metrics from SQLite.</CardDescription>
                 </CardHeader>
                 <div className="card-body pt-0">
-                  {analytics ? <AnalyticsSummary analytics={analytics} /> : <p className="small text-muted">Loading analytics…</p>}
+                  {analytics ? <AnalyticsSummary analytics={analytics} /> : <SkeletonRows count={4} />}
                 </div>
               </Card>
             </div>
