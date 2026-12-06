@@ -1,0 +1,39 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { NextResponse } from 'next/server';
+import { requireApiAuth } from '@/lib/apiAuth';
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+export async function POST(request: Request) {
+  const auth = await requireApiAuth(['instructor', 'administrator']);
+  if (auth.error) return auth.error;
+
+  const formData = await request.formData().catch(() => null);
+  if (!formData) {
+    return NextResponse.json({ message: 'Invalid multipart upload.' }, { status: 400 });
+  }
+
+  const file = formData.get('file');
+  const rawModuleId = String(formData.get('moduleId') ?? 'general').replace(/[^a-zA-Z0-9_-]/g, '');
+  const moduleId = rawModuleId || 'general';
+
+  if (!(file instanceof File)) {
+    return NextResponse.json({ message: 'File is required.' }, { status: 400 });
+  }
+
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return NextResponse.json({ message: 'File exceeds 10 MB limit.' }, { status: 413 });
+  }
+
+  const safeFileName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+  const relativePath = `/uploads/${moduleId}/${safeFileName}`;
+  const targetDir = path.join(process.cwd(), 'public', 'uploads', moduleId);
+  const targetPath = path.join(targetDir, safeFileName);
+
+  await fs.mkdir(targetDir, { recursive: true });
+  const buffer = Buffer.from(await file.arrayBuffer());
+  await fs.writeFile(targetPath, buffer);
+
+  return NextResponse.json({ path: relativePath, publicUrl: relativePath }, { status: 201 });
+}
