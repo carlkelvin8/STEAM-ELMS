@@ -48,7 +48,8 @@ export function AttemptHistory({ userId }: { userId: string }) {
             {attempts.map((attempt) => {
               const title = assessmentMap.get(attempt.assessment_id)?.title ?? 'Assessment';
               const meta = attempt.metadata as Record<string, unknown> | undefined;
-              const feedback = typeof meta?.feedback === 'string' ? meta.feedback : null;
+              const rawFeedback = meta?.feedback ?? meta?.reviewed_feedback;
+              const feedback = typeof rawFeedback === 'string' ? rawFeedback : null;
               return (
                 <div key={attempt.id} className="rounded-3 border p-3">
                   <div className="d-flex align-items-center justify-content-between gap-2">
