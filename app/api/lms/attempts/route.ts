@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
+import { assertAssessmentOwner, parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
 import { logActivity } from '@/lib/activityLogger';
+import { getSqliteDb } from '@/lib/sqliteDb';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 type QuestionRecord = {
@@ -187,42 +189,74 @@ export async function POST(request: Request) {
   const score = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : null;
   const status = allAutoGraded ? 'graded' : 'submitted';
   const nowIso = new Date().toISOString();
-
-  const { data: attemptData, error: attemptError } = await supabaseAdmin.from('attempts').insert({
+  const attemptId = crypto.randomUUID();
+  const attemptMetadata = { total_points: totalPoints, earned_points: earnedPoints };
+  const attemptData = {
+    id: attemptId,
     assessment_id,
     user_id: effectiveUserId,
     enrollment_id: enrollmentData?.id ?? null,
     status,
     score,
-    metadata: { total_points: totalPoints, earned_points: earnedPoints },
+    metadata: attemptMetadata,
     started_at: nowIso,
     submitted_at: nowIso,
     created_at: nowIso,
     updated_at: nowIso
-  }).select().single();
+  };
 
-  if (attemptError || !attemptData) {
-    return NextResponse.json({ message: attemptError?.message || 'Unable to create attempt.' }, { status: 500 });
-  }
+  try {
+    const db = getSqliteDb();
+    db.exec('BEGIN');
+    try {
+      db.prepare(
+        `INSERT INTO attempts (
+           id, assessment_id, user_id, enrollment_id, status, score,
+           metadata, started_at, submitted_at, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        attemptId,
+        assessment_id,
+        effectiveUserId,
+        enrollmentData?.id ?? null,
+        status,
+        score,
+        JSON.stringify(attemptMetadata),
+        nowIso,
+        nowIso,
+        nowIso,
+        nowIso
+      );
 
-  const attemptId = attemptData.id;
-  if (answerRows.length > 0) {
-    const { error: answerError } = await supabaseAdmin.from('answers').insert(
-      answerRows.map((row) => ({
-        attempt_id: attemptId,
-        question_id: row.question_id,
-        response: row.response,
-        score: row.score,
-        feedback: row.feedback,
-        metadata: row.metadata,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      }))
-    );
+      if (answerRows.length > 0) {
+        const insertAnswer = db.prepare(
+          `INSERT INTO answers (
+             id, attempt_id, question_id, response, score, feedback,
+             metadata, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        );
+        for (const row of answerRows) {
+          insertAnswer.run(
+            crypto.randomUUID(),
+            attemptId,
+            row.question_id,
+            JSON.stringify(row.response ?? null),
+            row.score,
+            row.feedback,
+            JSON.stringify(row.metadata),
+            nowIso,
+            nowIso
+          );
+        }
+      }
 
-    if (answerError) {
-      return NextResponse.json({ message: answerError.message }, { status: 500 });
+      db.exec('COMMIT');
+    } catch (txError) {
+      db.exec('ROLLBACK');
+      throw txError;
     }
+  } catch {
+    return NextResponse.json({ message: 'Unable to save assessment attempt.' }, { status: 500 });
   }
 
   logActivity({
@@ -255,11 +289,27 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: 'Missing required grading fields.' }, { status: 400 });
   }
 
-  const { data: existing } = await supabaseAdmin
+  const { data: existing, error: lookupError } = await supabaseAdmin
     .from('attempts')
-    .select('metadata')
+    .select('assessment_id, metadata')
     .eq('id', attempt_id)
     .maybeSingle();
+
+  if (lookupError) {
+    return NextResponse.json({ message: lookupError.message }, { status: 500 });
+  }
+  if (!existing) {
+    return NextResponse.json({ message: 'Attempt not found.' }, { status: 404 });
+  }
+
+  if (existing.assessment_id) {
+    try {
+      const ownerError = assertAssessmentOwner(existing.assessment_id, auth.role, auth.user.id);
+      if (ownerError) return ownerError;
+    } catch {
+      return NextResponse.json({ message: 'Unable to verify assessment ownership.' }, { status: 500 });
+    }
+  }
 
   const existingMeta =
     existing?.metadata && typeof existing.metadata === 'object'

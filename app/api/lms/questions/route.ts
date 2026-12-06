@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
+import { assertAssessmentOwner, assertQuestionOwner, parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export async function GET(request: Request) {
@@ -69,6 +69,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'Missing required question fields.' }, { status: 400 });
   }
 
+  if (assessment_id) {
+    try {
+      const ownerError = assertAssessmentOwner(assessment_id, auth.role, auth.user.id);
+      if (ownerError) return ownerError;
+    } catch {
+      return NextResponse.json({ message: 'Unable to verify assessment ownership.' }, { status: 500 });
+    }
+  }
+
   const { data, error } = await supabaseAdmin.from('questions').insert({
     assessment_id,
     prompt,
@@ -112,6 +121,13 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: 'Question id is required.' }, { status: 400 });
   }
 
+  try {
+    const ownerError = assertQuestionOwner(id, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+  } catch {
+    return NextResponse.json({ message: 'Unable to verify question ownership.' }, { status: 500 });
+  }
+
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (prompt !== undefined) updates.prompt = prompt;
   if (question_type !== undefined) updates.question_type = question_type;
@@ -142,6 +158,25 @@ export async function DELETE(request: Request) {
   const id = url.searchParams.get('id');
   if (!id) {
     return NextResponse.json({ message: 'Question id is required.' }, { status: 400 });
+  }
+
+  try {
+    const ownerError = assertQuestionOwner(id, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+  } catch {
+    return NextResponse.json({ message: 'Unable to verify question ownership.' }, { status: 500 });
+  }
+
+  const { data: existing, error: lookupError } = await supabaseAdmin
+    .from('questions')
+    .select('id')
+    .eq('id', id)
+    .maybeSingle();
+  if (lookupError) {
+    return NextResponse.json({ message: lookupError.message }, { status: 500 });
+  }
+  if (!existing) {
+    return NextResponse.json({ message: 'Question not found.' }, { status: 404 });
   }
 
   const { error } = await supabaseAdmin.from('questions').delete().eq('id', id);
