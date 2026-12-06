@@ -31,6 +31,7 @@ import { Brand } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { CommandPalette, type CommandItem } from '@/features/dashboard/command-palette';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import { signOut } from '@/services/authService';
 import { cn } from '@/utils/cn';
@@ -164,6 +165,15 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>(fallbackNotifications);
+  const [notificationsRead, setNotificationsRead] = useState(false);
+
+  useEffect(() => {
+    try {
+      setNotificationsRead(localStorage.getItem('sf_notifications_read') === 'true');
+    } catch {
+      setNotificationsRead(false);
+    }
+  }, []);
 
   const profileRef = useDismiss(profileOpen, () => setProfileOpen(false));
   const notificationsRef = useDismiss(notificationsOpen, () => setNotificationsOpen(false));
@@ -371,13 +381,23 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="d-flex align-items-center gap-2 ms-auto">
+              <CommandPalette
+                items={visibleWorkspaces.flatMap((ws): CommandItem[] =>
+                  roleNavigation[ws.role].map((nav) => ({
+                    label: nav.label,
+                    description: nav.description,
+                    href: nav.href,
+                    category: ws.label
+                  }))
+                )}
+              />
               <ThemeToggle />
 
               <div className="position-relative" ref={notificationsRef}>
                 <button
                   type="button"
                   className="btn-icon"
-                  aria-label={`Notifications (${notifications.length} new)`}
+                  aria-label={`Notifications (${notificationsRead ? 0 : notifications.length} new)`}
                   aria-expanded={notificationsOpen}
                   onClick={() => {
                     setNotificationsOpen((value) => !value);
@@ -385,14 +405,27 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   }}
                 >
                   <Bell size={16} />
-                  <span className="dot-badge">{notifications.length}</span>
+                  {!notificationsRead && notifications.length > 0 ? (
+                    <span className="dot-badge">{notifications.length}</span>
+                  ) : null}
                 </button>
 
                 {notificationsOpen ? (
                   <div className="popover-panel" style={{ width: 340 }} role="dialog" aria-label="Notifications">
                     <div className="popover-panel__head">
                       <span className="fw-semibold text-strong small">Notifications</span>
-                      <span className="tag">{notifications.length} new</span>
+                      <button
+                        type="button"
+                        className="btn btn-link btn-sm p-0 text-decoration-none"
+                        onClick={() => {
+                          setNotificationsRead(true);
+                          try {
+                            localStorage.setItem('sf_notifications_read', 'true');
+                          } catch {}
+                        }}
+                      >
+                        {notificationsRead ? 'All read' : 'Mark all read'}
+                      </button>
                     </div>
                     {notifications.map((notification) => {
                       const Icon = notification.icon;
