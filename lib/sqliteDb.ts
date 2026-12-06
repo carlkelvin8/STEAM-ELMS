@@ -303,6 +303,18 @@ function initSchema(db: SqliteDatabase) {
       FOREIGN KEY (session_id) REFERENCES attendance_sessions(id) ON DELETE CASCADE,
       FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS lesson_notes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      lesson_id TEXT NOT NULL,
+      bookmarked INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL,
+      UNIQUE (user_id, lesson_id),
+      FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE,
+      FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE CASCADE
+    );
   `);
 
   const announcementCols = db.prepare(`PRAGMA table_info(announcements)`).all() as Array<{ name: string }>;
