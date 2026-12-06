@@ -242,6 +242,19 @@ function initSchema(db: SqliteDatabase) {
       FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE CASCADE,
       FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS announcements (
+      id TEXT PRIMARY KEY,
+      course_id TEXT,
+      author_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      target_role TEXT NOT NULL DEFAULT 'all',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+      FOREIGN KEY (author_id) REFERENCES app_users(id) ON DELETE CASCADE
+    );
   `);
 }
 
