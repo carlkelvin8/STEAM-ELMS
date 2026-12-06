@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Award, Bookmark, BookOpen, CheckCircle2, ClipboardCheck, ExternalLink, PlayCircle, Printer, SearchX } from 'lucide-react';
+import { Award, Bookmark, BookOpen, CheckCircle2, ClipboardCheck, ExternalLink, Lock, PlayCircle, Printer, SearchX } from 'lucide-react';
 import { EmptyState, SkeletonRows } from '@/components/skeleton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -433,17 +433,23 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                               </div>
                             </div>
                             <div className="d-flex align-items-center gap-2">
-                              <Badge
-                                variant={
-                                  lesson.status === 'completed'
-                                    ? 'success'
-                                    : lesson.status === 'in progress'
-                                      ? 'warning'
-                                      : 'secondary'
-                                }
-                              >
-                                {lesson.status}
-                              </Badge>
+                              {!lesson.unlocked ? (
+                                <Badge variant="warning">
+                                  <Lock size={11} className="me-1" /> Locked
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant={
+                                    lesson.status === 'completed'
+                                      ? 'success'
+                                      : lesson.status === 'in progress'
+                                        ? 'warning'
+                                        : 'secondary'
+                                  }
+                                >
+                                  {lesson.status}
+                                </Badge>
+                              )}
                               <span className="chip">{lesson.duration}</span>
                               <Button
                                 type="button"
@@ -462,13 +468,25 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                               </Button>
                             </div>
                           </div>
+                          {!lesson.unlocked && lesson.lockReason ? (
+                            <p className="small text-warning mt-2 mb-0 d-flex align-items-center gap-1">
+                              <Lock size={13} /> {lesson.lockReason}
+                            </p>
+                          ) : null}
                           <div className="mt-3 d-flex flex-wrap gap-2">
                             <Button
                               variant="secondary"
                               size="sm"
+                              disabled={!lesson.unlocked}
                               onClick={() => setActiveLesson(lesson)}
                             >
-                              Continue lesson
+                              {!lesson.unlocked ? (
+                                <>
+                                  <Lock size={13} className="me-1" /> Locked
+                                </>
+                              ) : (
+                                'Continue lesson'
+                              )}
                             </Button>
                             <Button
                               variant="ghost"
@@ -676,20 +694,27 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                 lessons
                   .filter((l) => l.courseId === activeCourse.id)
                   .map((l) => (
-                    <div key={l.id} className="d-flex align-items-center justify-content-between border rounded-3 p-2 px-3 mb-2">
-                      <div>
-                        <p className="small fw-semibold mb-0">{l.title}</p>
-                        <p className="text-muted mb-0" style={{ fontSize: '0.75rem' }}>{l.module} · {l.duration}</p>
+                    <div key={l.id} className="d-flex align-items-center justify-content-between border rounded-3 p-2 px-3 mb-2 gap-2">
+                      <div className="min-w-0">
+                        <p className="small fw-semibold mb-0 d-flex align-items-center gap-1">
+                          {!l.unlocked ? <Lock size={12} className="text-warning flex-shrink-0" /> : null}
+                          <span className="text-truncate">{l.title}</span>
+                        </p>
+                        <p className="text-muted mb-0" style={{ fontSize: '0.75rem' }}>
+                          {l.module} · {l.duration}
+                          {!l.unlocked && l.lockReason ? ` · ${l.lockReason}` : ''}
+                        </p>
                       </div>
                       <Button
                         size="sm"
                         variant="secondary"
+                        disabled={!l.unlocked}
                         onClick={() => {
                           setActiveCourse(null);
                           setActiveLesson(l);
                         }}
                       >
-                        Open
+                        {!l.unlocked ? 'Locked' : 'Open'}
                       </Button>
                     </div>
                   ))
