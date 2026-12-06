@@ -147,3 +147,55 @@ export async function fetchQuestionBanks(): Promise<QuestionBankSummary[]> {
   }
   return response.json();
 }
+
+export async function updateAssessment(
+  id: string,
+  payload: Partial<Omit<AssessmentPayload, 'created_by' | 'course_id'>> & { status?: string }
+): Promise<Assessment> {
+  const response = await fetch('/api/lms/assessments', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, ...payload })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to update assessment');
+  }
+  return response.json();
+}
+
+export async function deleteAssessment(id: string): Promise<void> {
+  const response = await fetch(`/api/lms/assessments?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to delete assessment');
+  }
+}
+
+export async function updateQuestion(
+  id: string,
+  payload: Partial<Omit<QuestionPayload, 'assessment_id'>>
+): Promise<Question> {
+  const response = await fetch('/api/lms/questions', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, ...payload })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to update question');
+  }
+  return response.json();
+}
+
+export async function deleteQuestion(id: string): Promise<void> {
+  const response = await fetch(`/api/lms/questions?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to delete question');
+  }
+}

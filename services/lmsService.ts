@@ -60,6 +60,24 @@ export async function fetchLessonsForModule(moduleId: string): Promise<Lesson[]>
   return response.json();
 }
 
+export async function fetchAllModules(): Promise<Module[]> {
+  const response = await fetch('/api/lms/modules');
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to load modules');
+  }
+  return response.json();
+}
+
+export async function fetchAllLessons(): Promise<Lesson[]> {
+  const response = await fetch('/api/lms/lessons');
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to load lessons');
+  }
+  return response.json();
+}
+
 export async function createCourse(payload: CoursePayload): Promise<Course> {
   const response = await fetch('/api/lms/courses', {
     method: 'POST',
@@ -103,6 +121,84 @@ export async function createLesson(payload: LessonPayload): Promise<Lesson> {
   }
 
   return response.json();
+}
+
+export async function updateCourse(
+  id: string,
+  payload: Partial<Omit<CoursePayload, 'created_by'>>
+): Promise<Course> {
+  const response = await fetch('/api/lms/courses', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, ...payload })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to update course');
+  }
+  return response.json();
+}
+
+export async function deleteCourse(id: string): Promise<void> {
+  const response = await fetch(`/api/lms/courses?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to delete course');
+  }
+}
+
+export async function updateModule(
+  id: string,
+  payload: Partial<Omit<ModulePayload, 'course_id'>>
+): Promise<Module> {
+  const response = await fetch('/api/lms/modules', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, ...payload })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to update module');
+  }
+  return response.json();
+}
+
+export async function deleteModule(id: string): Promise<void> {
+  const response = await fetch(`/api/lms/modules?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to delete module');
+  }
+}
+
+export async function updateLesson(
+  id: string,
+  payload: Partial<Omit<LessonPayload, 'module_id'>> & { position?: number }
+): Promise<Lesson> {
+  const response = await fetch('/api/lms/lessons', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, ...payload })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to update lesson');
+  }
+  return response.json();
+}
+
+export async function deleteLesson(id: string): Promise<void> {
+  const response = await fetch(`/api/lms/lessons?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to delete lesson');
+  }
 }
 
 export async function uploadLessonAsset(moduleId: string, file: File) {

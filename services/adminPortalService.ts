@@ -1,6 +1,11 @@
+import { supabase } from '@/lib/supabaseClient';
+import type { Assessment, Course } from '@/database/schema';
+
 export type AdminUserSummary = {
   id: string;
   name: string;
+  firstName?: string;
+  lastName?: string;
   email: string;
   role: 'student' | 'instructor' | 'administrator';
   status: 'active' | 'pending' | 'suspended';
@@ -10,6 +15,8 @@ export type AdminUserSummary = {
 export type InstitutionSummary = {
   id: string;
   name: string;
+  slug?: string;
+  website?: string;
   region: string;
   courses: number;
   activeUsers: number;
@@ -24,17 +31,20 @@ export type ConfigurationMetric = {
 
 export type ModerationTask = {
   id: string;
+  kind: 'course' | 'assessment';
   contentTitle: string;
   course: string;
   submittedBy: string;
-  status: 'review' | 'flagged' | 'resolved';
+  status: 'draft' | 'published' | 'archived';
   assigned: string;
 };
 
 export type PlatformAnalytics = {
   activeUsers: number;
   coursesPublished: number;
-  dailySessions: number;
+  totalCourses: number;
+  totalAssessments: number;
+  totalEnrollments: number;
   retentionRate: number;
 };
 
@@ -44,123 +54,261 @@ export type ReportSummary = {
   category: string;
   updatedAt: string;
   status: 'ready' | 'scheduled' | 'failed';
+  summary: string;
 };
 
+function formatDate(value: string | null | undefined): string {
+  if (!value) return 'Recently';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
 export async function fetchAdminUsers(): Promise<AdminUserSummary[]> {
-  return [
-    {
-      id: 'user-1',
-      name: 'Nina Torres',
-      email: 'nina.torres@example.com',
-      role: 'student',
-      status: 'active',
-      lastLogin: 'May 30, 2026'
-    },
-    {
-      id: 'user-2',
-      name: 'Jamal Greene',
-      email: 'jamal.greene@example.com',
-      role: 'instructor',
-      status: 'active',
-      lastLogin: 'May 31, 2026'
-    },
-    {
-      id: 'user-3',
-      name: 'Cassandra Lee',
-      email: 'cassandra.lee@example.com',
-      role: 'administrator',
-      status: 'active',
-      lastLogin: 'May 31, 2026'
-    }
-  ];
+  const response = await fetch('/api/admin/users');
+  if (!response.ok) {
+    throw new Error('Unable to load users.');
+  }
+  const rows = (await response.json()) as AdminUserSummary[];
+  return rows.map((row) => ({
+    ...row,
+    lastLogin: formatDate(row.lastLogin)
+  }));
+}
+
+export async function createAdminUser(payload: {
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: 'student' | 'instructor' | 'administrator';
+  password?: string;
+}): Promise<AdminUserSummary> {
+  const response = await fetch('/api/admin/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to create user.');
+  }
+  return response.json();
+}
+
+export async function updateAdminUser(payload: {
+  id: string;
+  firstName?: string;
+  lastName?: string;
+  role?: 'student' | 'instructor' | 'administrator';
+}): Promise<void> {
+  const response = await fetch('/api/admin/users', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to update user.');
+  }
+}
+
+export async function deleteAdminUser(id: string): Promise<void> {
+  const response = await fetch(`/api/admin/users?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to delete user.');
+  }
 }
 
 export async function fetchInstitutions(): Promise<InstitutionSummary[]> {
-  return [
-    {
-      id: 'inst-1',
-      name: 'Saint Francis Academy',
-      region: 'North America',
-      courses: 24,
-      activeUsers: 1248,
-      status: 'active'
-    },
-    {
-      id: 'inst-2',
-      name: 'Global Learning Hub',
-      region: 'EMEA',
-      courses: 18,
-      activeUsers: 892,
-      status: 'active'
-    }
-  ];
+  const [instRes, coursesRes, users] = await Promise.all([
+    supabase.from('institutions').select('*'),
+    fetch('/api/lms/courses'),
+    fetchAdminUsers().catch(() => [])
+  ]);
+
+  const institutions = (instRes.data ?? []) as Array<{
+    id: string;
+    name: string;
+    slug: string;
+    website?: string | null;
+  }>;
+  const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
+
+  return institutions.map((inst, index) => ({
+    id: inst.id,
+    name: inst.name,
+    slug: inst.slug,
+    website: inst.website ?? '',
+    region: inst.website || 'Local Campus',
+    courses: index === 0 ? courses.length : 0,
+    activeUsers: index === 0 ? users.length : 0,
+    status: 'active' as const
+  }));
+}
+
+export async function createInstitution(payload: {
+  name: string;
+  website?: string;
+}): Promise<void> {
+  const slug =
+    payload.name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || `inst-${Date.now()}`;
+  const { error } = await supabase.from('institutions').insert({
+    name: payload.name.trim(),
+    slug: `${slug}-${Date.now().toString(36)}`,
+    website: payload.website?.trim() || null
+  });
+  if (error) {
+    throw new Error(error.message || 'Unable to create institution.');
+  }
+}
+
+export async function deleteInstitution(id: string): Promise<void> {
+  const { error } = await supabase.from('institutions').delete().eq('id', id);
+  if (error) {
+    throw new Error(error.message || 'Unable to delete institution.');
+  }
 }
 
 export async function fetchConfigurationMetrics(): Promise<ConfigurationMetric[]> {
+  const [users, coursesRes, assessmentsRes] = await Promise.all([
+    fetchAdminUsers().catch(() => []),
+    fetch('/api/lms/courses'),
+    fetch('/api/lms/assessments')
+  ]);
+  const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
+  const assessments: Assessment[] = assessmentsRes.ok ? await assessmentsRes.json() : [];
+
   return [
     {
-      label: 'Auth providers',
-      value: 'Email, Magic Link, SSO',
-      description: 'Login configurations active for the platform.'
+      label: 'Auth mode',
+      value: 'Local SQLite Session + RBAC',
+      description: 'Role-based access control active across Student, Instructor, and Admin.'
     },
     {
-      label: 'RLS policies',
-      value: '24 active',
-      description: 'Row-level security rules currently enforced.'
+      label: 'Registered accounts',
+      value: `${users.length} active`,
+      description: 'Total user accounts stored in local SQLite.'
     },
     {
-      label: 'Storage usage',
-      value: '137 GB',
-      description: 'Total file storage used for course assets.'
+      label: 'Content catalog',
+      value: `${courses.length} courses · ${assessments.length} assessments`,
+      description: 'Live courses and assessments persisted in the database.'
     }
   ];
 }
 
 export async function fetchModerationTasks(): Promise<ModerationTask[]> {
-  return [
-    {
-      id: 'mod-1',
-      contentTitle: 'Quiz question update request',
-      course: 'Digital Learning Design',
-      submittedBy: 'Jeremy Park',
-      status: 'review',
-      assigned: 'Cassandra Lee'
-    },
-    {
-      id: 'mod-2',
-      contentTitle: 'Course resource flagged',
-      course: 'Instructional Analytics',
-      submittedBy: 'Nina Torres',
-      status: 'flagged',
-      assigned: 'Cassandra Lee'
-    }
-  ];
+  const [coursesRes, assessmentsRes, users] = await Promise.all([
+    fetch('/api/lms/courses'),
+    fetch('/api/lms/assessments'),
+    fetchAdminUsers().catch(() => [])
+  ]);
+
+  const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
+  const assessments: Assessment[] = assessmentsRes.ok ? await assessmentsRes.json() : [];
+  const userMap = new Map(users.map((u) => [u.id, u.name]));
+  const courseMap = new Map(courses.map((c) => [c.id, c.title]));
+
+  const courseTasks: ModerationTask[] = courses.map((course) => ({
+    id: course.id,
+    kind: 'course',
+    contentTitle: course.title,
+    course: course.level,
+    submittedBy: userMap.get(course.created_by) ?? 'Instructor',
+    status: course.status,
+    assigned: 'Admin Review'
+  }));
+
+  const assessmentTasks: ModerationTask[] = assessments.map((a) => ({
+    id: a.id,
+    kind: 'assessment',
+    contentTitle: a.title,
+    course: courseMap.get(a.course_id) ?? 'Course',
+    submittedBy: (a.created_by && userMap.get(a.created_by)) || 'Instructor',
+    status: a.published || a.status === 'published' ? 'published' : 'draft',
+    assigned: 'Admin Review'
+  }));
+
+  return [...courseTasks, ...assessmentTasks];
+}
+
+export async function moderateContentItem(
+  kind: 'course' | 'assessment',
+  id: string,
+  status: 'published' | 'draft' | 'archived'
+): Promise<void> {
+  const endpoint = kind === 'course' ? '/api/lms/courses' : '/api/lms/assessments';
+  const response = await fetch(endpoint, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id,
+      status,
+      ...(kind === 'assessment' ? { published: status === 'published' } : {})
+    })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to update content status.');
+  }
 }
 
 export async function fetchPlatformAnalytics(): Promise<PlatformAnalytics> {
+  const [users, coursesRes, assessmentsRes, enrollmentsRes] = await Promise.all([
+    fetchAdminUsers().catch(() => []),
+    fetch('/api/lms/courses'),
+    fetch('/api/lms/assessments'),
+    supabase.from('enrollments').select('id,status,progress')
+  ]);
+
+  const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
+  const assessments: Assessment[] = assessmentsRes.ok ? await assessmentsRes.json() : [];
+  const enrollments = (enrollmentsRes.data ?? []) as Array<{ id: string; status: string; progress: number }>;
+
+  const publishedCourses = courses.filter((c) => c.status === 'published').length;
+  const activeEnrollments = enrollments.filter((e) => e.status === 'active' || e.status === 'completed').length;
+  const retentionRate =
+    enrollments.length > 0
+      ? Math.round((activeEnrollments / enrollments.length) * 100)
+      : 100;
+
   return {
-    activeUsers: 9432,
-    coursesPublished: 124,
-    dailySessions: 2814,
-    retentionRate: 87
+    activeUsers: users.length,
+    coursesPublished: publishedCourses,
+    totalCourses: courses.length,
+    totalAssessments: assessments.length,
+    totalEnrollments: enrollments.length,
+    retentionRate
   };
 }
 
 export async function fetchReportSummaries(): Promise<ReportSummary[]> {
+  const analytics = await fetchPlatformAnalytics();
+  const today = formatDate(new Date().toISOString());
+
   return [
     {
-      id: 'report-1',
-      title: 'Monthly engagement overview',
+      id: 'report-platform-health',
+      title: 'Platform engagement & catalog overview',
       category: 'Analytics',
-      updatedAt: 'May 30, 2026',
-      status: 'ready'
+      updatedAt: today,
+      status: 'ready',
+      summary: `${analytics.activeUsers} active users, ${analytics.coursesPublished} published courses (${analytics.totalCourses} total), and ${analytics.totalAssessments} assessments across ${analytics.totalEnrollments} enrollments.`
     },
     {
-      id: 'report-2',
-      title: 'User growth by region',
-      category: 'Growth',
-      updatedAt: 'May 28, 2026',
-      status: 'scheduled'
+      id: 'report-retention',
+      title: 'Learner retention & completion summary',
+      category: 'Retention',
+      updatedAt: today,
+      status: 'ready',
+      summary: `Current enrollment retention rate is ${analytics.retentionRate}% across active learners in Saint Francis Academy.`
     }
   ];
 }
