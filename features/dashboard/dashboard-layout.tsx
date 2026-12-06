@@ -21,6 +21,7 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -59,6 +60,7 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/dashboard/lessons', label: 'Lessons', description: 'Next lessons to continue', icon: PlayCircle },
     { href: '/dashboard/assessments', label: 'Assessments', description: 'Open assessments and due dates', icon: ClipboardCheck },
     { href: '/dashboard/attendance', label: 'Attendance', description: 'Check in and view attendance', icon: CalendarCheck },
+    { href: '/dashboard/announcements', label: 'Announcements', description: 'Teacher broadcasts & updates', icon: Megaphone },
     { href: '/dashboard/ar-labs', label: 'AR Labs', description: 'Interactive 3D Augmented Reality STEAM labs', icon: Box, badge: 'AR' },
     { href: '/dashboard/certificates', label: 'Certificates', description: 'Earned course credentials', icon: Award },
     { href: '/dashboard/analytics', label: 'Analytics', description: 'Learning history and performance', icon: BarChart3 },
@@ -69,6 +71,7 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/instructor/courses', label: 'Courses', description: 'Manage published content & modules', icon: BookOpen },
     { href: '/instructor/assessments', label: 'Assessments', description: 'Assessment builder and grading', icon: ClipboardCheck },
     { href: '/instructor/attendance', label: 'Attendance', description: 'Roll call and check-in codes', icon: CalendarCheck },
+    { href: '/instructor/announcements', label: 'Announcements', description: 'Broadcast updates to learners', icon: Megaphone },
     { href: '/instructor/ar-labs', label: 'AR Labs', description: 'Preview and assign AR STEAM labs', icon: Box, badge: 'AR' },
     { href: '/instructor/reports', label: 'Reports', description: 'Student analytics and insights', icon: BarChart3 }
   ],
@@ -229,12 +232,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     Promise.all([
       fetch('/api/lms/courses').then((r) => (r.ok ? r.json() : [])),
       fetch('/api/lms/assessments').then((r) => (r.ok ? r.json() : [])),
+      fetch('/api/lms/announcements').then((r) => (r.ok ? r.json() : [])),
       fetch('/api/auth/profile').then((r) => (r.ok ? r.json() : null))
     ])
       .then(
-        ([courses, assessments, profileData]: [
+        ([courses, assessments, announcements, profileData]: [
           Array<{ title: string; status: string }>,
           Array<{ title: string; published?: boolean; status?: string }>,
+          Array<{ title: string; body: string; author_name: string; priority?: string }>,
           { avatarUrl?: string | null } | null
         ]) => {
           if (!active) return;
@@ -242,6 +247,21 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             setAvatarUrl(profileData.avatarUrl ?? null);
           }
           const items: NotificationItem[] = [];
+          const latestAnnouncement = announcements[0];
+          if (latestAnnouncement) {
+            const annHref =
+              workspaceRole === 'instructor'
+                ? '/instructor/announcements'
+                : '/dashboard/announcements';
+            items.push({
+              title: latestAnnouncement.title,
+              message: `${latestAnnouncement.author_name}: ${latestAnnouncement.body}`,
+              time: latestAnnouncement.priority === 'urgent' ? 'Urgent' : 'Announcement',
+              icon: Megaphone,
+              color: latestAnnouncement.priority === 'urgent' ? 'pink' : 'indigo',
+              href: annHref
+            });
+          }
           const latestAssessment =
             assessments.find((a) => a.published || a.status === 'published') ?? assessments[0];
           if (latestAssessment) {
