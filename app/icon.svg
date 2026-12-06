@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sfLogoGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="55%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#0ea5e9" />
+    </linearGradient>
+    <linearGradient id="sfHighlight" x1="12" y1="8" x2="48" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#sfLogoGrad)" />
+  <rect x="3" y="3" width="58" height="58" rx="15" stroke="url(#sfHighlight)" stroke-width="1.5" />
+
+  <!-- Subtle STEAM orbital ring -->
+  <ellipse
+    cx="32"
+    cy="25"
+    rx="17"
+    ry="7.5"
+    transform="rotate(-22 32 25)"
+    stroke="#ffffff"
+    stroke-opacity="0.45"
+    stroke-width="2"
+  />
+
+  <!-- Center 4-point STEAM spark -->
+  <path
+    d="M32 13L34.7 21.3L43 24L34.7 26.7L32 35L29.3 26.7L21 24L29.3 21.3L32 13Z"
+    fill="#ffffff"
+  />
+
+  <!-- Open book / academic crest base -->
+  <path
+    d="M15 34.5C15 33.4 15.9 32.6 17 32.8C22.4 33.7 27.6 35.7 31 38.6V49.2C27.2 46.7 22 45.2 16.6 44.6C15.7 44.5 15 43.7 15 42.8V34.5Z"
+    fill="#ffffff"
+    fill-opacity="0.94"
+  />
+  <path
+    d="M49 34.5C49 33.4 48.1 32.6 47 32.8C41.6 33.7 36.4 35.7 33 38.6V49.2C36.8 46.7 42 45.2 47.4 44.6C48.3 44.5 49 43.7 49 42.8V34.5Z"
+    fill="#ffffff"
+    fill-opacity="0.8"
+  />
+</svg>
