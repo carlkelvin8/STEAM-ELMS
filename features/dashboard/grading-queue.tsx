@@ -28,10 +28,17 @@ export function GradingQueue({ userId }: { userId: string }) {
       setAttempts(relevantAttempts);
 
       const initialScores: Record<string, string> = {};
+      const initialFeedbacks: Record<string, string> = {};
       for (const att of relevantAttempts) {
         initialScores[att.id] = att.score !== null && att.score !== undefined ? String(att.score) : '';
+        const meta = att.metadata as Record<string, unknown> | undefined;
+        const existingFb = meta?.feedback ?? meta?.reviewed_feedback;
+        if (typeof existingFb === 'string') {
+          initialFeedbacks[att.id] = existingFb;
+        }
       }
       setScores(initialScores);
+      setFeedbacks(initialFeedbacks);
     } catch {
       setAttempts([]);
     }
