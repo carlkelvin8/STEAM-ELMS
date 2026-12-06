@@ -37,6 +37,7 @@ import { Brand } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { CommandPalette, type CommandItem } from '@/features/dashboard/command-palette';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import { signOut } from '@/services/authService';
@@ -320,12 +321,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const lastName = session?.user?.user_metadata?.last_name ?? '';
   const displayName = `${firstName} ${lastName}`.trim();
   const email = session?.user?.email;
-  const initials = displayName
-    .split(' ')
-    .map((part: string) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 
   const sections = roleNavigation[workspaceRole];
   const activeSection = sections.find((item) => item.href === pathname) ?? sections[0];
@@ -447,13 +442,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <div className="sidebar__footer">
           <div className="sidebar__user">
             <span className="ws-profile-avatar-wrap">
-              <span className="sidebar__user-avatar overflow-hidden" aria-hidden="true">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
-                ) : (
-                  initials
-                )}
-              </span>
+              <UserAvatar src={avatarUrl} name={displayName} size={36} className="sidebar__user-avatar" />
               <span className="ws-avatar-status" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-grow-1">
@@ -611,13 +600,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   }}
                 >
                   <span className="ws-profile-avatar-wrap">
-                    <span className="avatar avatar--sm overflow-hidden">
-                      {avatarUrl ? (
-                        <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
-                      ) : (
-                        initials || 'G'
-                      )}
-                    </span>
+                    <UserAvatar src={avatarUrl} name={displayName || 'Guest'} size={30} className="avatar--sm" />
                     <span className="ws-avatar-status" aria-hidden="true" />
                   </span>
                   <span className="ws-profile-meta d-none d-md-grid">
@@ -631,13 +614,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <div className="popover-panel ws-popover" style={{ minWidth: 264 }} role="menu">
                     <div className="popover-panel__head">
                       <div className="d-flex align-items-center gap-3 min-w-0">
-                        <span className="avatar overflow-hidden flex-shrink-0">
-                          {avatarUrl ? (
-                            <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
-                          ) : (
-                            initials || 'G'
-                          )}
-                        </span>
+                        <UserAvatar src={avatarUrl} name={displayName || 'Guest'} size={40} />
                         <div className="min-w-0">
                           <p className="mb-0 fw-semibold text-strong text-truncate">{displayName || 'Guest'}</p>
                           <p className="mb-1 small text-muted text-truncate">{email ?? roleLabel[accountRole]}</p>

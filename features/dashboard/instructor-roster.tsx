@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import {
   CourseReportStat,
   fetchInstructorReport,
@@ -127,16 +128,7 @@ export function InstructorRoster() {
                   <TableRow key={row.id}>
                     <TableCell className="fw-semibold">
                       <div className="d-flex align-items-center gap-2">
-                        <span
-                          className="avatar avatar--sm overflow-hidden flex-shrink-0"
-                          style={{ width: 26, height: 26, fontSize: '0.68rem' }}
-                        >
-                          {row.avatarUrl ? (
-                            <img src={row.avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
-                          ) : (
-                            row.studentName.slice(0, 2).toUpperCase()
-                          )}
-                        </span>
+                        <UserAvatar src={row.avatarUrl} name={row.studentName} size={26} fontSize="0.68rem" className="avatar--sm" />
                         <span>{row.studentName}</span>
                       </div>
                     </TableCell>

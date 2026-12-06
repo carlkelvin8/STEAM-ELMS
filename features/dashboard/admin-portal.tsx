@@ -10,6 +10,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import {
   AdminUserSummary,
   createAdminUser,
@@ -350,16 +351,7 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
                         <TableRow key={user.id}>
                           <TableCell>
                             <div className="d-flex align-items-center gap-2">
-                              <span
-                                className="avatar avatar--sm overflow-hidden flex-shrink-0"
-                                style={{ width: 28, height: 28, fontSize: '0.7rem' }}
-                              >
-                                {user.avatarUrl ? (
-                                  <img src={user.avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
-                                ) : (
-                                  user.name.slice(0, 2).toUpperCase()
-                                )}
-                              </span>
+                              <UserAvatar src={user.avatarUrl} name={user.name} size={28} fontSize="0.7rem" className="avatar--sm" />
                               <span>{user.name}</span>
                             </div>
                           </TableCell>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { MessageSquare, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UserAvatar } from '@/components/ui/user-avatar';
 
 type LessonComment = {
   id: string;
@@ -76,16 +77,7 @@ export function LessonComments({
           comments.map((comment) => (
             <div key={comment.id} className="rounded-3 border p-2 px-3 d-flex justify-content-between gap-2">
               <div className="d-flex gap-2 min-w-0">
-                <span
-                  className="avatar avatar--sm overflow-hidden flex-shrink-0"
-                  style={{ width: 26, height: 26, fontSize: '0.68rem' }}
-                >
-                  {comment.avatar_url ? (
-                    <img src={comment.avatar_url} alt="" className="w-100 h-100 object-fit-cover" />
-                  ) : (
-                    comment.author_name.slice(0, 2).toUpperCase()
-                  )}
-                </span>
+                <UserAvatar src={comment.avatar_url} name={comment.author_name} size={26} fontSize="0.68rem" className="avatar--sm" />
                 <div className="min-w-0">
                   <p className="small fw-semibold mb-0">{comment.author_name}</p>
                   <p className="small mb-0">{comment.body}</p>

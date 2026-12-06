@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { UserAvatar } from '@/components/ui/user-avatar';
 
 export default function StudentProfilePage() {
   const [email, setEmail] = useState('');
@@ -124,8 +125,6 @@ export default function StudentProfilePage() {
     }
   };
 
-  const initials = `${firstName[0] ?? ''}${lastName[0] ?? ''}`.toUpperCase() || 'U';
-
   return (
     <div className="container">
       <PageHeader
@@ -145,21 +144,14 @@ export default function StudentProfilePage() {
           {error ? <div className="alert alert-danger mb-0">{error}</div> : null}
 
           <div className="d-flex flex-wrap align-items-center gap-3 rounded-3 border p-3">
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={`${firstName} ${lastName}`.trim() || 'Profile avatar'}
-                className="rounded-circle object-fit-cover border"
-                style={{ width: 72, height: 72 }}
-              />
-            ) : (
-              <div
-                className="avatar d-flex align-items-center justify-content-center"
-                style={{ width: 72, height: 72, fontSize: '1.25rem' }}
-              >
-                {initials}
-              </div>
-            )}
+            <UserAvatar
+              src={avatarUrl}
+              name={`${firstName} ${lastName}`.trim() || email}
+              alt={`${firstName} ${lastName}`.trim() || 'Profile avatar'}
+              size={72}
+              fontSize="1.25rem"
+              className="border"
+            />
             <div className="d-grid gap-2">
               <div className="d-flex flex-wrap align-items-center gap-2">
                 <label className="btn btn-secondary btn-sm mb-0" style={{ cursor: 'pointer' }}>
@@ -168,7 +160,7 @@ export default function StudentProfilePage() {
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp,image/gif"
-                    className="d-none"
+                    className="visually-hidden"
                     onChange={handleAvatarUpload}
                     disabled={uploading}
                   />
