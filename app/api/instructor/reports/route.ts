@@ -31,7 +31,8 @@ export async function GET() {
          u.email,
          p.display_name,
          p.first_name,
-         p.last_name
+         p.last_name,
+         p.avatar_url
        FROM enrollments e
        JOIN app_users u ON u.id = e.user_id
        LEFT JOIN profiles p ON p.user_id = e.user_id`
@@ -46,6 +47,7 @@ export async function GET() {
     display_name: string | null;
     first_name: string | null;
     last_name: string | null;
+    avatar_url: string | null;
   }>;
 
   const assessments = db
@@ -93,6 +95,7 @@ export async function GET() {
       studentName:
         e.display_name || `${e.first_name ?? ''} ${e.last_name ?? ''}`.trim() || e.email,
       email: e.email,
+      avatarUrl: e.avatar_url ?? null,
       courseTitle: courseMap.get(e.course_id)?.title ?? 'Course',
       progress: Number(e.progress ?? 0),
       status: e.status

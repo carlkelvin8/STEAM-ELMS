@@ -12,6 +12,7 @@ export type StudentRosterRow = {
   id: string;
   studentName: string;
   email: string;
+  avatarUrl?: string | null;
   courseTitle: string;
   progress: number;
   status: string;

@@ -125,7 +125,21 @@ export function InstructorRoster() {
               ) : (
                 roster.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="fw-semibold">{row.studentName}</TableCell>
+                    <TableCell className="fw-semibold">
+                      <div className="d-flex align-items-center gap-2">
+                        <span
+                          className="avatar avatar--sm overflow-hidden flex-shrink-0"
+                          style={{ width: 26, height: 26, fontSize: '0.68rem' }}
+                        >
+                          {row.avatarUrl ? (
+                            <img src={row.avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
+                          ) : (
+                            row.studentName.slice(0, 2).toUpperCase()
+                          )}
+                        </span>
+                        <span>{row.studentName}</span>
+                      </div>
+                    </TableCell>
                     <TableCell>{row.email}</TableCell>
                     <TableCell>{row.courseTitle}</TableCell>
                     <TableCell>{row.progress}%</TableCell>
