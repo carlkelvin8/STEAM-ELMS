@@ -2321,16 +2321,63 @@ input[type='radio'] {
   animation-delay: 0.24s;
 }
 
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 1080;
+  background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 55%, var(--c-pink) 100%);
+  transform-origin: left center;
+  transform: scaleX(var(--scroll-progress, 0));
+  box-shadow: 0 0 12px rgba(var(--primary-rgb), 0.55);
+  pointer-events: none;
+  transition: transform 0.08s linear;
+}
+
 .js .reveal {
   opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: blur(4px);
+  transform: translate3d(0, 28px, 0) scale(0.985);
+  transition:
+    opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.72s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0s);
+  will-change: opacity, transform, filter;
+}
+
+.js .reveal-fade-down {
+  transform: translate3d(0, -24px, 0) scale(0.985);
+}
+
+.js .reveal-zoom-in {
+  transform: scale(0.92);
+}
+
+.js .reveal-slide-left {
+  transform: translate3d(-34px, 0, 0);
+}
+
+.js .reveal-slide-right {
+  transform: translate3d(34px, 0, 0);
 }
 
 .js .reveal.is-visible {
   opacity: 1;
-  transform: none;
+  filter: blur(0);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.hero__glow--a {
+  transform: translate3d(0, calc(var(--scroll-y, 0px) * 0.14), 0);
+}
+
+.hero__glow--b {
+  transform: translate3d(0, calc(var(--scroll-y, 0px) * -0.1), 0);
+}
+
+.hero__glow--c {
+  transform: translate3d(0, calc(var(--scroll-y, 0px) * 0.08), 0);
 }
 
 @keyframes fadeIn {
