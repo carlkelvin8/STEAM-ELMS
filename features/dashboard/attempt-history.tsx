@@ -1,0 +1,81 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { History } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { fetchAssessments, fetchAttempts } from '@/services/assessmentService';
+import type { Assessment, Attempt } from '@/database/schema';
+
+export function AttemptHistory({ userId }: { userId: string }) {
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [assessments, setAssessments] = useState<Assessment[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!userId || userId === 'current-user') {
+      setLoading(false);
+      return;
+    }
+
+    Promise.all([fetchAttempts(userId), fetchAssessments()])
+      .then(([attList, assessList]) => {
+        setAttempts(attList);
+        setAssessments(assessList);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [userId]);
+
+  const assessmentMap = new Map(assessments.map((a) => [a.id, a]));
+
+  return (
+    <Card className="mt-4">
+      <CardHeader>
+        <div className="d-flex align-items-center gap-2">
+          <History size={18} className="text-primary" />
+          <CardTitle className="mb-0">Attempt history & feedback</CardTitle>
+        </div>
+        <CardDescription>Review your submitted quizzes, scores, and instructor comments.</CardDescription>
+      </CardHeader>
+      <div className="card-body pt-0">
+        {loading ? (
+          <p className="small text-muted mb-0">Loading attempt history…</p>
+        ) : attempts.length === 0 ? (
+          <p className="small text-muted mb-0">No assessment attempts recorded yet.</p>
+        ) : (
+          <div className="d-grid gap-2">
+            {attempts.map((attempt) => {
+              const title = assessmentMap.get(attempt.assessment_id)?.title ?? 'Assessment';
+              const meta = attempt.metadata as Record<string, unknown> | undefined;
+              const feedback = typeof meta?.feedback === 'string' ? meta.feedback : null;
+              return (
+                <div key={attempt.id} className="rounded-3 border p-3">
+                  <div className="d-flex align-items-center justify-content-between gap-2">
+                    <span className="fw-semibold text-strong">{title}</span>
+                    <div className="d-flex align-items-center gap-2">
+                      {attempt.score !== null && attempt.score !== undefined ? (
+                        <Badge variant="success">Score: {attempt.score}</Badge>
+                      ) : null}
+                      <Badge variant={attempt.status === 'graded' ? 'success' : 'warning'}>
+                        {attempt.status}
+                      </Badge>
+                    </div>
+                  </div>
+                  <p className="small text-muted mb-0 mt-1">
+                    Submitted: {attempt.submitted_at ? new Date(attempt.submitted_at).toLocaleString() : 'In progress'}
+                  </p>
+                  {feedback ? (
+                    <p className="small mb-0 mt-2 border-top pt-2">
+                      <strong>Instructor feedback:</strong> {feedback}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
