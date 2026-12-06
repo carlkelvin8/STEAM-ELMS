@@ -20,9 +20,19 @@ export async function POST(request: Request) {
     if (!session) {
       return NextResponse.json({ message: 'Sign in first to update your password locally.' }, { status: 401 });
     }
-    const db = getSqliteDb();
-    db.prepare('UPDATE app_users SET password_hash = ? WHERE id = ?').run(hashPassword(password), session.userId);
-    return NextResponse.json({ message: 'Password updated.' });
+    try {
+      const db = getSqliteDb();
+      const result = db
+        .prepare('UPDATE app_users SET password_hash = ? WHERE id = ?')
+        .run(hashPassword(password), session.userId);
+      const changes = Number((result as { changes?: number | bigint }).changes ?? 0);
+      if (changes === 0) {
+        return NextResponse.json({ message: 'Account not found.' }, { status: 404 });
+      }
+      return NextResponse.json({ message: 'Password updated.' });
+    } catch {
+      return NextResponse.json({ message: 'Unable to update password.' }, { status: 500 });
+    }
   }
 
   if (!email) {

@@ -13,18 +13,22 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'lesson_id is required.' }, { status: 400 });
   }
 
-  const db = getSqliteDb();
-  const rows = db
-    .prepare(
-      `SELECT c.id, c.lesson_id, c.user_id, c.author_name, c.body, c.created_at, p.avatar_url
-       FROM lesson_comments c
-       LEFT JOIN profiles p ON p.user_id = c.user_id
-       WHERE c.lesson_id = ?
-       ORDER BY c.created_at ASC`
-    )
-    .all(lessonId);
+  try {
+    const db = getSqliteDb();
+    const rows = db
+      .prepare(
+        `SELECT c.id, c.lesson_id, c.user_id, c.author_name, c.body, c.created_at, p.avatar_url
+         FROM lesson_comments c
+         LEFT JOIN profiles p ON p.user_id = c.user_id
+         WHERE c.lesson_id = ?
+         ORDER BY c.created_at ASC`
+      )
+      .all(lessonId);
 
-  return NextResponse.json(rows);
+    return NextResponse.json(rows);
+  } catch {
+    return NextResponse.json({ message: 'Unable to load comments.' }, { status: 500 });
+  }
 }
 
 export async function POST(request: Request) {
@@ -49,16 +53,20 @@ export async function POST(request: Request) {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
-  const db = getSqliteDb();
-  db.prepare(
-    `INSERT INTO lesson_comments (id, lesson_id, user_id, author_name, body, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(id, lessonId, auth.user.id, authorName, body, now);
+  try {
+    const db = getSqliteDb();
+    db.prepare(
+      `INSERT INTO lesson_comments (id, lesson_id, user_id, author_name, body, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(id, lessonId, auth.user.id, authorName, body, now);
 
-  return NextResponse.json(
-    { id, lesson_id: lessonId, user_id: auth.user.id, author_name: authorName, body, created_at: now },
-    { status: 201 }
-  );
+    return NextResponse.json(
+      { id, lesson_id: lessonId, user_id: auth.user.id, author_name: authorName, body, created_at: now },
+      { status: 201 }
+    );
+  } catch {
+    return NextResponse.json({ message: 'Unable to post comment.' }, { status: 500 });
+  }
 }
 
 export async function DELETE(request: Request) {
@@ -71,12 +79,20 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ message: 'Comment id is required.' }, { status: 400 });
   }
 
-  const db = getSqliteDb();
-  if (auth.role === 'administrator') {
-    db.prepare('DELETE FROM lesson_comments WHERE id = ?').run(id);
-  } else {
-    db.prepare('DELETE FROM lesson_comments WHERE id = ? AND user_id = ?').run(id, auth.user.id);
-  }
+  try {
+    const db = getSqliteDb();
+    const result =
+      auth.role === 'administrator'
+        ? db.prepare('DELETE FROM lesson_comments WHERE id = ?').run(id)
+        : db.prepare('DELETE FROM lesson_comments WHERE id = ? AND user_id = ?').run(id, auth.user.id);
 
-  return NextResponse.json({ deleted: true, id });
+    const changes = Number((result as { changes?: number | bigint }).changes ?? 0);
+    if (changes === 0) {
+      return NextResponse.json({ message: 'Comment not found.' }, { status: 404 });
+    }
+
+    return NextResponse.json({ deleted: true, id });
+  } catch {
+    return NextResponse.json({ message: 'Unable to delete comment.' }, { status: 500 });
+  }
 }

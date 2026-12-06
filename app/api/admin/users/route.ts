@@ -7,56 +7,60 @@ export async function GET() {
   const auth = await requireApiAuth(['administrator']);
   if (auth.error) return auth.error;
 
-  const db = getSqliteDb();
-  const rows = db
-    .prepare(
-      `SELECT
-         p.id AS profile_id,
-         u.id AS user_id,
-         u.email,
-         p.first_name,
-         p.last_name,
-         p.display_name,
-         p.role,
-         p.avatar_url,
-         u.last_seen_at,
-         u.created_at
-       FROM app_users u
-       LEFT JOIN profiles p ON p.user_id = u.id
-       ORDER BY u.created_at DESC`
-    )
-    .all() as Array<{
-    profile_id: string | null;
-    user_id: string;
-    email: string;
-    first_name: string | null;
-    last_name: string | null;
-    display_name: string | null;
-    role: string | null;
-    avatar_url: string | null;
-    last_seen_at: string | null;
-    created_at: string;
-  }>;
+  try {
+    const db = getSqliteDb();
+    const rows = db
+      .prepare(
+        `SELECT
+           p.id AS profile_id,
+           u.id AS user_id,
+           u.email,
+           p.first_name,
+           p.last_name,
+           p.display_name,
+           p.role,
+           p.avatar_url,
+           u.last_seen_at,
+           u.created_at
+         FROM app_users u
+         LEFT JOIN profiles p ON p.user_id = u.id
+         ORDER BY u.created_at DESC`
+      )
+      .all() as Array<{
+      profile_id: string | null;
+      user_id: string;
+      email: string;
+      first_name: string | null;
+      last_name: string | null;
+      display_name: string | null;
+      role: string | null;
+      avatar_url: string | null;
+      last_seen_at: string | null;
+      created_at: string;
+    }>;
 
-  return NextResponse.json(
-    rows.map((row) => ({
-      id: row.user_id,
-      name:
-        row.display_name ||
-        `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() ||
-        row.email,
-      firstName: row.first_name ?? '',
-      lastName: row.last_name ?? '',
-      email: row.email,
-      avatarUrl: row.avatar_url ?? null,
-      role:
-        row.role === 'administrator' || row.role === 'instructor'
-          ? row.role
-          : 'student',
-      status: 'active' as const,
-      lastLogin: row.last_seen_at ?? row.created_at
-    }))
-  );
+    return NextResponse.json(
+      rows.map((row) => ({
+        id: row.user_id,
+        name:
+          row.display_name ||
+          `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() ||
+          row.email,
+        firstName: row.first_name ?? '',
+        lastName: row.last_name ?? '',
+        email: row.email,
+        avatarUrl: row.avatar_url ?? null,
+        role:
+          row.role === 'administrator' || row.role === 'instructor'
+            ? row.role
+            : 'student',
+        status: 'active' as const,
+        lastLogin: row.last_seen_at ?? row.created_at
+      }))
+    );
+  } catch {
+    return NextResponse.json({ message: 'Unable to load user directory.' }, { status: 500 });
+  }
 }
 
 export async function POST(request: Request) {
@@ -81,67 +85,79 @@ export async function POST(request: Request) {
     );
   }
 
-  const db = getSqliteDb();
-  const existing = db
-    .prepare('SELECT id FROM app_users WHERE email = ?')
-    .get(normalizedEmail);
-  if (existing) {
+  try {
+    const db = getSqliteDb();
+    const existing = db
+      .prepare('SELECT id FROM app_users WHERE email = ?')
+      .get(normalizedEmail);
+    if (existing) {
+      return NextResponse.json(
+        { message: 'An account with this email already exists.' },
+        { status: 409 }
+      );
+    }
+
+    const userId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const displayName = `${firstName.trim()} ${lastName.trim()}`;
+    const safeRole =
+      role === 'administrator' || role === 'instructor' ? role : 'student';
+    const passwordHash = hashPassword(password?.trim() || 'Password123!');
+
+    db.exec('BEGIN');
+    try {
+      db.prepare(
+        `INSERT INTO app_users (id, email, password_hash, user_metadata, created_at, last_seen_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(
+        userId,
+        normalizedEmail,
+        passwordHash,
+        JSON.stringify({
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          role: safeRole
+        }),
+        now,
+        now
+      );
+
+      db.prepare(
+        `INSERT INTO profiles (id, user_id, first_name, last_name, display_name, role, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        crypto.randomUUID(),
+        userId,
+        firstName.trim(),
+        lastName.trim(),
+        displayName,
+        safeRole,
+        now,
+        now
+      );
+
+      db.exec('COMMIT');
+    } catch (txError) {
+      db.exec('ROLLBACK');
+      throw txError;
+    }
+
     return NextResponse.json(
-      { message: 'An account with this email already exists.' },
-      { status: 409 }
+      {
+        id: userId,
+        name: displayName,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: normalizedEmail,
+        role: safeRole,
+        status: 'active',
+        lastLogin: now
+      },
+      { status: 201 }
     );
+  } catch {
+    return NextResponse.json({ message: 'Unable to create user account.' }, { status: 500 });
   }
-
-  const userId = crypto.randomUUID();
-  const now = new Date().toISOString();
-  const displayName = `${firstName.trim()} ${lastName.trim()}`;
-  const safeRole =
-    role === 'administrator' || role === 'instructor' ? role : 'student';
-  const passwordHash = hashPassword(password?.trim() || 'Password123!');
-
-  db.prepare(
-    `INSERT INTO app_users (id, email, password_hash, user_metadata, created_at, last_seen_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(
-    userId,
-    normalizedEmail,
-    passwordHash,
-    JSON.stringify({
-      first_name: firstName.trim(),
-      last_name: lastName.trim(),
-      role: safeRole
-    }),
-    now,
-    now
-  );
-
-  db.prepare(
-    `INSERT INTO profiles (id, user_id, first_name, last_name, display_name, role, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    crypto.randomUUID(),
-    userId,
-    firstName.trim(),
-    lastName.trim(),
-    displayName,
-    safeRole,
-    now,
-    now
-  );
-
-  return NextResponse.json(
-    {
-      id: userId,
-      name: displayName,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      email: normalizedEmail,
-      role: safeRole,
-      status: 'active',
-      lastLogin: now
-    },
-    { status: 201 }
-  );
 }
 
 export async function PATCH(request: Request) {
@@ -161,44 +177,56 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: 'User id is required.' }, { status: 400 });
   }
 
-  const db = getSqliteDb();
-  const profile = db
-    .prepare('SELECT first_name, last_name, role FROM profiles WHERE user_id = ?')
-    .get(id) as
-    | { first_name: string; last_name: string; role: string }
-    | undefined;
+  try {
+    const db = getSqliteDb();
+    const profile = db
+      .prepare('SELECT first_name, last_name, role FROM profiles WHERE user_id = ?')
+      .get(id) as
+      | { first_name: string; last_name: string; role: string }
+      | undefined;
 
-  if (!profile) {
-    return NextResponse.json({ message: 'User profile not found.' }, { status: 404 });
+    if (!profile) {
+      return NextResponse.json({ message: 'User profile not found.' }, { status: 404 });
+    }
+
+    const nextFirst = firstName?.trim() || profile.first_name;
+    const nextLast = lastName?.trim() || profile.last_name;
+    const nextRole =
+      role === 'administrator' || role === 'instructor' || role === 'student'
+        ? role
+        : profile.role;
+    const displayName = `${nextFirst} ${nextLast}`.trim();
+    const now = new Date().toISOString();
+
+    db.exec('BEGIN');
+    try {
+      db.prepare(
+        `UPDATE profiles
+         SET first_name = ?, last_name = ?, display_name = ?, role = ?, updated_at = ?
+         WHERE user_id = ?`
+      ).run(nextFirst, nextLast, displayName, nextRole, now, id);
+
+      db.prepare(`UPDATE app_users SET user_metadata = ? WHERE id = ?`).run(
+        JSON.stringify({ first_name: nextFirst, last_name: nextLast, role: nextRole }),
+        id
+      );
+
+      db.exec('COMMIT');
+    } catch (txError) {
+      db.exec('ROLLBACK');
+      throw txError;
+    }
+
+    return NextResponse.json({
+      id,
+      name: displayName,
+      firstName: nextFirst,
+      lastName: nextLast,
+      role: nextRole
+    });
+  } catch {
+    return NextResponse.json({ message: 'Unable to update user account.' }, { status: 500 });
   }
-
-  const nextFirst = firstName?.trim() || profile.first_name;
-  const nextLast = lastName?.trim() || profile.last_name;
-  const nextRole =
-    role === 'administrator' || role === 'instructor' || role === 'student'
-      ? role
-      : profile.role;
-  const displayName = `${nextFirst} ${nextLast}`.trim();
-  const now = new Date().toISOString();
-
-  db.prepare(
-    `UPDATE profiles
-     SET first_name = ?, last_name = ?, display_name = ?, role = ?, updated_at = ?
-     WHERE user_id = ?`
-  ).run(nextFirst, nextLast, displayName, nextRole, now, id);
-
-  db.prepare(`UPDATE app_users SET user_metadata = ? WHERE id = ?`).run(
-    JSON.stringify({ first_name: nextFirst, last_name: nextLast, role: nextRole }),
-    id
-  );
-
-  return NextResponse.json({
-    id,
-    name: displayName,
-    firstName: nextFirst,
-    lastName: nextLast,
-    role: nextRole
-  });
 }
 
 export async function DELETE(request: Request) {
@@ -217,7 +245,15 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const db = getSqliteDb();
-  db.prepare('DELETE FROM app_users WHERE id = ?').run(id);
-  return NextResponse.json({ deleted: true, id });
+  try {
+    const db = getSqliteDb();
+    const result = db.prepare('DELETE FROM app_users WHERE id = ?').run(id);
+    const changes = Number((result as { changes?: number | bigint }).changes ?? 0);
+    if (changes === 0) {
+      return NextResponse.json({ message: 'User not found.' }, { status: 404 });
+    }
+    return NextResponse.json({ deleted: true, id });
+  } catch {
+    return NextResponse.json({ message: 'Unable to delete user account.' }, { status: 500 });
+  }
 }
