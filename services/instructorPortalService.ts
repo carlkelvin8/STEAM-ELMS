@@ -1,5 +1,3 @@
-import type { Assessment, Course } from '@/database/schema';
-
 export type InstructorCourseSummary = {
   id: string;
   title: string;
@@ -48,7 +46,7 @@ export type EngagementHistoryPoint = {
   value: number;
 };
 
-export async function fetchInstructorCourses(userId: string): Promise<InstructorCourseSummary[]> {
+export async function fetchInstructorCourses(_userId: string): Promise<InstructorCourseSummary[]> {
   return [
     {
       id: 'course-1',
@@ -77,7 +75,7 @@ export async function fetchInstructorCourses(userId: string): Promise<Instructor
   ];
 }
 
-export async function fetchInstructorModules(courseId: string): Promise<InstructorModuleSummary[]> {
+export async function fetchInstructorModules(_courseId: string): Promise<InstructorModuleSummary[]> {
   return [
     {
       id: 'module-1',
@@ -103,7 +101,7 @@ export async function fetchInstructorModules(courseId: string): Promise<Instruct
   ];
 }
 
-export async function fetchStudentProgress(userId: string): Promise<InstructorStudentProgress[]> {
+export async function fetchStudentProgress(_userId: string): Promise<InstructorStudentProgress[]> {
   return [
     {
       id: 'stud-1',
@@ -132,7 +130,7 @@ export async function fetchStudentProgress(userId: string): Promise<InstructorSt
   ];
 }
 
-export async function fetchTeachingAssessments(userId: string): Promise<InstructorAssessmentSummary[]> {
+export async function fetchTeachingAssessments(_userId: string): Promise<InstructorAssessmentSummary[]> {
   return [
     {
       id: 'assess-1',
@@ -153,7 +151,7 @@ export async function fetchTeachingAssessments(userId: string): Promise<Instruct
   ];
 }
 
-export async function fetchGradingQueue(userId: string): Promise<InstructorGradingTask[]> {
+export async function fetchGradingQueue(_userId: string): Promise<InstructorGradingTask[]> {
   return [
     {
       id: 'grade-1',
@@ -172,7 +170,7 @@ export async function fetchGradingQueue(userId: string): Promise<InstructorGradi
   ];
 }
 
-export async function fetchEngagementAnalytics(userId: string): Promise<EngagementHistoryPoint[]> {
+export async function fetchEngagementAnalytics(_userId: string): Promise<EngagementHistoryPoint[]> {
   return [
     { label: 'Week 1', value: 42 },
     { label: 'Week 2', value: 51 },
