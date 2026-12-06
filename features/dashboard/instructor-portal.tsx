@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { BookOpen, Copy, Pencil, SearchX, Trash2 } from 'lucide-react';
+import { BookOpen, Copy, Lock, Pencil, SearchX, Trash2 } from 'lucide-react';
 import { EmptyState, Skeleton } from '@/components/skeleton';
+import { resolveCourseUnlockPolicy } from '@/lib/moduleUnlock';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,12 +39,16 @@ const initialCourseForm: {
   description: string;
   level: 'beginner' | 'intermediate' | 'advanced';
   status: CourseStatus;
+  sequentialUnlock: boolean;
+  requireQuizPass: boolean;
 } = {
   title: '',
   summary: '',
   description: '',
   level: 'beginner',
-  status: 'draft'
+  status: 'draft',
+  sequentialUnlock: false,
+  requireQuizPass: false
 };
 
 const initialModuleForm = {
@@ -182,8 +187,17 @@ export function InstructorPortal() {
     setSaving(true);
     try {
       const created = await createCourse({
-        ...courseForm,
-        created_by: userId
+        title: courseForm.title,
+        summary: courseForm.summary,
+        description: courseForm.description,
+        level: courseForm.level,
+        status: courseForm.status,
+        created_by: userId,
+        metadata: {
+          sequential_unlock: courseForm.sequentialUnlock,
+          require_quiz_pass: courseForm.requireQuizPass,
+          min_quiz_score: 70
+        }
       });
 
       setCourses((current) => [created, ...current]);
@@ -207,7 +221,13 @@ export function InstructorPortal() {
         summary: editingCourse.summary ?? '',
         description: editingCourse.description ?? '',
         level: editingCourse.level,
-        status: editingCourse.status
+        status: editingCourse.status,
+        metadata: {
+          ...(editingCourse.metadata ?? {}),
+          sequential_unlock: Boolean(editingCourse.metadata?.sequential_unlock),
+          require_quiz_pass: Boolean(editingCourse.metadata?.require_quiz_pass),
+          min_quiz_score: Number(editingCourse.metadata?.min_quiz_score ?? 70)
+        }
       });
       setCourses((current) => current.map((c) => (c.id === updated.id ? updated : c)));
       setEditingCourse(null);
@@ -507,6 +527,31 @@ export function InstructorPortal() {
             <CardDescription>Create a new course with summary, level, and draft status.</CardDescription>
           </CardHeader>
           <div className="space-y-6 px-6 pb-6">
+            <div className="rounded-3 border p-3 d-grid gap-2">
+              <p className="small fw-semibold text-strong mb-0 d-flex align-items-center gap-1">
+                <Lock size={13} /> Module Prerequisites & Drip Unlock
+              </p>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={courseForm.sequentialUnlock}
+                  onChange={(event) =>
+                    setCourseForm((current) => ({ ...current, sequentialUnlock: event.target.checked }))
+                  }
+                />
+                Require sequential module completion (Module 1 before Module 2)
+              </label>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={courseForm.requireQuizPass}
+                  onChange={(event) =>
+                    setCourseForm((current) => ({ ...current, requireQuizPass: event.target.checked }))
+                  }
+                />
+                Require passing a course quiz (&gt;= 70%) to unlock next modules
+              </label>
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2 text-sm text-muted">
                 Course title
@@ -544,6 +589,31 @@ export function InstructorPortal() {
                 placeholder="Extended course description"
               />
             </label>
+            <div className="rounded-3 border p-3 d-grid gap-2">
+              <p className="small fw-semibold text-strong mb-0 d-flex align-items-center gap-1">
+                <Lock size={13} /> Module Prerequisites & Drip Unlock
+              </p>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={courseForm.sequentialUnlock}
+                  onChange={(event) =>
+                    setCourseForm((current) => ({ ...current, sequentialUnlock: event.target.checked }))
+                  }
+                />
+                Require sequential module completion (Module 1 before Module 2)
+              </label>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={courseForm.requireQuizPass}
+                  onChange={(event) =>
+                    setCourseForm((current) => ({ ...current, requireQuizPass: event.target.checked }))
+                  }
+                />
+                Require passing a course quiz (&gt;= 70%) to unlock next modules
+              </label>
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2 text-sm text-muted">
                 Status
@@ -591,6 +661,31 @@ export function InstructorPortal() {
                 placeholder="New module title"
               />
             </label>
+            <div className="rounded-3 border p-3 d-grid gap-2">
+              <p className="small fw-semibold text-strong mb-0 d-flex align-items-center gap-1">
+                <Lock size={13} /> Module Prerequisites & Drip Unlock
+              </p>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={courseForm.sequentialUnlock}
+                  onChange={(event) =>
+                    setCourseForm((current) => ({ ...current, sequentialUnlock: event.target.checked }))
+                  }
+                />
+                Require sequential module completion (Module 1 before Module 2)
+              </label>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={courseForm.requireQuizPass}
+                  onChange={(event) =>
+                    setCourseForm((current) => ({ ...current, requireQuizPass: event.target.checked }))
+                  }
+                />
+                Require passing a course quiz (&gt;= 70%) to unlock next modules
+              </label>
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2 text-sm text-muted">
                 Module position
@@ -659,6 +754,31 @@ export function InstructorPortal() {
                 placeholder="Lesson overview"
               />
             </label>
+            <div className="rounded-3 border p-3 d-grid gap-2">
+              <p className="small fw-semibold text-strong mb-0 d-flex align-items-center gap-1">
+                <Lock size={13} /> Module Prerequisites & Drip Unlock
+              </p>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={courseForm.sequentialUnlock}
+                  onChange={(event) =>
+                    setCourseForm((current) => ({ ...current, sequentialUnlock: event.target.checked }))
+                  }
+                />
+                Require sequential module completion (Module 1 before Module 2)
+              </label>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={courseForm.requireQuizPass}
+                  onChange={(event) =>
+                    setCourseForm((current) => ({ ...current, requireQuizPass: event.target.checked }))
+                  }
+                />
+                Require passing a course quiz (&gt;= 70%) to unlock next modules
+              </label>
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2 text-sm text-muted">
                 Estimated duration
@@ -883,6 +1003,20 @@ export function InstructorPortal() {
                         >
                           {course.title}
                         </button>
+                        {(() => {
+                          const policy = resolveCourseUnlockPolicy(course.metadata);
+                          if (!policy.sequentialUnlock && !policy.requireQuizPass) return null;
+                          return (
+                            <div className="d-flex flex-wrap gap-1 mt-1">
+                              {policy.sequentialUnlock ? (
+                                <Badge variant="secondary">Sequential</Badge>
+                              ) : null}
+                              {policy.requireQuizPass ? (
+                                <Badge variant="secondary">Quiz &gt;= {policy.minQuizScore}%</Badge>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
                       </TableCell>
                       <TableCell>{courseModules.length}</TableCell>
                       <TableCell>{courseLessons.length}</TableCell>
@@ -991,6 +1125,43 @@ export function InstructorPortal() {
                   </Select>
                 </label>
               </div>
+            </div>
+            <div className="rounded-3 border p-3 d-grid gap-2">
+              <p className="small fw-semibold text-strong mb-0 d-flex align-items-center gap-1">
+                <Lock size={13} /> Module Prerequisites
+              </p>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editingCourse.metadata?.sequential_unlock)}
+                  onChange={(e) =>
+                    setEditingCourse({
+                      ...editingCourse,
+                      metadata: {
+                        ...(editingCourse.metadata ?? {}),
+                        sequential_unlock: e.target.checked
+                      }
+                    })
+                  }
+                />
+                Require sequential module completion (Module 1 before Module 2)
+              </label>
+              <label className="d-flex align-items-center gap-2 small text-muted mb-0">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editingCourse.metadata?.require_quiz_pass)}
+                  onChange={(e) =>
+                    setEditingCourse({
+                      ...editingCourse,
+                      metadata: {
+                        ...(editingCourse.metadata ?? {}),
+                        require_quiz_pass: e.target.checked
+                      }
+                    })
+                  }
+                />
+                Require passing a course quiz (&gt;= 70%) to unlock next modules
+              </label>
             </div>
             <div className="d-flex justify-content-end gap-2 mt-2">
               <Button variant="ghost" onClick={() => setEditingCourse(null)}>
