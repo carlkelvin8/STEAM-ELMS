@@ -255,6 +255,27 @@ function initSchema(db: SqliteDatabase) {
       FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
       FOREIGN KEY (author_id) REFERENCES app_users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS learning_materials (
+      id TEXT PRIMARY KEY,
+      lesson_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      material_type TEXT NOT NULL DEFAULT 'document',
+      source_url TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS activity_logs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT,
+      actor_email TEXT NOT NULL,
+      action TEXT NOT NULL,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT,
+      detail TEXT,
+      created_at TEXT NOT NULL
+    );
   `);
 }
 
