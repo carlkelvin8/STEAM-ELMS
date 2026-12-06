@@ -134,12 +134,12 @@ export function AssessmentPlayer({
   }
 
   return (
-    <section className="space-y-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section className="space-y-6 rounded-3xl border  bg-body p-6 shadow-sm">
       <div className="d-flex flex-wrap align-items-start justify-content-between gap-2">
         <div className="space-y-2">
-          <p className="text-sm uppercase tracking-[0.28em] text-slate-500">Assessment player</p>
-          <h2 className="text-2xl font-semibold text-slate-900">{assessment.title}</h2>
-          <p className="text-sm text-slate-600">Type: {assessment.assessment_type}</p>
+          <p className="text-sm uppercase tracking-[0.28em] text-muted">Assessment player</p>
+          <h2 className="text-2xl font-semibold text-strong">{assessment.title}</h2>
+          <p className="text-sm text-muted">Type: {assessment.assessment_type}</p>
         </div>
         {formattedTimer && !result ? (
           <Badge variant={remainingSeconds !== null && remainingSeconds <= 60 ? 'warning' : 'secondary'}>
@@ -152,11 +152,11 @@ export function AssessmentPlayer({
         const response = answers[question.id]?.response;
 
         return (
-          <div key={question.id} className="space-y-3 rounded-3xl border border-slate-200 bg-slate-50 p-5">
+          <div key={question.id} className="space-y-3 rounded-3xl border  bg-body-tertiary p-5">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm text-slate-600">Question {index + 1}</p>
-                <p className="mt-2 text-lg font-semibold text-slate-900">{question.prompt}</p>
+                <p className="text-sm text-muted">Question {index + 1}</p>
+                <p className="mt-2 text-lg font-semibold text-strong">{question.prompt}</p>
               </div>
               <Badge variant="secondary">{question.question_type.replace('_', ' ')}</Badge>
             </div>
@@ -164,7 +164,7 @@ export function AssessmentPlayer({
             {question.question_type === 'multiple_choice' && Array.isArray(question.choices) ? (
               <div className="grid gap-3">
                 {question.choices.map((choice) => (
-                  <label key={choice} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                  <label key={choice} className="flex items-center gap-3 rounded-2xl border  bg-body px-4 py-3">
                     <input
                       type="radio"
                       name={question.id}
@@ -172,7 +172,7 @@ export function AssessmentPlayer({
                       checked={response === choice}
                       onChange={() => handleInput(question.id, choice)}
                     />
-                    <span className="text-sm text-slate-700">{choice}</span>
+                    <span className="text-sm text-strong">{choice}</span>
                   </label>
                 ))}
               </div>
@@ -210,9 +210,9 @@ export function AssessmentPlayer({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           {result ? (
-            <p className="text-sm text-slate-600">Result: {result.status} {result.score !== null ? `· Score ${result.score}%` : ''}</p>
+            <p className="text-sm text-muted">Result: {result.status} {result.score !== null ? `· Score ${result.score}%` : ''}</p>
           ) : (
-            <p className="text-sm text-slate-600">Your attempt will be auto-scored for objective questions.</p>
+            <p className="text-sm text-muted">Your attempt will be auto-scored for objective questions.</p>
           )}
         </div>
         <Button onClick={handleSubmit} disabled={saving || preparedQuestions.length === 0}>

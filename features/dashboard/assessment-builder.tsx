@@ -303,7 +303,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
           </CardHeader>
           <div className="space-y-6 px-6 pb-6">
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="d-block space-y-2 text-sm text-slate-600">
+              <label className="d-block space-y-2 text-sm text-muted">
                 Course *
                 <Select value={courseId} onChange={(event) => setCourseId(event.target.value)}>
                   {courses.length === 0 ? (
@@ -317,7 +317,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                   )}
                 </Select>
               </label>
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Assessment title *
                 <Input
                   value={assessmentForm.title}
@@ -328,7 +328,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
-              <label className="d-block space-y-2 text-sm text-slate-600">
+              <label className="d-block space-y-2 text-sm text-muted">
                 Type
                 <Select
                   value={assessmentForm.assessment_type}
@@ -339,7 +339,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                   <option value="survey">Survey</option>
                 </Select>
               </label>
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Due date *
                 <Input
                   type="date"
@@ -348,7 +348,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                   onChange={(event) => setAssessmentForm((current) => ({ ...current, due_date: event.target.value }))}
                 />
               </label>
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Max attempts
                 <Input
                   type="number"
@@ -360,7 +360,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Passing score (%)
                 <Input
                   type="number"
@@ -370,7 +370,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                   onChange={(event) => setAssessmentForm((current) => ({ ...current, passing_score: Number(event.target.value) }))}
                 />
               </label>
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Question bank
                 <Input
                   value={assessmentForm.bank}
@@ -381,7 +381,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
             </div>
 
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
-              <label className="d-flex align-items-center gap-2 text-sm text-slate-600">
+              <label className="d-flex align-items-center gap-2 text-sm text-muted">
                 <input
                   type="checkbox"
                   checked={assessmentForm.published}
@@ -394,7 +394,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
               </Button>
             </div>
 
-            {statusMessage ? <p className="text-sm text-slate-500 mb-0">{statusMessage}</p> : null}
+            {statusMessage ? <p className="text-sm text-muted mb-0">{statusMessage}</p> : null}
           </div>
         </Card>
 
@@ -405,14 +405,14 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
           </CardHeader>
           <div className="space-y-3 px-6 pb-6">
             {assessments.length === 0 ? (
-              <p className="text-sm text-slate-500">No assessments created yet.</p>
+              <p className="text-sm text-muted">No assessments created yet.</p>
             ) : (
               assessments.map((assessment) => {
                 const isPublished = Boolean(assessment.published) || assessment.status === 'published';
                 return (
                   <div
                     key={assessment.id}
-                    className={`rounded-3xl border p-3 ${selectedAssessmentId === assessment.id ? 'border-primary bg-slate-50' : 'border-slate-200'}`}
+                    className={`rounded-3xl border p-3 ${selectedAssessmentId === assessment.id ? 'border-primary bg-body-tertiary' : ''}`}
                   >
                     <div className="d-flex align-items-start justify-content-between gap-2">
                       <button
@@ -482,7 +482,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
         </CardHeader>
         <div className="space-y-6 px-6 pb-6">
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Associate with assessment
               <Select value={selectedAssessmentId} onChange={(event) => setSelectedAssessmentId(event.target.value)}>
                 <option value="">Select assessment</option>
@@ -493,7 +493,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                 ))}
               </Select>
             </label>
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Question type
               <Select
                 value={questionForm.question_type}
@@ -509,7 +509,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Prompt
               <Textarea
                 value={questionForm.prompt}
@@ -518,7 +518,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
               />
             </label>
             <div className="grid gap-4">
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Points
                 <Input
                   type="number"
@@ -527,7 +527,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
                   onChange={(event) => setQuestionForm((current) => ({ ...current, points: Number(event.target.value) }))}
                 />
               </label>
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Question bank
                 <Input
                   value={questionForm.bank}
@@ -566,7 +566,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
             </div>
           ) : null}
 
-          <label className="space-y-2 text-sm text-slate-600">
+          <label className="space-y-2 text-sm text-muted">
             Correct answer
             <Input
               value={questionForm.correct_answer}
@@ -576,7 +576,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Position
               <Input
                 type="number"
@@ -601,14 +601,14 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
         </CardHeader>
         <div className="space-y-4 px-6 pb-6">
           {selectedAssessmentId && sortedQuestions.length === 0 ? (
-            <p className="text-sm text-slate-500">No questions have been added to this assessment yet.</p>
+            <p className="text-sm text-muted">No questions have been added to this assessment yet.</p>
           ) : null}
           {sortedQuestions.map((question) => (
-            <div key={question.id} className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
+            <div key={question.id} className="rounded-3xl border  bg-body-tertiary p-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="font-semibold text-slate-900">{question.prompt}</p>
-                  <p className="text-sm text-slate-500">Type: {question.question_type.replace('_', ' ')}</p>
+                  <p className="font-semibold text-strong">{question.prompt}</p>
+                  <p className="text-sm text-muted">Type: {question.question_type.replace('_', ' ')}</p>
                 </div>
                 <div className="d-flex align-items-center gap-2">
                   <Badge variant="secondary">{question.points} pts</Badge>

@@ -403,16 +403,16 @@ export function InstructorPortal() {
           </CardHeader>
           <div className="space-y-4 px-6 pb-6">
             <div className="space-y-2">
-              <p className="text-3xl font-semibold text-slate-900">{courseCount}</p>
-              <p className="text-sm text-slate-600">Courses created</p>
+              <p className="text-3xl font-semibold text-strong">{courseCount}</p>
+              <p className="text-sm text-muted">Courses created</p>
             </div>
             <div className="space-y-2">
-              <p className="text-3xl font-semibold text-slate-900">{moduleCount}</p>
-              <p className="text-sm text-slate-600">Modules available</p>
+              <p className="text-3xl font-semibold text-strong">{moduleCount}</p>
+              <p className="text-sm text-muted">Modules available</p>
             </div>
             <div className="space-y-2">
-              <p className="text-3xl font-semibold text-slate-900">{lessonCount}</p>
-              <p className="text-sm text-slate-600">Lessons created</p>
+              <p className="text-3xl font-semibold text-strong">{lessonCount}</p>
+              <p className="text-sm text-muted">Lessons created</p>
             </div>
           </div>
         </Card>
@@ -423,13 +423,13 @@ export function InstructorPortal() {
             <CardDescription>Track active workspaces and lesson staging.</CardDescription>
           </CardHeader>
           <div className="space-y-4 px-6 pb-6">
-            <div className="rounded-3xl bg-slate-50 px-4 py-4">
-              <p className="text-sm text-slate-600">Selected course</p>
-              <p className="mt-2 text-lg font-semibold text-slate-900">{selectedCourse?.title ?? 'None selected'}</p>
+            <div className="rounded-3xl bg-body-tertiary px-4 py-4">
+              <p className="text-sm text-muted">Selected course</p>
+              <p className="mt-2 text-lg font-semibold text-strong">{selectedCourse?.title ?? 'None selected'}</p>
             </div>
-            <div className="rounded-3xl bg-slate-50 px-4 py-4">
-              <p className="text-sm text-slate-600">Selected module</p>
-              <p className="mt-2 text-lg font-semibold text-slate-900">{selectedModule?.title ?? 'None selected'}</p>
+            <div className="rounded-3xl bg-body-tertiary px-4 py-4">
+              <p className="text-sm text-muted">Selected module</p>
+              <p className="mt-2 text-lg font-semibold text-strong">{selectedModule?.title ?? 'None selected'}</p>
             </div>
             {uploadMessage ? <Badge variant="secondary">{uploadMessage}</Badge> : null}
           </div>
@@ -442,11 +442,11 @@ export function InstructorPortal() {
           </CardHeader>
           <div className="space-y-4 px-6 pb-6">
             <div>
-              <p className="text-sm text-slate-600">Module completion</p>
+              <p className="text-sm text-muted">Module completion</p>
               <Progress value={Math.min(100, moduleCount * 10)} label={`${Math.min(100, moduleCount * 10)}%`} />
             </div>
             <div>
-              <p className="text-sm text-slate-600">Lesson delivery</p>
+              <p className="text-sm text-muted">Lesson delivery</p>
               <Progress value={Math.min(100, lessonCount * 8)} label={`${Math.min(100, lessonCount * 8)}%`} />
             </div>
           </div>
@@ -461,7 +461,7 @@ export function InstructorPortal() {
           </CardHeader>
           <div className="space-y-6 px-6 pb-6">
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Course title
                 <Input
                   value={courseForm.title}
@@ -469,7 +469,7 @@ export function InstructorPortal() {
                   placeholder="Enter course title"
                 />
               </label>
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Level
                 <Select
                   value={courseForm.level}
@@ -481,7 +481,7 @@ export function InstructorPortal() {
                 </Select>
               </label>
             </div>
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Summary
               <Textarea
                 value={courseForm.summary}
@@ -489,7 +489,7 @@ export function InstructorPortal() {
                 placeholder="Short course summary"
               />
             </label>
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Description
               <Textarea
                 value={courseForm.description}
@@ -498,7 +498,7 @@ export function InstructorPortal() {
               />
             </label>
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Status
                 <Select
                   value={courseForm.status}
@@ -524,7 +524,7 @@ export function InstructorPortal() {
             <CardDescription>Organize content and attach multimedia assets for each lesson.</CardDescription>
           </CardHeader>
           <div className="space-y-6 px-6 pb-6">
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Choose course
               <Select value={selectedCourseId} onChange={(event) => setSelectedCourseId(event.target.value)}>
                 <option value="">Select a course</option>
@@ -536,7 +536,7 @@ export function InstructorPortal() {
               </Select>
             </label>
 
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Module title
               <Input
                 value={moduleForm.title}
@@ -545,7 +545,7 @@ export function InstructorPortal() {
               />
             </label>
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Module position
                 <Input
                   type="number"
@@ -562,7 +562,7 @@ export function InstructorPortal() {
             </div>
 
             <div className="space-y-2">
-              <label className="space-y-2 text-sm text-slate-600 block">
+              <label className="space-y-2 text-sm text-muted block">
                 Choose module
                 <Select value={selectedModuleId} onChange={(event) => setSelectedModuleId(event.target.value)}>
                   <option value="">Select a module</option>
@@ -596,7 +596,7 @@ export function InstructorPortal() {
               ) : null}
             </div>
 
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Lesson title
               <Input
                 value={lessonForm.title}
@@ -604,7 +604,7 @@ export function InstructorPortal() {
                 placeholder="New lesson title"
               />
             </label>
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Lesson summary
               <Textarea
                 value={lessonForm.summary}
@@ -613,7 +613,7 @@ export function InstructorPortal() {
               />
             </label>
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Estimated duration
                 <Input
                   type="number"
@@ -622,7 +622,7 @@ export function InstructorPortal() {
                   onChange={(event) => setLessonForm((current) => ({ ...current, duration_minutes: Number(event.target.value) }))}
                 />
               </label>
-              <label className="space-y-2 text-sm text-slate-600">
+              <label className="space-y-2 text-sm text-muted">
                 Content type
                 <Select
                   value={lessonForm.contentType}
@@ -636,7 +636,7 @@ export function InstructorPortal() {
                 </Select>
               </label>
             </div>
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Asset title
               <Input
                 value={lessonForm.assetTitle}
@@ -644,7 +644,7 @@ export function InstructorPortal() {
                 placeholder="Name the uploaded asset"
               />
             </label>
-            <label className="space-y-2 text-sm text-slate-600">
+            <label className="space-y-2 text-sm text-muted">
               Source URL
               <Input
                 value={lessonForm.sourceUrl}
@@ -652,12 +652,12 @@ export function InstructorPortal() {
                 placeholder="Copy a hosted file link or leave blank to upload"
               />
             </label>
-            <div className="space-y-4 rounded-3xl bg-slate-50 p-4">
-              <p className="text-sm text-slate-600">Upload a file for this lesson</p>
+            <div className="space-y-4 rounded-3xl bg-body-tertiary p-4">
+              <p className="text-sm text-muted">Upload a file for this lesson</p>
               <input type="file" accept="*/*" onChange={handleFileChange} disabled={uploading || !selectedModuleId} />
-              {uploading ? <p className="text-sm text-slate-500">Uploading asset…</p> : null}
+              {uploading ? <p className="text-sm text-muted">Uploading asset…</p> : null}
               <div className="flex items-center justify-between gap-4">
-                <label className="flex items-center gap-3 text-sm text-slate-600">
+                <label className="flex items-center gap-3 text-sm text-muted">
                   <input
                     type="checkbox"
                     checked={lessonForm.published}
@@ -808,7 +808,7 @@ export function InstructorPortal() {
               })}
               {courses.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-sm text-slate-500">
+                  <TableCell colSpan={5} className="text-center text-sm text-muted">
                     No instructor courses created yet.
                   </TableCell>
                 </TableRow>
