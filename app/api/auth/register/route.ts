@@ -40,14 +40,22 @@ export async function POST(request: Request) {
 
   const userId = userData.user.id;
 
-  const { error: appUserError } = await supabaseAdmin.from('app_users').insert({
-    id: userId,
-    email
-  });
+  const { data: existingAppUser } = await supabaseAdmin
+    .from('app_users')
+    .select('id')
+    .eq('id', userId)
+    .maybeSingle();
 
-  if (appUserError) {
-    await supabaseAdmin.auth.admin.deleteUser(userId);
-    return NextResponse.json({ message: appUserError.message }, { status: 500 });
+  if (!existingAppUser) {
+    const { error: appUserError } = await supabaseAdmin.from('app_users').insert({
+      id: userId,
+      email
+    });
+
+    if (appUserError) {
+      await supabaseAdmin.auth.admin.deleteUser(userId);
+      return NextResponse.json({ message: appUserError.message }, { status: 500 });
+    }
   }
 
   const { error: profileError } = await supabaseAdmin.from('profiles').insert({
