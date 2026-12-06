@@ -100,27 +100,21 @@ const roleLabel: Record<DashboardRole, string> = {
   administrator: 'Administrator'
 };
 
-const notifications = [
+type NotificationItem = {
+  title: string;
+  message: string;
+  time: string;
+  icon: ElementType;
+  color: string;
+};
+
+const fallbackNotifications: NotificationItem[] = [
   {
-    title: 'New assignment available',
-    message: 'A new assessment has been published for your active course.',
-    time: '2h ago',
-    icon: ClipboardCheck,
-    color: 'indigo'
-  },
-  {
-    title: 'Profile updated',
-    message: 'Your account settings were saved successfully.',
-    time: '1d ago',
+    title: 'Workspace ready',
+    message: 'Your Saint Francis LMS workspace is synced with local SQLite.',
+    time: 'Just now',
     icon: Sparkles,
     color: 'teal'
-  },
-  {
-    title: 'System maintenance completed',
-    message: 'All services are running normally after the latest update.',
-    time: '3d ago',
-    icon: Settings2,
-    color: 'blue'
   }
 ];
 
@@ -165,9 +159,60 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(fallbackNotifications);
 
   const profileRef = useDismiss(profileOpen, () => setProfileOpen(false));
   const notificationsRef = useDismiss(notificationsOpen, () => setNotificationsOpen(false));
+
+  useEffect(() => {
+    if (!session?.user.id) return;
+    let active = true;
+
+    Promise.all([
+      fetch('/api/lms/courses').then((r) => (r.ok ? r.json() : [])),
+      fetch('/api/lms/assessments').then((r) => (r.ok ? r.json() : []))
+    ])
+      .then(
+        ([courses, assessments]: [
+          Array<{ title: string; status: string }>,
+          Array<{ title: string; published?: boolean; status?: string }>
+        ]) => {
+          if (!active) return;
+          const items: NotificationItem[] = [];
+          const latestAssessment =
+            assessments.find((a) => a.published || a.status === 'published') ?? assessments[0];
+          if (latestAssessment) {
+            items.push({
+              title: latestAssessment.title,
+              message:
+                latestAssessment.published || latestAssessment.status === 'published'
+                  ? 'Published assessment available.'
+                  : 'Draft assessment in progress.',
+              time: 'Live',
+              icon: ClipboardCheck,
+              color: 'indigo'
+            });
+          }
+          const latestCourse = courses.find((c) => c.status === 'published') ?? courses[0];
+          if (latestCourse) {
+            items.push({
+              title: latestCourse.title,
+              message: `Course status: ${latestCourse.status}.`,
+              time: 'Live',
+              icon: BookOpen,
+              color: 'blue'
+            });
+          }
+          items.push(...fallbackNotifications);
+          setNotifications(items);
+        }
+      )
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id]);
 
   useEffect(() => {
     setSidebarOpen(false);
