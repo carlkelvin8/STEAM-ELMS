@@ -53,13 +53,24 @@ export function CommandPalette({ items }: { items: CommandItem[] }) {
     <>
       <button
         type="button"
-        className="btn btn-soft btn-sm d-none d-sm-inline-flex align-items-center gap-2"
+        className="btn-icon d-inline-flex d-sm-none"
         onClick={() => setOpen(true)}
         aria-label="Quick search"
+        title="Quick search (Ctrl+K)"
       >
-        <Search size={14} />
-        <span>Search</span>
-        <kbd className="small text-muted border rounded px-1">Ctrl+K</kbd>
+        <Search size={16} />
+      </button>
+
+      <button
+        type="button"
+        className="ws-search-trigger d-none d-sm-inline-flex"
+        onClick={() => setOpen(true)}
+        aria-label="Quick search"
+        title="Quick search (Ctrl+K)"
+      >
+        <Search size={14} className="ws-search-trigger__icon" />
+        <span className="ws-search-trigger__text">Search pages, labs...</span>
+        <kbd className="ws-kbd">Ctrl K</kbd>
       </button>
 
       <Dialog

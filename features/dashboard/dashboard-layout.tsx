@@ -12,6 +12,8 @@ import {
   Box,
   Building2,
   CalendarCheck,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   FileText,
   Flag,
@@ -299,7 +301,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     .toUpperCase();
 
   const sections = roleNavigation[workspaceRole];
-  const activeHref = sections.find((item) => item.href === pathname)?.href ?? sections[0].href;
+  const activeSection = sections.find((item) => item.href === pathname) ?? sections[0];
+  const activeHref = activeSection.href;
   const workspace = workspaces.find((item) => item.role === workspaceRole) ?? workspaces[0];
   const visibleWorkspaces = workspaces.filter((item) => accessibleWorkspaces[accountRole].includes(item.role) || item.role === workspaceRole);
   const WorkspaceIcon = workspace.icon;
@@ -334,7 +337,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <div className="sidebar__body">
           {visibleWorkspaces.length > 1 ? (
             <div className="sidebar__ws-group">
-              <p className="sidebar__section mt-0">Workspace</p>
+              <p className="sidebar__section mt-0">
+                <span>Workspace</span>
+                <span className="sidebar__section-count">{visibleWorkspaces.length}</span>
+              </p>
               <nav className="sidebar__ws-switcher" aria-label="Workspaces">
                 {visibleWorkspaces.map((item) => {
                   const Icon = item.icon;
@@ -361,15 +367,19 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               <span className={`sq sq--sm sq--${workspace.color}`}>
                 <WorkspaceIcon size={14} />
               </span>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-grow-1">
                 <div className="fw-semibold text-strong small text-truncate">{roleLabel[workspaceRole]} Portal</div>
-                <div className="text-muted" style={{ fontSize: '0.72rem' }}>Saint Francis Academy</div>
+                <div className="text-muted text-truncate" style={{ fontSize: '0.72rem' }}>Saint Francis Academy</div>
               </div>
+              <span className="sidebar__portal-tag">Active</span>
             </div>
           )}
 
-          <p className="sidebar__section">Navigation</p>
-          <nav className="d-grid gap-1" aria-label="Sections">
+          <p className="sidebar__section">
+            <span>Navigation</span>
+            <span className="sidebar__section-count">{sections.length}</span>
+          </p>
+          <nav className="sidebar__nav" aria-label="Sections">
             {sections.map((item) => {
               const Icon = item.icon;
               const active = item.href === activeHref;
@@ -383,10 +393,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   onClick={() => setSidebarOpen(false)}
                 >
                   <span className="nav-item-link__icon">
-                    <Icon size={16} />
+                    <Icon size={15} />
                   </span>
                   <span className="flex-grow-1 text-truncate">{item.label}</span>
                   {item.badge ? <span className="sidebar__ar-badge">{item.badge}</span> : null}
+                  {active ? <ChevronRight size={13} className="nav-item-link__arrow" aria-hidden="true" /> : null}
                 </Link>
               );
             })}
@@ -395,12 +406,15 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
         <div className="sidebar__footer">
           <div className="sidebar__user">
-            <span className="sidebar__user-avatar overflow-hidden" aria-hidden="true">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
-              ) : (
-                initials
-              )}
+            <span className="ws-profile-avatar-wrap">
+              <span className="sidebar__user-avatar overflow-hidden" aria-hidden="true">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
+                ) : (
+                  initials
+                )}
+              </span>
+              <span className="ws-avatar-status" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-grow-1">
               <div className="sidebar__user-name text-truncate">{displayName}</div>
@@ -423,29 +437,42 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <div className="min-w-0">
         <header className="ws-header">
           <div className="ws-header__row">
-            <button type="button" className="btn-icon d-lg-none" aria-label="Open menu" onClick={() => setSidebarOpen(true)}>
-              <Menu size={16} />
-            </button>
-            <button
-              type="button"
-              className="btn-icon d-none d-lg-inline-flex"
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-expanded={!sidebarCollapsed}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              onClick={toggleDesktopSidebar}
-            >
-              {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-            </button>
+            <div className="ws-header__left">
+              <button type="button" className="btn-icon d-lg-none" aria-label="Open menu" onClick={() => setSidebarOpen(true)}>
+                <Menu size={16} />
+              </button>
+              <button
+                type="button"
+                className="btn-icon d-none d-lg-inline-flex"
+                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                aria-expanded={!sidebarCollapsed}
+                title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                onClick={toggleDesktopSidebar}
+              >
+                {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+              </button>
 
-            <div className="ws-title">
-              <span className={`sq sq--${workspace.color}`}>
-                <WorkspaceIcon size={15} />
-              </span>
-              <span className="text-truncate">{roleLabel[workspaceRole]} workspace</span>
-              <span className="tag d-none d-md-inline-flex">Saint Francis Academy</span>
+              <div className="ws-breadcrumb" aria-label="Current location">
+                <Link href={workspace.href} className="ws-context-pill" title={`${roleLabel[workspaceRole]} workspace`}>
+                  <span className={`sq sq--xs sq--${workspace.color}`}>
+                    <WorkspaceIcon size={12} />
+                  </span>
+                  <span className="text-truncate">{roleLabel[workspaceRole]}</span>
+                </Link>
+                <ChevronRight size={14} className="ws-breadcrumb__sep d-none d-sm-inline-flex" aria-hidden="true" />
+                <div className="ws-breadcrumb__current d-none d-sm-flex">
+                  <span className="ws-breadcrumb__title text-truncate">{activeSection.label}</span>
+                  {activeSection.badge ? <span className="sidebar__ar-badge">{activeSection.badge}</span> : null}
+                </div>
+              </div>
+
+              <div className="ws-status-pill d-none d-xl-inline-flex" title="Local SQLite workspace synced">
+                <span className="ws-status-dot" aria-hidden="true" />
+                <span>Saint Francis Academy</span>
+              </div>
             </div>
 
-            <div className="d-flex align-items-center gap-2 ms-auto">
+            <div className="ws-header__right">
               <CommandPalette
                 items={visibleWorkspaces.flatMap((ws): CommandItem[] =>
                   roleNavigation[ws.role].map((nav) => ({
@@ -456,79 +483,96 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   }))
                 )}
               />
-              <ThemeToggle />
 
-              <div className="position-relative" ref={notificationsRef}>
-                <button
-                  type="button"
-                  className="btn-icon"
-                  aria-label={`Notifications (${notificationsRead ? 0 : notifications.length} new)`}
-                  aria-expanded={notificationsOpen}
-                  onClick={() => {
-                    setNotificationsOpen((value) => !value);
-                    setProfileOpen(false);
-                  }}
-                >
-                  <Bell size={16} />
-                  {!notificationsRead && notifications.length > 0 ? (
-                    <span className="dot-badge">{notifications.length}</span>
-                  ) : null}
-                </button>
+              <div className="ws-action-group">
+                <ThemeToggle className="ws-action-btn" />
 
-                {notificationsOpen ? (
-                  <div className="popover-panel" style={{ width: 340 }} role="dialog" aria-label="Notifications">
-                    <div className="popover-panel__head">
-                      <span className="fw-semibold text-strong small">Notifications</span>
-                      <button
-                        type="button"
-                        className="btn btn-link btn-sm p-0 text-decoration-none"
-                        onClick={() => {
-                          setNotificationsRead(true);
-                          try {
-                            localStorage.setItem('sf_notifications_read', 'true');
-                          } catch {}
-                        }}
-                      >
-                        {notificationsRead ? 'All read' : 'Mark all read'}
-                      </button>
-                    </div>
-                    {notifications.map((notification) => {
-                      const Icon = notification.icon;
-                      return (
+                <div className="position-relative" ref={notificationsRef}>
+                  <button
+                    type="button"
+                    className={cn('ws-action-btn', notificationsOpen && 'is-open')}
+                    aria-label={`Notifications (${notificationsRead ? 0 : notifications.length} new)`}
+                    aria-expanded={notificationsOpen}
+                    title="Notifications"
+                    onClick={() => {
+                      setNotificationsOpen((value) => !value);
+                      setProfileOpen(false);
+                    }}
+                  >
+                    <Bell size={16} />
+                    {!notificationsRead && notifications.length > 0 ? (
+                      <span className="dot-badge">{notifications.length}</span>
+                    ) : null}
+                  </button>
+
+                  {notificationsOpen ? (
+                    <div className="popover-panel ws-popover" style={{ width: 356 }} role="dialog" aria-label="Notifications">
+                      <div className="popover-panel__head">
+                        <div className="d-flex align-items-center gap-2">
+                          <span className="fw-semibold text-strong small">Notifications</span>
+                          {!notificationsRead && notifications.length > 0 ? (
+                            <span className="ws-count-pill">{notifications.length} new</span>
+                          ) : null}
+                        </div>
                         <button
-                          key={notification.title}
                           type="button"
-                          className="popover-item w-100 text-start border-0 bg-transparent"
+                          className="btn btn-link btn-sm p-0 text-decoration-none fw-medium"
                           onClick={() => {
-                            setNotificationsOpen(false);
                             setNotificationsRead(true);
                             try {
                               localStorage.setItem('sf_notifications_read', 'true');
                             } catch {}
-                            setActiveNotification(notification);
                           }}
                         >
-                          <span className={`sq sq--${notification.color}`}>
-                            <Icon size={14} />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="d-block fw-semibold text-strong">{notification.title}</span>
-                            <span className="d-block text-muted small">{notification.message}</span>
-                            <span className="d-block text-muted mt-1" style={{ fontSize: '0.72rem' }}>
-                              {notification.time}
-                            </span>
-                          </span>
+                          {notificationsRead ? 'All read' : 'Mark all read'}
                         </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
+                      </div>
+                      <div className="ws-popover__list">
+                        {notifications.map((notification) => {
+                          const Icon = notification.icon;
+                          return (
+                            <button
+                              key={notification.title}
+                              type="button"
+                              className={cn('popover-item', !notificationsRead && 'ws-notif-unread')}
+                              onClick={() => {
+                                setNotificationsOpen(false);
+                                setNotificationsRead(true);
+                                try {
+                                  localStorage.setItem('sf_notifications_read', 'true');
+                                } catch {}
+                                setActiveNotification(notification);
+                              }}
+                            >
+                              <span className={`sq sq--${notification.color} flex-shrink-0`}>
+                                <Icon size={14} />
+                              </span>
+                              <span className="min-w-0 flex-grow-1">
+                                <span className="d-flex align-items-center justify-content-between gap-2">
+                                  <span className="fw-semibold text-strong text-truncate">{notification.title}</span>
+                                  {!notificationsRead ? <span className="ws-unread-dot" aria-hidden="true" /> : null}
+                                </span>
+                                <span className="d-block text-muted small">{notification.message}</span>
+                                <span className="d-block text-muted mt-1" style={{ fontSize: '0.72rem' }}>
+                                  {notification.time}
+                                </span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="ws-popover__foot">
+                        <span>Click any notification to inspect details</span>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               </div>
 
               <div className="position-relative" ref={profileRef}>
                 <button
                   type="button"
-                  className="btn-icon p-0 border-0 bg-transparent"
+                  className={cn('ws-profile-trigger', profileOpen && 'is-open')}
                   aria-label="Account menu"
                   aria-expanded={profileOpen}
                   aria-haspopup="menu"
@@ -537,20 +581,28 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     setNotificationsOpen(false);
                   }}
                 >
-                  <span className="avatar avatar--sm overflow-hidden">
-                    {avatarUrl ? (
-                      <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
-                    ) : (
-                      initials || 'G'
-                    )}
+                  <span className="ws-profile-avatar-wrap">
+                    <span className="avatar avatar--sm overflow-hidden">
+                      {avatarUrl ? (
+                        <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
+                      ) : (
+                        initials || 'G'
+                      )}
+                    </span>
+                    <span className="ws-avatar-status" aria-hidden="true" />
                   </span>
+                  <span className="ws-profile-meta d-none d-md-grid">
+                    <span className="ws-profile-name text-truncate">{displayName || 'Guest'}</span>
+                    <span className="ws-profile-role text-truncate">{roleLabel[workspaceRole]}</span>
+                  </span>
+                  <ChevronDown size={14} className={cn('ws-profile-chevron d-none d-md-inline-flex', profileOpen && 'is-rotated')} />
                 </button>
 
                 {profileOpen ? (
-                  <div className="popover-panel" style={{ minWidth: 240 }} role="menu">
+                  <div className="popover-panel ws-popover" style={{ minWidth: 264 }} role="menu">
                     <div className="popover-panel__head">
                       <div className="d-flex align-items-center gap-3 min-w-0">
-                        <span className="avatar overflow-hidden">
+                        <span className="avatar overflow-hidden flex-shrink-0">
                           {avatarUrl ? (
                             <img src={avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
                           ) : (
@@ -559,14 +611,23 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                         </span>
                         <div className="min-w-0">
                           <p className="mb-0 fw-semibold text-strong text-truncate">{displayName || 'Guest'}</p>
-                          <p className="mb-0 small text-muted text-truncate">{email ?? roleLabel[accountRole]}</p>
+                          <p className="mb-1 small text-muted text-truncate">{email ?? roleLabel[accountRole]}</p>
+                          <span className="ws-role-chip">{roleLabel[accountRole]} Account</span>
                         </div>
                       </div>
                     </div>
-                    <Link href="/" className="popover-item" role="menuitem">
+                    <Link
+                      href={workspace.href}
+                      className="popover-item"
+                      role="menuitem"
+                      onClick={() => setProfileOpen(false)}
+                    >
+                      <WorkspaceIcon size={16} /> {roleLabel[workspaceRole]} Overview
+                    </Link>
+                    <Link href="/" className="popover-item" role="menuitem" onClick={() => setProfileOpen(false)}>
                       <Home size={16} /> Home page
                     </Link>
-                    <button type="button" onClick={requestSignOut} className="popover-item" role="menuitem">
+                    <button type="button" onClick={requestSignOut} className="popover-item ws-popover-danger" role="menuitem">
                       <LogOut size={16} /> Sign out
                     </button>
                   </div>
