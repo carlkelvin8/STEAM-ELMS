@@ -18,7 +18,7 @@ function formatTime(): string {
 const INITIAL_MESSAGE: ChatMessage = {
   id: 'welcome',
   sender: 'bot',
-  text: 'Hi! 👋 Ako si Francis AI (hard-coded assistant). Paano kita matutulungan sa Saint Francis LMS ngayon?',
+  text: "Hi! 👋 I'm Francis AI, your Saint Francis LMS guide. How can I help you today?",
   time: ''
 };
 
@@ -28,6 +28,15 @@ export function AiChatbot() {
   const [typing, setTyping] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const replyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (replyTimerRef.current !== null) {
+        window.clearTimeout(replyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (listRef.current) {
@@ -50,7 +59,11 @@ export function AiChatbot() {
     setInput('');
     setTyping(true);
 
-    window.setTimeout(() => {
+    if (replyTimerRef.current !== null) {
+      window.clearTimeout(replyTimerRef.current);
+    }
+    replyTimerRef.current = window.setTimeout(() => {
+      replyTimerRef.current = null;
       const botMsg: ChatMessage = {
         id: `b-${Date.now()}`,
         sender: 'bot',
@@ -111,7 +124,7 @@ export function AiChatbot() {
             </div>
           </header>
 
-          <div ref={listRef} className="sf-chatbot__messages">
+          <div ref={listRef} className="sf-chatbot__messages" role="log" aria-live="polite" aria-label="Chat messages">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -172,9 +185,10 @@ export function AiChatbot() {
         type="button"
         className="sf-chatbot__launcher"
         onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
         aria-label={open ? 'Close AI Assistant' : 'Open AI Assistant'}
       >
-        {open ? <X size={20} /> : <Sparkles size={20} />}
+        {open ? <X size={20} aria-hidden="true" /> : <Sparkles size={20} aria-hidden="true" />}
         <span>{open ? 'Close' : 'Ask AI'}</span>
       </button>
     </div>
