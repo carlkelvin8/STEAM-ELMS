@@ -624,9 +624,9 @@ export function AnnouncementsPanel({
             <Button variant="ghost" onClick={() => setDeletingItem(null)} disabled={saving}>
               Cancel
             </Button>
-            <Button variant="secondary" className="btn-danger text-white" onClick={handleConfirmDelete} disabled={saving}>
+            <button type="button" className="btn btn-danger" onClick={handleConfirmDelete} disabled={saving}>
               {saving ? 'Deleting…' : 'Delete announcement'}
-            </Button>
+            </button>
           </div>
         </div>
       </Dialog>
