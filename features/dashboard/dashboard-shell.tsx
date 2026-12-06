@@ -24,6 +24,7 @@ import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import { StudentPortal } from '@/features/dashboard/student-portal';
 import { InstructorPortal } from '@/features/dashboard/instructor-portal';
 import { AdminPortal } from '@/features/dashboard/admin-portal';
+import { AnnouncementsPanel } from '@/features/dashboard/announcements-panel';
 import { fetchStudentPortalData } from '@/services/studentPortalService';
 import { fetchAllLessons, fetchAllModules, fetchCourses } from '@/services/lmsService';
 import { fetchAssessments } from '@/services/assessmentService';
@@ -499,6 +500,11 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
           </Card>
         </div>
       </div>
+
+      <AnnouncementsPanel
+        canPost={role === 'instructor' || role === 'administrator'}
+        currentUserId={userId}
+      />
 
       {showPortal && role === 'student' ? <StudentPortal /> : null}
       {showPortal && role === 'instructor' ? <InstructorPortal /> : null}
