@@ -1,20 +1,40 @@
 import { createServerClient } from '@supabase/auth-helpers-nextjs';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/sessionToken';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const useSqlite = process.env.USE_SQLITE === 'true' || !supabaseUrl || !supabaseAnonKey;
 
 export async function middleware(req: NextRequest) {
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return NextResponse.redirect(new URL('/login', req.url));
+  const pathname = req.nextUrl.pathname;
+
+  if (useSqlite) {
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const session = await verifySessionToken(token);
+
+    if (!session) {
+      return NextResponse.redirect(new URL('/login', req.url));
+    }
+
+    const role = session.role;
+    if (pathname.startsWith('/admin') && role !== 'administrator') {
+      return NextResponse.redirect(new URL('/unauthorized', req.url));
+    }
+
+    if (pathname.startsWith('/instructor') && role !== 'instructor' && role !== 'administrator') {
+      return NextResponse.redirect(new URL('/unauthorized', req.url));
+    }
+
+    return NextResponse.next();
   }
 
   let res = NextResponse.next({
     request: req
   });
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createServerClient(supabaseUrl!, supabaseAnonKey!, {
     cookies: {
       getAll: async () =>
         req.cookies.getAll().map((cookie) => ({
@@ -51,7 +71,6 @@ export async function middleware(req: NextRequest) {
     .maybeSingle();
 
   const role = profileData?.role as string | undefined;
-  const pathname = req.nextUrl.pathname;
 
   if (pathname.startsWith('/admin') && role !== 'administrator') {
     return NextResponse.redirect(new URL('/unauthorized', req.url));

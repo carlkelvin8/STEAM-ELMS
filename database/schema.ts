@@ -177,10 +177,13 @@ export interface Assessment {
   title: string;
   description?: string;
   assessment_type: AssessmentType;
+  status?: 'draft' | 'published' | 'archived' | string;
+  due_date?: string;
   passing_score?: number;
   max_attempts: number;
   duration_minutes?: number;
   published: boolean;
+  created_by?: string;
   metadata?: Record<string, unknown>;
   created_at: string;
   updated_at: string;

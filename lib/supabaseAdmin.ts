@@ -1,14 +1,16 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createSqliteClient } from '@/lib/sqliteClientAdapter';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const useSqlite = process.env.USE_SQLITE === 'true' || !supabaseUrl || !serviceRoleKey;
 
-function initSupabaseAdmin() {
-  if (!supabaseUrl || !serviceRoleKey) {
-    throw new Error('Missing Supabase service environment variables. Check NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
+function initSupabaseAdmin(): SupabaseClient {
+  if (useSqlite) {
+    return createSqliteClient() as unknown as SupabaseClient;
   }
 
-  return createClient(supabaseUrl, serviceRoleKey, {
+  return createClient(supabaseUrl!, serviceRoleKey!, {
     auth: {
       persistSession: false,
       autoRefreshToken: false
