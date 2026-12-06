@@ -232,12 +232,12 @@ export async function fetchStudentCertificates(userId: string): Promise<StudentC
   const enrollments = await fetchStudentEnrollments(userId);
   return enrollments
     .filter((e) => e.status === 'completed' || e.progress >= 100)
-    .map((e, idx) => ({
+    .map((e) => ({
       id: `cert-${e.id}`,
       course: e.title,
       issuedAt: formatShortDate(new Date().toISOString()),
       status: 'issued' as const,
-      code: `SF-LMS-${String(1000 + idx)}`
+      code: `SF-LMS-${(e.enrollmentId ?? e.id).slice(0, 8).toUpperCase()}`
     }));
 }
 
@@ -393,12 +393,12 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
 
   const certificates: StudentCertificateSummary[] = enrollments
     .filter((e) => e.status === 'completed' || e.progress >= 100)
-    .map((e, idx) => ({
+    .map((e) => ({
       id: `cert-${e.id}`,
       course: e.title,
       issuedAt: formatShortDate(new Date().toISOString()),
       status: 'issued' as const,
-      code: `SF-LMS-${String(1000 + idx)}`
+      code: `SF-LMS-${(e.enrollmentId ?? e.id).slice(0, 8).toUpperCase()}`
     }));
 
   const baseHours = enrollments.reduce((sum, e) => sum + Math.round(e.progress / 10), 0);
