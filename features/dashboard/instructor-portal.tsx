@@ -84,6 +84,7 @@ export function InstructorPortal() {
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [editingModule, setEditingModule] = useState<Module | null>(null);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ label: string; onConfirm: () => Promise<void> } | null>(null);
   const [courseSearch, setCourseSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | CourseStatus>('all');
 
@@ -210,28 +211,33 @@ export function InstructorPortal() {
     }
   };
 
-  const handleDeleteCourse = async (course: Course) => {
-    setSaving(true);
-    try {
-      await deleteCourse(course.id);
-      const removedModuleIds = new Set(
-        allModules.filter((m) => m.course_id === course.id).map((m) => m.id)
-      );
-      setCourses((current) => {
-        const next = current.filter((c) => c.id !== course.id);
-        if (selectedCourseId === course.id) {
-          setSelectedCourseId(next[0]?.id ?? '');
+  const handleDeleteCourse = (course: Course) => {
+    setPendingDelete({
+      label: `course "${course.title}" and its modules/lessons`,
+      onConfirm: async () => {
+        setSaving(true);
+        try {
+          await deleteCourse(course.id);
+          const removedModuleIds = new Set(
+            allModules.filter((m) => m.course_id === course.id).map((m) => m.id)
+          );
+          setCourses((current) => {
+            const next = current.filter((c) => c.id !== course.id);
+            if (selectedCourseId === course.id) {
+              setSelectedCourseId(next[0]?.id ?? '');
+            }
+            return next;
+          });
+          setAllModules((current) => current.filter((m) => m.course_id !== course.id));
+          setAllLessons((current) => current.filter((l) => !removedModuleIds.has(l.module_id)));
+          setUploadMessage(`Course "${course.title}" deleted.`);
+        } catch (error) {
+          setUploadMessage((error as Error)?.message ?? 'Unable to delete course.');
+        } finally {
+          setSaving(false);
         }
-        return next;
-      });
-      setAllModules((current) => current.filter((m) => m.course_id !== course.id));
-      setAllLessons((current) => current.filter((l) => !removedModuleIds.has(l.module_id)));
-      setUploadMessage(`Course "${course.title}" deleted.`);
-    } catch (error) {
-      setUploadMessage((error as Error)?.message ?? 'Unable to delete course.');
-    } finally {
-      setSaving(false);
-    }
+      }
+    });
   };
 
   const handleCreateModule = async () => {
@@ -277,18 +283,23 @@ export function InstructorPortal() {
     }
   };
 
-  const handleDeleteModule = async (mod: Module) => {
-    setSaving(true);
-    try {
-      await deleteModule(mod.id);
-      setAllModules((current) => current.filter((m) => m.id !== mod.id));
-      setAllLessons((current) => current.filter((l) => l.module_id !== mod.id));
-      setUploadMessage(`Module "${mod.title}" deleted.`);
-    } catch (error) {
-      setUploadMessage((error as Error)?.message ?? 'Unable to delete module.');
-    } finally {
-      setSaving(false);
-    }
+  const handleDeleteModule = (mod: Module) => {
+    setPendingDelete({
+      label: `module "${mod.title}" and its lessons`,
+      onConfirm: async () => {
+        setSaving(true);
+        try {
+          await deleteModule(mod.id);
+          setAllModules((current) => current.filter((m) => m.id !== mod.id));
+          setAllLessons((current) => current.filter((l) => l.module_id !== mod.id));
+          setUploadMessage(`Module "${mod.title}" deleted.`);
+        } catch (error) {
+          setUploadMessage((error as Error)?.message ?? 'Unable to delete module.');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   };
 
   const handleCreateLesson = async () => {
@@ -348,17 +359,22 @@ export function InstructorPortal() {
     }
   };
 
-  const handleDeleteLesson = async (lesson: Lesson) => {
-    setSaving(true);
-    try {
-      await deleteLesson(lesson.id);
-      setAllLessons((current) => current.filter((l) => l.id !== lesson.id));
-      setUploadMessage(`Lesson "${lesson.title}" deleted.`);
-    } catch (error) {
-      setUploadMessage((error as Error)?.message ?? 'Unable to delete lesson.');
-    } finally {
-      setSaving(false);
-    }
+  const handleDeleteLesson = (lesson: Lesson) => {
+    setPendingDelete({
+      label: `lesson "${lesson.title}"`,
+      onConfirm: async () => {
+        setSaving(true);
+        try {
+          await deleteLesson(lesson.id);
+          setAllLessons((current) => current.filter((l) => l.id !== lesson.id));
+          setUploadMessage(`Lesson "${lesson.title}" deleted.`);
+        } catch (error) {
+          setUploadMessage((error as Error)?.message ?? 'Unable to delete lesson.');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   };
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -1001,6 +1017,38 @@ export function InstructorPortal() {
             <LessonMaterials lessonId={editingLesson.id} canEdit={true} />
           </div>
         ) : null}
+      </Dialog>
+      <Dialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="Confirm deletion"
+        description="This action cannot be undone."
+      >
+        <div className="d-grid gap-3">
+          <p className="small mb-0">
+            Are you sure you want to delete <strong>{pendingDelete?.label}</strong>?
+          </p>
+          <div className="d-flex justify-content-end gap-2">
+            <Button variant="ghost" onClick={() => setPendingDelete(null)} disabled={saving}>
+              Cancel
+            </Button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={saving}
+              onClick={async () => {
+                if (!pendingDelete) return;
+                const action = pendingDelete.onConfirm;
+                setPendingDelete(null);
+                await action();
+              }}
+            >
+              {saving ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </div>
       </Dialog>
     </section>
   );

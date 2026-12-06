@@ -91,6 +91,7 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ label: string; onConfirm: () => Promise<void> } | null>(null);
 
   const [createUserOpen, setCreateUserOpen] = useState(false);
   const [userSearch, setUserSearch] = useState('');
@@ -182,18 +183,23 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
     }
   };
 
-  const handleDeleteUser = async (user: AdminUserSummary) => {
-    setSaving(true);
-    setError(null);
-    try {
-      await deleteAdminUser(user.id);
-      setStatusMessage(`User ${user.email} deleted.`);
-      await load();
-    } catch (err) {
-      setError((err as Error)?.message ?? 'Unable to delete user.');
-    } finally {
-      setSaving(false);
-    }
+  const handleDeleteUser = (user: AdminUserSummary) => {
+    setPendingDelete({
+      label: `user ${user.email}`,
+      onConfirm: async () => {
+        setSaving(true);
+        setError(null);
+        try {
+          await deleteAdminUser(user.id);
+          setStatusMessage(`User ${user.email} deleted.`);
+          await load();
+        } catch (err) {
+          setError((err as Error)?.message ?? 'Unable to delete user.');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   };
 
   const handleCreateInstitution = async () => {
@@ -213,18 +219,23 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
     }
   };
 
-  const handleDeleteInstitution = async (inst: InstitutionSummary) => {
-    setSaving(true);
-    setError(null);
-    try {
-      await deleteInstitution(inst.id);
-      setStatusMessage(`Institution "${inst.name}" deleted.`);
-      await load();
-    } catch (err) {
-      setError((err as Error)?.message ?? 'Unable to delete institution.');
-    } finally {
-      setSaving(false);
-    }
+  const handleDeleteInstitution = (inst: InstitutionSummary) => {
+    setPendingDelete({
+      label: `institution "${inst.name}"`,
+      onConfirm: async () => {
+        setSaving(true);
+        setError(null);
+        try {
+          await deleteInstitution(inst.id);
+          setStatusMessage(`Institution "${inst.name}" deleted.`);
+          await load();
+        } catch (err) {
+          setError((err as Error)?.message ?? 'Unable to delete institution.');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   };
 
   const handleModerate = async (item: ModerationTask, status: 'published' | 'draft' | 'archived') => {
@@ -265,7 +276,7 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
           {section === 'all' || section === 'users' ? (
             <div className={section === 'all' ? 'col-lg-8' : 'col-12'}>
               <Card className="h-100">
-                <CardHeader className="d-flex flex-row align-items-center justify-content-between gap-3">
+                <CardHeader className="d-flex flex-row flex-wrap align-items-center justify-content-between gap-3">
                   <div>
                     <CardTitle>User management</CardTitle>
                     <CardDescription>View, create, edit roles, and remove platform users.</CardDescription>
@@ -774,6 +785,38 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
             </div>
           </div>
         ) : null}
+      </Dialog>
+      <Dialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="Confirm deletion"
+        description="This action cannot be undone."
+      >
+        <div className="d-grid gap-3">
+          <p className="small mb-0">
+            Are you sure you want to delete <strong>{pendingDelete?.label}</strong>?
+          </p>
+          <div className="d-flex justify-content-end gap-2">
+            <Button variant="ghost" onClick={() => setPendingDelete(null)} disabled={saving}>
+              Cancel
+            </Button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={saving}
+              onClick={async () => {
+                if (!pendingDelete) return;
+                const action = pendingDelete.onConfirm;
+                setPendingDelete(null);
+                await action();
+              }}
+            >
+              {saving ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </div>
       </Dialog>
     </div>
   );

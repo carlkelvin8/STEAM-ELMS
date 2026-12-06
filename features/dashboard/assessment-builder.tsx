@@ -80,6 +80,7 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
 
   const [editingAssessment, setEditingAssessment] = useState<Assessment | null>(null);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ label: string; onConfirm: () => Promise<void> } | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -189,17 +190,22 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
     }
   };
 
-  const handleDeleteQuestion = async (question: Question) => {
-    setSaving(true);
-    try {
-      await deleteQuestion(question.id);
-      setQuestions((prev) => prev.filter((q) => q.id !== question.id));
-      setStatusMessage('Question deleted.');
-    } catch (error) {
-      setStatusMessage((error as Error)?.message ?? 'Unable to delete question.');
-    } finally {
-      setSaving(false);
-    }
+  const handleDeleteQuestion = (question: Question) => {
+    setPendingDelete({
+      label: `question "${question.prompt}"`,
+      onConfirm: async () => {
+        setSaving(true);
+        try {
+          await deleteQuestion(question.id);
+          setQuestions((prev) => prev.filter((q) => q.id !== question.id));
+          setStatusMessage('Question deleted.');
+        } catch (error) {
+          setStatusMessage((error as Error)?.message ?? 'Unable to delete question.');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   };
 
   const handleCreateAssessment = async () => {
@@ -274,23 +280,28 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
     }
   };
 
-  const handleDeleteAssessment = async (assessment: Assessment) => {
-    setSaving(true);
-    try {
-      await deleteAssessment(assessment.id);
-      setAssessments((prev) => {
-        const next = prev.filter((a) => a.id !== assessment.id);
-        if (selectedAssessmentId === assessment.id) {
-          setSelectedAssessmentId(next[0]?.id ?? '');
+  const handleDeleteAssessment = (assessment: Assessment) => {
+    setPendingDelete({
+      label: `assessment "${assessment.title}"`,
+      onConfirm: async () => {
+        setSaving(true);
+        try {
+          await deleteAssessment(assessment.id);
+          setAssessments((prev) => {
+            const next = prev.filter((a) => a.id !== assessment.id);
+            if (selectedAssessmentId === assessment.id) {
+              setSelectedAssessmentId(next[0]?.id ?? '');
+            }
+            return next;
+          });
+          setStatusMessage(`Assessment "${assessment.title}" deleted.`);
+        } catch (error) {
+          setStatusMessage((error as Error)?.message ?? 'Unable to delete assessment.');
+        } finally {
+          setSaving(false);
         }
-        return next;
-      });
-      setStatusMessage(`Assessment "${assessment.title}" deleted.`);
-    } catch (error) {
-      setStatusMessage((error as Error)?.message ?? 'Unable to delete assessment.');
-    } finally {
-      setSaving(false);
-    }
+      }
+    });
   };
 
   return (
@@ -768,6 +779,38 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
             </div>
           </div>
         ) : null}
+      </Dialog>
+      <Dialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="Confirm deletion"
+        description="This action cannot be undone."
+      >
+        <div className="d-grid gap-3">
+          <p className="small mb-0">
+            Are you sure you want to delete <strong>{pendingDelete?.label}</strong>?
+          </p>
+          <div className="d-flex justify-content-end gap-2">
+            <Button variant="ghost" onClick={() => setPendingDelete(null)} disabled={saving}>
+              Cancel
+            </Button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={saving}
+              onClick={async () => {
+                if (!pendingDelete) return;
+                const action = pendingDelete.onConfirm;
+                setPendingDelete(null);
+                await action();
+              }}
+            >
+              {saving ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </div>
       </Dialog>
     </section>
   );
