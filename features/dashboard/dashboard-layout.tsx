@@ -8,6 +8,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Box,
   Building2,
   ClipboardCheck,
   FileText,
@@ -26,6 +27,8 @@ import {
 } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import { signOut } from '@/services/authService';
 import { cn } from '@/utils/cn';
@@ -37,32 +40,36 @@ type NavItem = {
   label: string;
   description: string;
   icon: ElementType;
+  badge?: string;
 };
 
-// Sections of each workspace, shown as tabs under the workspace title.
+// Separated page routes for each workspace role.
 const roleNavigation: Record<DashboardRole, NavItem[]> = {
   student: [
-    { href: '/dashboard#overview', label: 'Overview', description: 'Learning progress and insights', icon: LayoutDashboard },
-    { href: '/dashboard#student-portal', label: 'Enrollments', description: 'Current courses and progress', icon: BookOpen },
-    { href: '/dashboard#lessons', label: 'Lessons', description: 'Next lessons to continue', icon: PlayCircle },
-    { href: '/dashboard#assessments', label: 'Assessments', description: 'Open assessments and due dates', icon: ClipboardCheck },
-    { href: '/dashboard#certificates', label: 'Certificates', description: 'Earned course credentials', icon: Award },
-    { href: '/dashboard#analytics', label: 'Analytics', description: 'Learning history and performance', icon: BarChart3 }
+    { href: '/dashboard', label: 'Overview', description: 'Learning progress and insights', icon: LayoutDashboard },
+    { href: '/dashboard/enrollments', label: 'Enrollments', description: 'Current courses and progress', icon: BookOpen },
+    { href: '/dashboard/lessons', label: 'Lessons', description: 'Next lessons to continue', icon: PlayCircle },
+    { href: '/dashboard/assessments', label: 'Assessments', description: 'Open assessments and due dates', icon: ClipboardCheck },
+    { href: '/dashboard/ar-labs', label: 'AR Labs', description: 'Interactive 3D Augmented Reality STEAM labs', icon: Box, badge: 'AR' },
+    { href: '/dashboard/certificates', label: 'Certificates', description: 'Earned course credentials', icon: Award },
+    { href: '/dashboard/analytics', label: 'Analytics', description: 'Learning history and performance', icon: BarChart3 }
   ],
   instructor: [
-    { href: '/instructor#overview', label: 'Overview', description: 'Instructor performance metrics', icon: LayoutDashboard },
-    { href: '/instructor#instructor-portal', label: 'Courses', description: 'Manage published content', icon: BookOpen },
-    { href: '/instructor#assessment-builder', label: 'Assessments', description: 'Review assessments and grading', icon: ClipboardCheck },
-    { href: '/instructor#courses', label: 'Reports', description: 'Student analytics and insights', icon: BarChart3 }
+    { href: '/instructor', label: 'Overview', description: 'Instructor performance metrics', icon: LayoutDashboard },
+    { href: '/instructor/courses', label: 'Courses', description: 'Manage published content & modules', icon: BookOpen },
+    { href: '/instructor/assessments', label: 'Assessments', description: 'Assessment builder and grading', icon: ClipboardCheck },
+    { href: '/instructor/ar-labs', label: 'AR Labs', description: 'Preview and assign AR STEAM labs', icon: Box, badge: 'AR' },
+    { href: '/instructor/reports', label: 'Reports', description: 'Student analytics and insights', icon: BarChart3 }
   ],
   administrator: [
-    { href: '/admin#overview', label: 'Overview', description: 'Platform health and adoption', icon: LayoutDashboard },
-    { href: '/admin#admin-portal', label: 'Users', description: 'Manage accounts and roles', icon: Users },
-    { href: '/admin#institutions', label: 'Institutions', description: 'Manage institutions and adoption', icon: Building2 },
-    { href: '/admin#configuration', label: 'Config', description: 'System settings and platform controls', icon: Settings2 },
-    { href: '/admin#moderation', label: 'Moderation', description: 'Review flagged content and workflows', icon: Flag },
-    { href: '/admin#analytics', label: 'Analytics', description: 'Platform performance metrics', icon: BarChart3 },
-    { href: '/admin#reports', label: 'Reports', description: 'Scheduled and generated reporting', icon: FileText }
+    { href: '/admin', label: 'Overview', description: 'Platform health and adoption', icon: LayoutDashboard },
+    { href: '/admin/users', label: 'Users', description: 'Manage accounts and roles', icon: Users },
+    { href: '/admin/institutions', label: 'Institutions', description: 'Manage institutions and adoption', icon: Building2 },
+    { href: '/admin/configuration', label: 'Configuration', description: 'System settings and platform controls', icon: Settings2 },
+    { href: '/admin/moderation', label: 'Moderation', description: 'Review flagged content and workflows', icon: Flag },
+    { href: '/admin/ar-labs', label: 'AR Labs', description: 'Manage platform AR experiences', icon: Box, badge: 'AR' },
+    { href: '/admin/analytics', label: 'Analytics', description: 'Platform performance metrics', icon: BarChart3 },
+    { href: '/admin/reports', label: 'Reports', description: 'Scheduled and generated reporting', icon: FileText }
   ]
 };
 
@@ -156,17 +163,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [hash, setHash] = useState('');
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const profileRef = useDismiss(profileOpen, () => setProfileOpen(false));
   const notificationsRef = useDismiss(notificationsOpen, () => setNotificationsOpen(false));
-
-  useEffect(() => {
-    const sync = () => setHash(window.location.hash);
-    sync();
-    window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
-  }, [pathname]);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -188,15 +189,26 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     .toUpperCase();
 
   const sections = roleNavigation[workspaceRole];
-  const current = `${pathname}${hash}`;
-  const activeHref = sections.find((item) => item.href === current)?.href ?? sections[0].href;
+  const activeHref = sections.find((item) => item.href === pathname)?.href ?? sections[0].href;
   const workspace = workspaces.find((item) => item.role === workspaceRole) ?? workspaces[0];
   const visibleWorkspaces = workspaces.filter((item) => accessibleWorkspaces[accountRole].includes(item.role) || item.role === workspaceRole);
   const WorkspaceIcon = workspace.icon;
 
-  async function handleSignOut() {
-    await signOut();
-    router.push('/login');
+  function requestSignOut() {
+    setProfileOpen(false);
+    setSidebarOpen(false);
+    setSignOutConfirmOpen(true);
+  }
+
+  async function handleConfirmSignOut() {
+    setSigningOut(true);
+    try {
+      await signOut();
+      setSignOutConfirmOpen(false);
+      router.push('/login');
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -209,69 +221,87 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <p className="sidebar__section">Workspaces</p>
-        <nav className="d-grid gap-1" aria-label="Workspaces">
-          {visibleWorkspaces.map((item) => {
-            const Icon = item.icon;
-            const active = item.role === workspaceRole;
-            return (
-              <Link
-                key={item.role}
-                href={item.href}
-                className={cn('nav-item-link', active && 'is-active')}
-                aria-current={active ? 'page' : undefined}
-              >
-                <span className={`sq sq--xs sq--${item.color}`}>
-                  <Icon size={12} />
-                </span>
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="sidebar__body">
+          {visibleWorkspaces.length > 1 ? (
+            <div className="sidebar__ws-group">
+              <p className="sidebar__section mt-0">Workspace</p>
+              <nav className="sidebar__ws-switcher" aria-label="Workspaces">
+                {visibleWorkspaces.map((item) => {
+                  const Icon = item.icon;
+                  const active = item.role === workspaceRole;
+                  return (
+                    <Link
+                      key={item.role}
+                      href={item.href}
+                      className={cn('sidebar__ws-pill', active && 'is-active')}
+                      aria-current={active ? 'page' : undefined}
+                      title={`${item.label} workspace`}
+                    >
+                      <span className={`sq sq--xs sq--${item.color}`}>
+                        <Icon size={11} />
+                      </span>
+                      <span className="text-truncate">{item.label === 'Administrator' ? 'Admin' : item.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          ) : (
+            <div className="sidebar__role-banner">
+              <span className={`sq sq--sm sq--${workspace.color}`}>
+                <WorkspaceIcon size={14} />
+              </span>
+              <div className="min-w-0">
+                <div className="fw-semibold text-strong small text-truncate">{roleLabel[workspaceRole]} Portal</div>
+                <div className="text-muted" style={{ fontSize: '0.72rem' }}>Saint Francis Academy</div>
+              </div>
+            </div>
+          )}
 
-        <p className="sidebar__section">In this workspace</p>
-        <nav className="d-grid gap-1" aria-label="Sections">
-          {sections.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.label}
-                href={item.href}
-                title={item.description}
-                className="nav-item-link"
-                onClick={() => {
-                  setHash(item.href.slice(item.href.indexOf('#')));
-                  setSidebarOpen(false);
-                }}
-              >
-                <Icon size={16} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+          <p className="sidebar__section">Navigation</p>
+          <nav className="d-grid gap-1" aria-label="Sections">
+            {sections.map((item) => {
+              const Icon = item.icon;
+              const active = item.href === activeHref;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={item.description}
+                  className={cn('nav-item-link', active && 'is-active')}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setSidebarOpen(false)}
+                >
+                  <span className="nav-item-link__icon">
+                    <Icon size={16} />
+                  </span>
+                  <span className="flex-grow-1 text-truncate">{item.label}</span>
+                  {item.badge ? <span className="sidebar__ar-badge">{item.badge}</span> : null}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
 
-        <p className="sidebar__section">General</p>
-        <nav className="d-grid gap-1" aria-label="General">
-          <Link href="/" className="nav-item-link">
-            <Home size={16} />
-            Home page
-          </Link>
-          <button type="button" className="nav-item-link border-0 bg-transparent w-100 text-start" onClick={handleSignOut}>
-            <LogOut size={16} />
-            Sign out
-          </button>
-        </nav>
-
-        <div className="sidebar__promo mt-auto">
-          <span className="sq sq--md sq--pink mb-2">
-            <Sparkles size={16} />
-          </span>
-          <p className="fw-semibold text-strong mb-1 small">Keep your streak going</p>
-          <p className="text-muted mb-0" style={{ fontSize: '0.78rem' }}>
-            Learners who study a little every day finish courses faster.
-          </p>
+        <div className="sidebar__footer">
+          <div className="sidebar__user">
+            <span className="sidebar__user-avatar" aria-hidden="true">
+              {initials}
+            </span>
+            <div className="min-w-0 flex-grow-1">
+              <div className="sidebar__user-name text-truncate">{displayName}</div>
+              <div className="sidebar__user-meta text-truncate">{email ?? roleLabel[accountRole]}</div>
+            </div>
+            <button
+              type="button"
+              className="sidebar__signout-btn"
+              onClick={requestSignOut}
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
         </div>
       </aside>
       {sidebarOpen ? <div className="sidebar-backdrop d-lg-none" onClick={() => setSidebarOpen(false)} /> : null}
@@ -365,7 +395,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     <Link href="/" className="popover-item" role="menuitem">
                       <Home size={16} /> Home page
                     </Link>
-                    <button type="button" onClick={handleSignOut} className="popover-item" role="menuitem">
+                    <button type="button" onClick={requestSignOut} className="popover-item" role="menuitem">
                       <LogOut size={16} /> Sign out
                     </button>
                   </div>
@@ -373,27 +403,41 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </div>
-
-          <nav className="ws-tabs" aria-label="Workspace sections">
-            {sections.map((item) => {
-              const active = item.href === activeHref;
-              return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className={cn('ws-tab', active && 'is-active')}
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => setHash(item.href.slice(item.href.indexOf('#')))}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
         </header>
 
         <main className="app-main">{children}</main>
       </div>
+
+      <Dialog
+        open={signOutConfirmOpen}
+        onOpenChange={(open) => {
+          if (!signingOut) setSignOutConfirmOpen(open);
+        }}
+        title="Sign out"
+      >
+        <p className="text-muted mb-4">
+          Are you sure you want to sign out of <strong>{displayName || 'your account'}</strong>?
+        </p>
+        <div className="d-flex justify-content-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={signingOut}
+            onClick={() => setSignOutConfirmOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            disabled={signingOut}
+            onClick={handleConfirmSignOut}
+          >
+            <LogOut size={15} />
+            {signingOut ? 'Signing out…' : 'Yes, sign out'}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

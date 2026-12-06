@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Select } from '@/components/ui/select';
@@ -14,19 +16,31 @@ import {
   createCourse,
   createLesson,
   createModule,
+  deleteCourse,
+  deleteLesson,
+  deleteModule,
+  fetchAllLessons,
+  fetchAllModules,
   fetchCourses,
-  fetchLessonsForModule,
-  fetchModulesForCourse,
+  updateCourse,
+  updateLesson,
+  updateModule,
   uploadLessonAsset
 } from '@/services/lmsService';
-import type { Course, Lesson, Module } from '@/database/schema';
+import type { Course, CourseStatus, Lesson, Module } from '@/database/schema';
 
-const initialCourseForm = {
+const initialCourseForm: {
+  title: string;
+  summary: string;
+  description: string;
+  level: 'beginner' | 'intermediate' | 'advanced';
+  status: CourseStatus;
+} = {
   title: '',
   summary: '',
   description: '',
-  level: 'beginner' as const,
-  status: 'draft' as const
+  level: 'beginner',
+  status: 'draft'
 };
 
 const initialModuleForm = {
@@ -55,8 +69,8 @@ const contentTypeOptions = [
 export function InstructorPortal() {
   const { session } = useSupabaseAuth();
   const [courses, setCourses] = useState<Course[]>([]);
-  const [modules, setModules] = useState<Module[]>([]);
-  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [allModules, setAllModules] = useState<Module[]>([]);
+  const [allLessons, setAllLessons] = useState<Lesson[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedModuleId, setSelectedModuleId] = useState('');
   const [courseForm, setCourseForm] = useState(initialCourseForm);
@@ -66,66 +80,87 @@ export function InstructorPortal() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const userId = session?.user.id;
+  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const [editingModule, setEditingModule] = useState<Module | null>(null);
+  const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
 
-  const courseCount = courses.length;
-  const moduleCount = modules.length;
-  const lessonCount = lessons.length;
+  const userId = session?.user.id;
 
   useEffect(() => {
     if (!userId) {
       return;
     }
 
-    fetchCourses(userId)
-      .then((data) => {
-        setCourses(data);
-        if (data.length > 0) {
-          setSelectedCourseId((current) => (current && data.some((course) => course.id === current) ? current : data[0].id));
+    Promise.all([fetchCourses(userId), fetchAllModules(), fetchAllLessons()])
+      .then(([courseList, moduleList, lessonList]) => {
+        setCourses(courseList);
+        setAllModules(moduleList);
+        setAllLessons(lessonList);
+        if (courseList.length > 0) {
+          setSelectedCourseId((current) =>
+            current && courseList.some((course) => course.id === current) ? current : courseList[0].id
+          );
         }
       })
       .catch(() => {
         setCourses([]);
+        setAllModules([]);
+        setAllLessons([]);
       });
   }, [userId]);
 
+  const modules = useMemo(
+    () =>
+      allModules
+        .filter((m) => m.course_id === selectedCourseId)
+        .sort((a, b) => a.position - b.position),
+    [allModules, selectedCourseId]
+  );
+
   useEffect(() => {
-    if (!selectedCourseId) {
-      setModules([]);
+    if (!selectedCourseId || modules.length === 0) {
       setSelectedModuleId('');
       return;
     }
+    setSelectedModuleId((current) =>
+      current && modules.some((m) => m.id === current) ? current : modules[0].id
+    );
+  }, [selectedCourseId, modules]);
 
-    fetchModulesForCourse(selectedCourseId)
-      .then((data) => {
-        setModules(data);
-        if (data.length > 0) {
-          setSelectedModuleId((current) => (current && data.some((mod) => mod.id === current) ? current : data[0].id));
-        } else {
-          setSelectedModuleId('');
-        }
-      })
-      .catch(() => {
-        setModules([]);
-        setSelectedModuleId('');
-      });
-  }, [selectedCourseId]);
+  const lessons = useMemo(
+    () =>
+      allLessons
+        .filter((l) => l.module_id === selectedModuleId)
+        .sort((a, b) => a.position - b.position),
+    [allLessons, selectedModuleId]
+  );
 
-  useEffect(() => {
-    if (!selectedModuleId) {
-      setLessons([]);
-      return;
-    }
+  const instructorCourseIds = useMemo(() => new Set(courses.map((c) => c.id)), [courses]);
+  const instructorModules = useMemo(
+    () => allModules.filter((m) => instructorCourseIds.has(m.course_id)),
+    [allModules, instructorCourseIds]
+  );
+  const instructorModuleIds = useMemo(
+    () => new Set(instructorModules.map((m) => m.id)),
+    [instructorModules]
+  );
+  const instructorLessons = useMemo(
+    () => allLessons.filter((l) => instructorModuleIds.has(l.module_id)),
+    [allLessons, instructorModuleIds]
+  );
 
-    fetchLessonsForModule(selectedModuleId)
-      .then(setLessons)
-      .catch(() => {
-        setLessons([]);
-      });
-  }, [selectedModuleId]);
+  const courseCount = courses.length;
+  const moduleCount = instructorModules.length;
+  const lessonCount = instructorLessons.length;
 
-  const selectedCourse = useMemo(() => courses.find((course) => course.id === selectedCourseId), [courses, selectedCourseId]);
-  const selectedModule = useMemo(() => modules.find((module) => module.id === selectedModuleId), [modules, selectedModuleId]);
+  const selectedCourse = useMemo(
+    () => courses.find((course) => course.id === selectedCourseId),
+    [courses, selectedCourseId]
+  );
+  const selectedModule = useMemo(
+    () => modules.find((module) => module.id === selectedModuleId),
+    [modules, selectedModuleId]
+  );
 
   const handleCreateCourse = async () => {
     if (!userId || !courseForm.title.trim()) {
@@ -142,8 +177,55 @@ export function InstructorPortal() {
       setCourses((current) => [created, ...current]);
       setSelectedCourseId(created.id);
       setCourseForm(initialCourseForm);
+      setUploadMessage(`Course "${created.title}" created.`);
     } catch (error) {
       console.error(error);
+      setUploadMessage((error as Error)?.message ?? 'Unable to create course.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveCourseEdit = async () => {
+    if (!editingCourse || !editingCourse.title.trim()) return;
+    setSaving(true);
+    try {
+      const updated = await updateCourse(editingCourse.id, {
+        title: editingCourse.title,
+        summary: editingCourse.summary ?? '',
+        description: editingCourse.description ?? '',
+        level: editingCourse.level,
+        status: editingCourse.status
+      });
+      setCourses((current) => current.map((c) => (c.id === updated.id ? updated : c)));
+      setEditingCourse(null);
+      setUploadMessage(`Course "${updated.title}" updated.`);
+    } catch (error) {
+      setUploadMessage((error as Error)?.message ?? 'Unable to update course.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteCourse = async (course: Course) => {
+    setSaving(true);
+    try {
+      await deleteCourse(course.id);
+      const removedModuleIds = new Set(
+        allModules.filter((m) => m.course_id === course.id).map((m) => m.id)
+      );
+      setCourses((current) => {
+        const next = current.filter((c) => c.id !== course.id);
+        if (selectedCourseId === course.id) {
+          setSelectedCourseId(next[0]?.id ?? '');
+        }
+        return next;
+      });
+      setAllModules((current) => current.filter((m) => m.course_id !== course.id));
+      setAllLessons((current) => current.filter((l) => !removedModuleIds.has(l.module_id)));
+      setUploadMessage(`Course "${course.title}" deleted.`);
+    } catch (error) {
+      setUploadMessage((error as Error)?.message ?? 'Unable to delete course.');
     } finally {
       setSaving(false);
     }
@@ -161,11 +243,46 @@ export function InstructorPortal() {
         course_id: selectedCourseId
       });
 
-      setModules((current) => [...current, created]);
+      setAllModules((current) => [...current, created]);
       setSelectedModuleId(created.id);
       setModuleForm(initialModuleForm);
+      setUploadMessage(`Module "${created.title}" added.`);
     } catch (error) {
       console.error(error);
+      setUploadMessage((error as Error)?.message ?? 'Unable to add module.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveModuleEdit = async () => {
+    if (!editingModule || !editingModule.title.trim()) return;
+    setSaving(true);
+    try {
+      const updated = await updateModule(editingModule.id, {
+        title: editingModule.title,
+        summary: editingModule.summary ?? '',
+        position: editingModule.position
+      });
+      setAllModules((current) => current.map((m) => (m.id === updated.id ? updated : m)));
+      setEditingModule(null);
+      setUploadMessage(`Module "${updated.title}" updated.`);
+    } catch (error) {
+      setUploadMessage((error as Error)?.message ?? 'Unable to update module.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteModule = async (mod: Module) => {
+    setSaving(true);
+    try {
+      await deleteModule(mod.id);
+      setAllModules((current) => current.filter((m) => m.id !== mod.id));
+      setAllLessons((current) => current.filter((l) => l.module_id !== mod.id));
+      setUploadMessage(`Module "${mod.title}" deleted.`);
+    } catch (error) {
+      setUploadMessage((error as Error)?.message ?? 'Unable to delete module.');
     } finally {
       setSaving(false);
     }
@@ -197,12 +314,45 @@ export function InstructorPortal() {
         content
       });
 
-      setLessons((current) => [...current, created]);
+      setAllLessons((current) => [...current, created]);
       setLessonForm(initialLessonForm);
       setUploadMessage('Lesson saved successfully.');
     } catch (error) {
       console.error(error);
       setUploadMessage('Unable to save lesson.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveLessonEdit = async () => {
+    if (!editingLesson || !editingLesson.title.trim()) return;
+    setSaving(true);
+    try {
+      const updated = await updateLesson(editingLesson.id, {
+        title: editingLesson.title,
+        summary: editingLesson.summary ?? '',
+        duration_minutes: editingLesson.duration_minutes ?? 15,
+        published: Boolean(editingLesson.published)
+      });
+      setAllLessons((current) => current.map((l) => (l.id === updated.id ? updated : l)));
+      setEditingLesson(null);
+      setUploadMessage(`Lesson "${updated.title}" updated.`);
+    } catch (error) {
+      setUploadMessage((error as Error)?.message ?? 'Unable to update lesson.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteLesson = async (lesson: Lesson) => {
+    setSaving(true);
+    try {
+      await deleteLesson(lesson.id);
+      setAllLessons((current) => current.filter((l) => l.id !== lesson.id));
+      setUploadMessage(`Lesson "${lesson.title}" deleted.`);
+    } catch (error) {
+      setUploadMessage((error as Error)?.message ?? 'Unable to delete lesson.');
     } finally {
       setSaving(false);
     }
@@ -259,7 +409,7 @@ export function InstructorPortal() {
             </div>
             <div className="space-y-2">
               <p className="text-3xl font-semibold text-slate-900">{lessonCount}</p>
-              <p className="text-sm text-slate-600">Lessons published</p>
+              <p className="text-sm text-slate-600">Lessons created</p>
             </div>
           </div>
         </Card>
@@ -407,17 +557,42 @@ export function InstructorPortal() {
                 </Button>
               </div>
             </div>
-            <label className="space-y-2 text-sm text-slate-600">
-              Choose module
-              <Select value={selectedModuleId} onChange={(event) => setSelectedModuleId(event.target.value)}>
-                <option value="">Select a module</option>
-                {modules.map((module) => (
-                  <option key={module.id} value={module.id}>
-                    {module.title}
-                  </option>
-                ))}
-              </Select>
-            </label>
+
+            <div className="space-y-2">
+              <label className="space-y-2 text-sm text-slate-600 block">
+                Choose module
+                <Select value={selectedModuleId} onChange={(event) => setSelectedModuleId(event.target.value)}>
+                  <option value="">Select a module</option>
+                  {modules.map((module) => (
+                    <option key={module.id} value={module.id}>
+                      {module.title}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              {selectedModule ? (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setEditingModule(selectedModule)}
+                  >
+                    <Pencil size={13} className="me-1" /> Edit module
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDeleteModule(selectedModule)}
+                    disabled={saving}
+                  >
+                    <Trash2 size={13} className="me-1" /> Delete module
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+
             <label className="space-y-2 text-sm text-slate-600">
               Lesson title
               <Input
@@ -492,6 +667,46 @@ export function InstructorPortal() {
                 </Button>
               </div>
             </div>
+
+            {lessons.length > 0 ? (
+              <div className="space-y-2 pt-2">
+                <p className="text-sm fw-semibold text-strong mb-1">Lessons in {selectedModule?.title}</p>
+                {lessons.map((lesson) => (
+                  <div
+                    key={lesson.id}
+                    className="d-flex align-items-center justify-content-between gap-2 rounded-3 border p-2 px-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="small fw-semibold mb-0 text-truncate">{lesson.title}</p>
+                      <p className="text-muted mb-0" style={{ fontSize: '0.75rem' }}>
+                        {lesson.duration_minutes ?? 15} min · {lesson.published ? 'Published' : 'Draft'}
+                      </p>
+                    </div>
+                    <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Edit ${lesson.title}`}
+                        onClick={() => setEditingLesson(lesson)}
+                      >
+                        <Pencil size={13} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete ${lesson.title}`}
+                        onClick={() => handleDeleteLesson(lesson)}
+                        disabled={saving}
+                      >
+                        <Trash2 size={13} />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
         </Card>
       </div>
@@ -499,7 +714,7 @@ export function InstructorPortal() {
       <Card>
         <CardHeader>
           <CardTitle>Course structure</CardTitle>
-          <CardDescription>Review courses, modules, and lessons stored in the learning system.</CardDescription>
+          <CardDescription>Review, edit, or delete courses, modules, and lessons stored in the learning system.</CardDescription>
         </CardHeader>
         <div className="overflow-hidden px-6 pb-6">
           <Table>
@@ -509,29 +724,60 @@ export function InstructorPortal() {
                 <TableHead>Modules</TableHead>
                 <TableHead>Lessons</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="text-end">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {courses.map((course) => {
-                const courseModules = modules.filter((module) => module.course_id === course.id);
-                const courseLessons = courseModules.reduce((count, module) => {
-                  return count + lessons.filter((lesson) => lesson.module_id === module.id).length;
-                }, 0);
+                const courseModules = allModules.filter((module) => module.course_id === course.id);
+                const courseModuleIds = new Set(courseModules.map((m) => m.id));
+                const courseLessons = allLessons.filter((lesson) => courseModuleIds.has(lesson.module_id));
 
                 return (
                   <TableRow key={course.id}>
-                    <TableCell>{course.title}</TableCell>
+                    <TableCell>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 text-start fw-semibold text-decoration-none"
+                        onClick={() => setSelectedCourseId(course.id)}
+                      >
+                        {course.title}
+                      </button>
+                    </TableCell>
                     <TableCell>{courseModules.length}</TableCell>
-                    <TableCell>{courseLessons}</TableCell>
+                    <TableCell>{courseLessons.length}</TableCell>
                     <TableCell>
                       <Badge variant={course.status === 'published' ? 'success' : 'secondary'}>{course.status}</Badge>
+                    </TableCell>
+                    <TableCell className="text-end">
+                      <div className="d-inline-flex gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Edit ${course.title}`}
+                          onClick={() => setEditingCourse(course)}
+                        >
+                          <Pencil size={14} /> Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Delete ${course.title}`}
+                          onClick={() => handleDeleteCourse(course)}
+                          disabled={saving}
+                        >
+                          <Trash2 size={14} /> Delete
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
               })}
               {courses.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center text-sm text-slate-500">
+                  <TableCell colSpan={5} className="text-center text-sm text-slate-500">
                     No instructor courses created yet.
                   </TableCell>
                 </TableRow>
@@ -540,6 +786,190 @@ export function InstructorPortal() {
           </Table>
         </div>
       </Card>
+
+      <Dialog
+        open={Boolean(editingCourse)}
+        onOpenChange={(open) => {
+          if (!open) setEditingCourse(null);
+        }}
+        title="Edit course"
+      >
+        {editingCourse ? (
+          <div className="d-grid gap-3">
+            <label className="small text-muted">
+              Course title
+              <Input
+                value={editingCourse.title}
+                onChange={(e) => setEditingCourse({ ...editingCourse, title: e.target.value })}
+              />
+            </label>
+            <label className="small text-muted">
+              Summary
+              <Textarea
+                value={editingCourse.summary ?? ''}
+                onChange={(e) => setEditingCourse({ ...editingCourse, summary: e.target.value })}
+              />
+            </label>
+            <div className="row g-3">
+              <div className="col-6">
+                <label className="small text-muted d-block">
+                  Level
+                  <Select
+                    value={editingCourse.level}
+                    onChange={(e) =>
+                      setEditingCourse({
+                        ...editingCourse,
+                        level: e.target.value as Course['level']
+                      })
+                    }
+                  >
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced">Advanced</option>
+                  </Select>
+                </label>
+              </div>
+              <div className="col-6">
+                <label className="small text-muted d-block">
+                  Status
+                  <Select
+                    value={editingCourse.status}
+                    onChange={(e) =>
+                      setEditingCourse({
+                        ...editingCourse,
+                        status: e.target.value as CourseStatus
+                      })
+                    }
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="published">Published</option>
+                    <option value="archived">Archived</option>
+                  </Select>
+                </label>
+              </div>
+            </div>
+            <div className="d-flex justify-content-end gap-2 mt-2">
+              <Button variant="ghost" onClick={() => setEditingCourse(null)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSaveCourseEdit} disabled={saving || !editingCourse.title.trim()}>
+                {saving ? 'Saving…' : 'Save changes'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        open={Boolean(editingModule)}
+        onOpenChange={(open) => {
+          if (!open) setEditingModule(null);
+        }}
+        title="Edit module"
+      >
+        {editingModule ? (
+          <div className="d-grid gap-3">
+            <label className="small text-muted">
+              Module title
+              <Input
+                value={editingModule.title}
+                onChange={(e) => setEditingModule({ ...editingModule, title: e.target.value })}
+              />
+            </label>
+            <label className="small text-muted">
+              Summary
+              <Textarea
+                value={editingModule.summary ?? ''}
+                onChange={(e) => setEditingModule({ ...editingModule, summary: e.target.value })}
+              />
+            </label>
+            <label className="small text-muted">
+              Position
+              <Input
+                type="number"
+                min={1}
+                value={editingModule.position}
+                onChange={(e) =>
+                  setEditingModule({ ...editingModule, position: Number(e.target.value) })
+                }
+              />
+            </label>
+            <div className="d-flex justify-content-end gap-2 mt-2">
+              <Button variant="ghost" onClick={() => setEditingModule(null)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSaveModuleEdit} disabled={saving || !editingModule.title.trim()}>
+                {saving ? 'Saving…' : 'Save changes'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        open={Boolean(editingLesson)}
+        onOpenChange={(open) => {
+          if (!open) setEditingLesson(null);
+        }}
+        title="Edit lesson"
+      >
+        {editingLesson ? (
+          <div className="d-grid gap-3">
+            <label className="small text-muted">
+              Lesson title
+              <Input
+                value={editingLesson.title}
+                onChange={(e) => setEditingLesson({ ...editingLesson, title: e.target.value })}
+              />
+            </label>
+            <label className="small text-muted">
+              Summary
+              <Textarea
+                value={editingLesson.summary ?? ''}
+                onChange={(e) => setEditingLesson({ ...editingLesson, summary: e.target.value })}
+              />
+            </label>
+            <div className="row g-3 align-items-center">
+              <div className="col-6">
+                <label className="small text-muted d-block">
+                  Duration (minutes)
+                  <Input
+                    type="number"
+                    min={1}
+                    value={editingLesson.duration_minutes ?? 15}
+                    onChange={(e) =>
+                      setEditingLesson({
+                        ...editingLesson,
+                        duration_minutes: Number(e.target.value)
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              <div className="col-6">
+                <label className="d-flex align-items-center gap-2 small text-muted mt-3">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingLesson.published)}
+                    onChange={(e) =>
+                      setEditingLesson({ ...editingLesson, published: e.target.checked })
+                    }
+                  />
+                  Published
+                </label>
+              </div>
+            </div>
+            <div className="d-flex justify-content-end gap-2 mt-2">
+              <Button variant="ghost" onClick={() => setEditingLesson(null)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSaveLessonEdit} disabled={saving || !editingLesson.title.trim()}>
+                {saving ? 'Saving…' : 'Save changes'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
     </section>
   );
 }

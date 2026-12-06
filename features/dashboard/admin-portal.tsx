@@ -1,24 +1,35 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
+  AdminUserSummary,
+  createAdminUser,
+  createInstitution,
+  deleteAdminUser,
+  deleteInstitution,
   fetchAdminUsers,
   fetchConfigurationMetrics,
   fetchInstitutions,
   fetchModerationTasks,
   fetchPlatformAnalytics,
   fetchReportSummaries,
-  AdminUserSummary,
   InstitutionSummary,
+  moderateContentItem,
   ModerationTask,
-  ReportSummary
+  PlatformAnalytics,
+  ReportSummary,
+  updateAdminUser
 } from '@/services/adminPortalService';
 
-function AnalyticsSummary({ analytics }: { analytics: ReturnType<typeof fetchPlatformAnalytics> extends Promise<infer T> ? T : never }) {
+function AnalyticsSummary({ analytics }: { analytics: PlatformAnalytics }) {
   return (
     <div className="row g-3">
       <div className="col-6">
@@ -40,8 +51,10 @@ function AnalyticsSummary({ analytics }: { analytics: ReturnType<typeof fetchPla
       <div className="col-6">
         <div className="card tile h-100">
           <div className="card-body">
-            <p className="small text-muted mb-2">Daily sessions</p>
-            <p className="metric__value m-0">{analytics.dailySessions}</p>
+            <p className="small text-muted mb-2">Total courses / assessments</p>
+            <p className="metric__value m-0">
+              {analytics.totalCourses} / {analytics.totalAssessments}
+            </p>
           </div>
         </div>
       </div>
@@ -57,44 +70,173 @@ function AnalyticsSummary({ analytics }: { analytics: ReturnType<typeof fetchPla
   );
 }
 
-export function AdminPortal() {
+export type AdminSection =
+  | 'all'
+  | 'users'
+  | 'institutions'
+  | 'configuration'
+  | 'moderation'
+  | 'analytics'
+  | 'reports';
+
+export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
   const [institutions, setInstitutions] = useState<InstitutionSummary[]>([]);
   const [configuration, setConfiguration] = useState<Array<{ label: string; value: string; description: string }>>([]);
   const [moderation, setModeration] = useState<ModerationTask[]>([]);
-  const [analytics, setAnalytics] = useState<Awaited<ReturnType<typeof fetchPlatformAnalytics>> | null>(null);
+  const [analytics, setAnalytics] = useState<PlatformAnalytics | null>(null);
   const [reports, setReports] = useState<ReportSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [newUser, setNewUser] = useState<{
+    firstName: string;
+    lastName: string;
+    email: string;
+    role: 'student' | 'instructor' | 'administrator';
+    password: string;
+  }>({
+    firstName: '',
+    lastName: '',
+    email: '',
+    role: 'student',
+    password: 'Password123!'
+  });
+
+  const [editingUser, setEditingUser] = useState<AdminUserSummary | null>(null);
+
+  const [createInstOpen, setCreateInstOpen] = useState(false);
+  const [newInstitution, setNewInstitution] = useState({ name: '', website: '' });
+  const [activeReport, setActiveReport] = useState<ReportSummary | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [userData, institutionData, configData, moderationData, analyticsData, reportData] = await Promise.all([
+        fetchAdminUsers(),
+        fetchInstitutions(),
+        fetchConfigurationMetrics(),
+        fetchModerationTasks(),
+        fetchPlatformAnalytics(),
+        fetchReportSummaries()
+      ]);
+      setUsers(userData);
+      setInstitutions(institutionData);
+      setConfiguration(configData);
+      setModeration(moderationData);
+      setAnalytics(analyticsData);
+      setReports(reportData);
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to load admin portal data.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const [userData, institutionData, configData, moderationData, analyticsData, reportData] = await Promise.all([
-          fetchAdminUsers(),
-          fetchInstitutions(),
-          fetchConfigurationMetrics(),
-          fetchModerationTasks(),
-          fetchPlatformAnalytics(),
-          fetchReportSummaries()
-        ]);
-        setUsers(userData);
-        setInstitutions(institutionData);
-        setConfiguration(configData);
-        setModeration(moderationData);
-        setAnalytics(analyticsData);
-        setReports(reportData);
-      } catch (err) {
-        setError((err as Error)?.message ?? 'Unable to load admin portal data.');
-      } finally {
-        setLoading(false);
-      }
-    }
-
     load();
-  }, []);
+  }, [load]);
+
+  const handleCreateUser = async () => {
+    if (!newUser.email.trim() || !newUser.firstName.trim() || !newUser.lastName.trim()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await createAdminUser(newUser);
+      setCreateUserOpen(false);
+      setNewUser({ firstName: '', lastName: '', email: '', role: 'student', password: 'Password123!' });
+      setStatusMessage('User account created.');
+      await load();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to create user.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveUserEdit = async () => {
+    if (!editingUser) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await updateAdminUser({
+        id: editingUser.id,
+        firstName: editingUser.firstName,
+        lastName: editingUser.lastName,
+        role: editingUser.role
+      });
+      setEditingUser(null);
+      setStatusMessage('User updated.');
+      await load();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to update user.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteUser = async (user: AdminUserSummary) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await deleteAdminUser(user.id);
+      setStatusMessage(`User ${user.email} deleted.`);
+      await load();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to delete user.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateInstitution = async () => {
+    if (!newInstitution.name.trim()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await createInstitution(newInstitution);
+      setCreateInstOpen(false);
+      setNewInstitution({ name: '', website: '' });
+      setStatusMessage('Institution added.');
+      await load();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to create institution.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteInstitution = async (inst: InstitutionSummary) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await deleteInstitution(inst.id);
+      setStatusMessage(`Institution "${inst.name}" deleted.`);
+      await load();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to delete institution.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleModerate = async (item: ModerationTask, status: 'published' | 'draft' | 'archived') => {
+    setSaving(true);
+    setError(null);
+    try {
+      await moderateContentItem(item.kind, item.id, status);
+      setStatusMessage(`Updated "${item.contentTitle}" to ${status}.`);
+      await load();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to update content status.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="mb-5" id="admin-portal">
@@ -103,180 +245,471 @@ export function AdminPortal() {
           {error}
         </div>
       ) : null}
+      {statusMessage ? (
+        <div className="alert alert-info d-flex align-items-center justify-content-between mb-4" role="status">
+          <span>{statusMessage}</span>
+          <Button variant="ghost" size="sm" onClick={() => setStatusMessage(null)}>
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
       {loading ? (
         <p className="small text-muted mb-3">Loading administration data…</p>
       ) : null}
-      <div className="row g-4 mb-4">
-        <div className="col-lg-8">
-          <Card className="h-100">
-            <CardHeader>
-              <CardTitle>User management</CardTitle>
-              <CardDescription>View and manage platform users across roles.</CardDescription>
-            </CardHeader>
-            <div className="table-responsive px-3 pb-3">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Last login</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {users.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell>{user.name}</TableCell>
-                      <TableCell>{user.email}</TableCell>
-                      <TableCell>{user.role}</TableCell>
-                      <TableCell>
-                        <Badge variant={user.status === 'active' ? 'success' : user.status === 'pending' ? 'warning' : 'muted'}>
-                          {user.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{user.lastLogin}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </Card>
-        </div>
 
-        <div className="col-lg-4">
-          <Card className="h-100" id="institutions">
-            <CardHeader>
-              <CardTitle>Institution management</CardTitle>
-              <CardDescription>Monitor institution activity and course adoption.</CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              {institutions.map((institution) => (
-                <div key={institution.id} className="card tile mb-3">
-                  <div className="card-body">
-                    <div className="d-flex align-items-center justify-content-between mb-3 gap-3">
-                      <div>
-                        <p className="fw-semibold mb-1">{institution.name}</p>
-                        <p className="small text-muted mb-0">{institution.region}</p>
+      {section === 'all' || section === 'users' || section === 'institutions' ? (
+        <div className="row g-4 mb-4">
+          {section === 'all' || section === 'users' ? (
+            <div className={section === 'all' ? 'col-lg-8' : 'col-12'}>
+              <Card className="h-100">
+                <CardHeader className="d-flex flex-row align-items-center justify-content-between gap-3">
+                  <div>
+                    <CardTitle>User management</CardTitle>
+                    <CardDescription>View, create, edit roles, and remove platform users.</CardDescription>
+                  </div>
+                  <Button size="sm" onClick={() => setCreateUserOpen(true)}>
+                    <Plus size={14} className="me-1" /> Add user
+                  </Button>
+                </CardHeader>
+                <div className="table-responsive px-3 pb-3">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Last seen</TableHead>
+                        <TableHead className="text-end">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {users.map((user) => (
+                        <TableRow key={user.id}>
+                          <TableCell>{user.name}</TableCell>
+                          <TableCell>{user.email}</TableCell>
+                          <TableCell className="text-capitalize">{user.role}</TableCell>
+                          <TableCell>
+                            <Badge variant={user.status === 'active' ? 'success' : user.status === 'pending' ? 'warning' : 'muted'}>
+                              {user.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>{user.lastLogin}</TableCell>
+                          <TableCell className="text-end">
+                            <div className="d-inline-flex gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Edit ${user.email}`}
+                                onClick={() => setEditingUser(user)}
+                              >
+                                <Pencil size={13} />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Delete ${user.email}`}
+                                onClick={() => handleDeleteUser(user)}
+                                disabled={saving}
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </Card>
+            </div>
+          ) : null}
+
+          {section === 'all' || section === 'institutions' ? (
+            <div className={section === 'all' ? 'col-lg-4' : 'col-12'}>
+              <Card className="h-100" id="institutions">
+                <CardHeader className="d-flex flex-row align-items-center justify-content-between gap-2">
+                  <div>
+                    <CardTitle>Institution management</CardTitle>
+                    <CardDescription>Monitor institutions and course adoption.</CardDescription>
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => setCreateInstOpen(true)}>
+                    <Plus size={14} className="me-1" /> Add
+                  </Button>
+                </CardHeader>
+                <div className="card-body pt-0">
+                  {institutions.length === 0 ? (
+                    <p className="small text-muted">No institutions found.</p>
+                  ) : (
+                    institutions.map((institution) => (
+                      <div key={institution.id} className="card tile mb-3">
+                        <div className="card-body">
+                          <div className="d-flex align-items-center justify-content-between mb-3 gap-3">
+                            <div>
+                              <p className="fw-semibold mb-1">{institution.name}</p>
+                              <p className="small text-muted mb-0">{institution.region}</p>
+                            </div>
+                            <div className="d-flex align-items-center gap-2">
+                              <Badge variant={institution.status === 'active' ? 'success' : 'secondary'}>{institution.status}</Badge>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Delete ${institution.name}`}
+                                onClick={() => handleDeleteInstitution(institution)}
+                                disabled={saving}
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="row g-2 small text-muted">
+                            <div className="col-6">{institution.courses} courses</div>
+                            <div className="col-6">{institution.activeUsers} active users</div>
+                          </div>
+                        </div>
                       </div>
-                      <Badge variant={institution.status === 'active' ? 'success' : 'secondary'}>{institution.status}</Badge>
-                    </div>
-                    <div className="row g-2 small text-muted">
-                      <div className="col-6">{institution.courses} courses</div>
-                      <div className="col-6">{institution.activeUsers} active users</div>
-                    </div>
-                  </div>
+                    ))
+                  )}
                 </div>
-              ))}
+              </Card>
             </div>
-          </Card>
+          ) : null}
         </div>
-      </div>
+      ) : null}
 
-      <div className="row g-4 mb-4" id="configuration">
-        <div className="col-lg-8">
-          <Card className="h-100">
-            <CardHeader>
-              <CardTitle>System configuration</CardTitle>
-              <CardDescription>Track essential platform settings and operational metrics.</CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              {configuration.map((item) => (
-                <div key={item.label} className="card tile mb-3">
-                  <div className="card-body">
-                    <p className="small text-muted mb-1">{item.label}</p>
-                    <p className="h6 mb-1">{item.value}</p>
-                    <p className="small text-muted mb-0">{item.description}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-
-        <div className="col-lg-4">
-          <Card className="h-100" id="moderation">
-            <CardHeader>
-              <CardTitle>Content moderation</CardTitle>
-              <CardDescription>Review flagged items and pending content tasks.</CardDescription>
-            </CardHeader>
-            <div className="table-responsive px-3 pb-3">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Content</TableHead>
-                    <TableHead>Course</TableHead>
-                    <TableHead>Submitted by</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Assigned</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {moderation.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>{item.contentTitle}</TableCell>
-                      <TableCell>{item.course}</TableCell>
-                      <TableCell>{item.submittedBy}</TableCell>
-                      <TableCell>
-                        <Badge variant={item.status === 'resolved' ? 'success' : item.status === 'review' ? 'warning' : 'secondary'}>
-                          {item.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{item.assigned}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      <div className="row g-4" id="analytics">
-        <div className="col-lg-8">
-          <Card className="h-100">
-            <CardHeader>
-              <CardTitle>Platform analytics</CardTitle>
-              <CardDescription>Analyze engagement, adoption, and system usage.</CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              {analytics ? <AnalyticsSummary analytics={analytics} /> : <p className="small text-muted">Loading analytics…</p>}
-            </div>
-          </Card>
-        </div>
-
-        <div className="col-lg-4">
-          <Card className="h-100" id="reports">
-            <CardHeader>
-              <CardTitle>Reporting</CardTitle>
-              <CardDescription>Latest generated reports and scheduling status.</CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              {reports.map((report) => (
-                <div key={report.id} className="card tile mb-3">
-                  <div className="card-body">
-                    <div className="d-flex align-items-center justify-content-between gap-3 mb-3">
-                      <div>
-                        <p className="fw-semibold mb-1">{report.title}</p>
-                        <p className="small text-muted mb-0">{report.category}</p>
+      {section === 'all' || section === 'configuration' || section === 'moderation' ? (
+        <div className="row g-4 mb-4" id="configuration">
+          {section === 'all' || section === 'configuration' ? (
+            <div className={section === 'all' ? 'col-lg-6' : 'col-12'}>
+              <Card className="h-100">
+                <CardHeader>
+                  <CardTitle>System configuration</CardTitle>
+                  <CardDescription>Track essential platform settings and operational metrics.</CardDescription>
+                </CardHeader>
+                <div className="card-body pt-0">
+                  {configuration.map((item) => (
+                    <div key={item.label} className="card tile mb-3">
+                      <div className="card-body">
+                        <p className="small text-muted mb-1">{item.label}</p>
+                        <p className="h6 mb-1">{item.value}</p>
+                        <p className="small text-muted mb-0">{item.description}</p>
                       </div>
-                      <Badge variant={report.status === 'ready' ? 'success' : report.status === 'scheduled' ? 'warning' : 'secondary'}>
-                        {report.status}
-                      </Badge>
                     </div>
-                    <div className="d-flex align-items-center justify-content-between gap-3 small text-muted">
-                      <p className="mb-0">Updated {report.updatedAt}</p>
-                      <Link href="/admin/reports" className="text-decoration-none text-primary">
-                        View report
-                      </Link>
-                    </div>
-                  </div>
+                  ))}
                 </div>
-              ))}
+              </Card>
             </div>
-          </Card>
+          ) : null}
+
+          {section === 'all' || section === 'moderation' ? (
+            <div className={section === 'all' ? 'col-lg-6' : 'col-12'}>
+              <Card className="h-100" id="moderation">
+                <CardHeader>
+                  <CardTitle>Content moderation</CardTitle>
+                  <CardDescription>Publish, unpublish, or archive courses and assessments.</CardDescription>
+                </CardHeader>
+                <div className="table-responsive px-3 pb-3">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Content</TableHead>
+                        <TableHead>Author</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-end">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {moderation.map((item) => (
+                        <TableRow key={`${item.kind}-${item.id}`}>
+                          <TableCell>
+                            <span className="fw-semibold d-block">{item.contentTitle}</span>
+                            <span className="text-muted small text-capitalize">{item.kind} · {item.course}</span>
+                          </TableCell>
+                          <TableCell>{item.submittedBy}</TableCell>
+                          <TableCell>
+                            <Badge variant={item.status === 'published' ? 'success' : item.status === 'draft' ? 'warning' : 'secondary'}>
+                              {item.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-end">
+                            <div className="d-inline-flex gap-1">
+                              {item.status !== 'published' ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => handleModerate(item, 'published')}
+                                  disabled={saving}
+                                >
+                                  Publish
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleModerate(item, 'draft')}
+                                  disabled={saving}
+                                >
+                                  Unpublish
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </Card>
+            </div>
+          ) : null}
         </div>
-      </div>
+      ) : null}
+
+      {section === 'all' || section === 'analytics' || section === 'reports' ? (
+        <div className="row g-4" id="analytics">
+          {section === 'all' || section === 'analytics' ? (
+            <div className={section === 'all' ? 'col-lg-8' : 'col-12'}>
+              <Card className="h-100">
+                <CardHeader>
+                  <CardTitle>Platform analytics</CardTitle>
+                  <CardDescription>Live engagement, adoption, and catalog metrics from SQLite.</CardDescription>
+                </CardHeader>
+                <div className="card-body pt-0">
+                  {analytics ? <AnalyticsSummary analytics={analytics} /> : <p className="small text-muted">Loading analytics…</p>}
+                </div>
+              </Card>
+            </div>
+          ) : null}
+
+          {section === 'all' || section === 'reports' ? (
+            <div className={section === 'all' ? 'col-lg-4' : 'col-12'}>
+              <Card className="h-100" id="reports">
+                <CardHeader>
+                  <CardTitle>Reporting</CardTitle>
+                  <CardDescription>Latest generated reports from live platform data.</CardDescription>
+                </CardHeader>
+                <div className="card-body pt-0">
+                  {reports.map((report) => (
+                    <div key={report.id} className="card tile mb-3">
+                      <div className="card-body">
+                        <div className="d-flex align-items-center justify-content-between gap-3 mb-3">
+                          <div>
+                            <p className="fw-semibold mb-1">{report.title}</p>
+                            <p className="small text-muted mb-0">{report.category}</p>
+                          </div>
+                          <Badge variant={report.status === 'ready' ? 'success' : report.status === 'scheduled' ? 'warning' : 'secondary'}>
+                            {report.status}
+                          </Badge>
+                        </div>
+                        <div className="d-flex align-items-center justify-content-between gap-3 small text-muted">
+                          <p className="mb-0">Updated {report.updatedAt}</p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setActiveReport(report)}
+                          >
+                            View report
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <Dialog open={createUserOpen} onOpenChange={setCreateUserOpen} title="Add platform user">
+        <div className="d-grid gap-3">
+          <div className="row g-3">
+            <div className="col-6">
+              <label className="small text-muted d-block">
+                First name
+                <Input
+                  value={newUser.firstName}
+                  onChange={(e) => setNewUser({ ...newUser, firstName: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="col-6">
+              <label className="small text-muted d-block">
+                Last name
+                <Input
+                  value={newUser.lastName}
+                  onChange={(e) => setNewUser({ ...newUser, lastName: e.target.value })}
+                />
+              </label>
+            </div>
+          </div>
+          <label className="small text-muted">
+            Email address
+            <Input
+              type="email"
+              value={newUser.email}
+              onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+            />
+          </label>
+          <div className="row g-3">
+            <div className="col-6">
+              <label className="small text-muted d-block">
+                Role
+                <Select
+                  value={newUser.role}
+                  onChange={(e) =>
+                    setNewUser({
+                      ...newUser,
+                      role: e.target.value as 'student' | 'instructor' | 'administrator'
+                    })
+                  }
+                >
+                  <option value="student">Student</option>
+                  <option value="instructor">Instructor</option>
+                  <option value="administrator">Administrator</option>
+                </Select>
+              </label>
+            </div>
+            <div className="col-6">
+              <label className="small text-muted d-block">
+                Initial password
+                <Input
+                  type="text"
+                  value={newUser.password}
+                  onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                />
+              </label>
+            </div>
+          </div>
+          <div className="d-flex justify-content-end gap-2 mt-2">
+            <Button variant="ghost" onClick={() => setCreateUserOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCreateUser}
+              disabled={saving || !newUser.email.trim() || !newUser.firstName.trim() || !newUser.lastName.trim()}
+            >
+              {saving ? 'Creating…' : 'Create user'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(editingUser)}
+        onOpenChange={(open) => {
+          if (!open) setEditingUser(null);
+        }}
+        title="Edit user"
+      >
+        {editingUser ? (
+          <div className="d-grid gap-3">
+            <div className="row g-3">
+              <div className="col-6">
+                <label className="small text-muted d-block">
+                  First name
+                  <Input
+                    value={editingUser.firstName ?? ''}
+                    onChange={(e) => setEditingUser({ ...editingUser, firstName: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="col-6">
+                <label className="small text-muted d-block">
+                  Last name
+                  <Input
+                    value={editingUser.lastName ?? ''}
+                    onChange={(e) => setEditingUser({ ...editingUser, lastName: e.target.value })}
+                  />
+                </label>
+              </div>
+            </div>
+            <label className="small text-muted">
+              Role
+              <Select
+                value={editingUser.role}
+                onChange={(e) =>
+                  setEditingUser({
+                    ...editingUser,
+                    role: e.target.value as AdminUserSummary['role']
+                  })
+                }
+              >
+                <option value="student">Student</option>
+                <option value="instructor">Instructor</option>
+                <option value="administrator">Administrator</option>
+              </Select>
+            </label>
+            <div className="d-flex justify-content-end gap-2 mt-2">
+              <Button variant="ghost" onClick={() => setEditingUser(null)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSaveUserEdit} disabled={saving}>
+                {saving ? 'Saving…' : 'Save changes'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
+
+      <Dialog open={createInstOpen} onOpenChange={setCreateInstOpen} title="Add institution">
+        <div className="d-grid gap-3">
+          <label className="small text-muted">
+            Institution name
+            <Input
+              value={newInstitution.name}
+              onChange={(e) => setNewInstitution({ ...newInstitution, name: e.target.value })}
+              placeholder="e.g. Saint Francis North Campus"
+            />
+          </label>
+          <label className="small text-muted">
+            Website or region
+            <Input
+              value={newInstitution.website}
+              onChange={(e) => setNewInstitution({ ...newInstitution, website: e.target.value })}
+              placeholder="https://..."
+            />
+          </label>
+          <div className="d-flex justify-content-end gap-2 mt-2">
+            <Button variant="ghost" onClick={() => setCreateInstOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleCreateInstitution} disabled={saving || !newInstitution.name.trim()}>
+              {saving ? 'Saving…' : 'Add institution'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(activeReport)}
+        onOpenChange={(open) => {
+          if (!open) setActiveReport(null);
+        }}
+        title={activeReport?.title ?? 'Report'}
+      >
+        {activeReport ? (
+          <div className="d-grid gap-3">
+            <div className="d-flex align-items-center gap-2">
+              <Badge variant="secondary">{activeReport.category}</Badge>
+              <Badge variant="success">{activeReport.status}</Badge>
+              <span className="small text-muted">Updated {activeReport.updatedAt}</span>
+            </div>
+            <p className="mb-0">{activeReport.summary}</p>
+            <div className="d-flex justify-content-end">
+              <Button variant="ghost" onClick={() => setActiveReport(null)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
     </div>
   );
 }

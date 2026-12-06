@@ -20,21 +20,21 @@ const contentTypes: ContentType[] = [
     description: 'Create and publish educational content for learners.',
     icon: BookOpen,
     color: 'blue',
-    href: '/instructor#instructor-portal'
+    href: '/instructor/courses'
   },
   {
     label: 'Lesson',
     description: 'Add a lesson with text, media, and resources to a module.',
     icon: FileText,
     color: 'orange',
-    href: '/instructor#instructor-portal'
+    href: '/instructor/courses'
   },
   {
     label: 'Quiz',
     description: 'Create an assessment that evaluates learners’ understanding of the material.',
     icon: ListChecks,
     color: 'yellow',
-    href: '/instructor#assessment-builder',
+    href: '/instructor/assessments',
     tag: { label: 'Auto-graded', kind: 'ai' }
   },
   {
@@ -42,7 +42,7 @@ const contentTypes: ContentType[] = [
     description: 'Create assignments for learners to complete before a deadline.',
     icon: ClipboardList,
     color: 'indigo',
-    href: '/instructor#assessment-builder'
+    href: '/instructor/assessments'
   },
   {
     label: 'Learning path',

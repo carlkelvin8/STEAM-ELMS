@@ -14,7 +14,15 @@ type QuestionAnswer = {
   response: string | string[] | boolean;
 };
 
-export function AssessmentPlayer({ assessmentId, userId }: { assessmentId: string; userId: string }) {
+export function AssessmentPlayer({
+  assessmentId,
+  userId,
+  onSubmitted
+}: {
+  assessmentId: string;
+  userId: string;
+  onSubmitted?: () => void;
+}) {
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
@@ -23,12 +31,19 @@ export function AssessmentPlayer({ assessmentId, userId }: { assessmentId: strin
   const [error, setError] = useState('');
 
   useEffect(() => {
+    setAssessment(null);
+    setError('');
+    setResult(null);
     async function load() {
       try {
         const [assessmentData, questionData] = await Promise.all([
           fetchAssessmentDetails(assessmentId),
           fetchQuestions(assessmentId)
         ]);
+        if (!assessmentData) {
+          setError('Assessment not found or no longer available.');
+          return;
+        }
         setAssessment(assessmentData);
         setQuestions(questionData);
       } catch (err) {
@@ -65,6 +80,7 @@ export function AssessmentPlayer({ assessmentId, userId }: { assessmentId: strin
 
       const attempt = await submitAttempt(payload);
       setResult({ score: attempt.score ?? null, status: attempt.status });
+      onSubmitted?.();
     } catch (err) {
       console.error(err);
       setError('Unable to submit assessment at this time.');

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ElementType } from 'react';
+import { useEffect, useState, type ElementType } from 'react';
 import {
   Activity,
   Award,
@@ -14,16 +14,24 @@ import {
   HeartPulse,
   Layers,
   TrendingUp,
-  Users,
-  Video
+  Users
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { ProgressRing } from '@/components/ui/progress-ring';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import { StudentPortal } from '@/features/dashboard/student-portal';
 import { InstructorPortal } from '@/features/dashboard/instructor-portal';
 import { AdminPortal } from '@/features/dashboard/admin-portal';
+import { fetchStudentPortalData } from '@/services/studentPortalService';
+import { fetchAllLessons, fetchAllModules, fetchCourses } from '@/services/lmsService';
+import { fetchAssessments } from '@/services/assessmentService';
+import {
+  fetchInstitutions,
+  fetchModerationTasks,
+  fetchPlatformAnalytics
+} from '@/services/adminPortalService';
 
 type DashboardRole = 'student' | 'instructor' | 'administrator';
 
@@ -40,87 +48,98 @@ type MetricCard = {
   };
 };
 
-const dashboardData: Record<DashboardRole, { cards: MetricCard[]; activity: { name: string; detail: string; status: string; progress: string }[]; summary: { label: string; value: string; icon: ElementType }[] }> = {
+type ActivityRow = {
+  name: string;
+  detail: string;
+  status: string;
+  progress: string;
+};
+
+type SummaryRow = {
+  label: string;
+  value: string;
+  icon: ElementType;
+};
+
+type OverviewState = {
+  cards: MetricCard[];
+  activity: ActivityRow[];
+  summary: SummaryRow[];
+};
+
+const initialOverview: Record<DashboardRole, OverviewState> = {
   student: {
     cards: [
       {
         title: 'Active courses',
         icon: BookOpen,
         tone: 'indigo',
-        trend: [3, 4, 4, 5, 5, 6, 7],
+        trend: [1, 1, 2, 2, 3, 3, 3],
         description: 'Courses currently in progress.',
-        value: '7',
-        badge: { label: '+2 this term', variant: 'success' }
+        value: '…',
+        badge: { label: 'Live', variant: 'secondary' }
       },
       {
         title: 'Completion rate',
         icon: TrendingUp,
         tone: 'blue',
-        trend: [58, 61, 60, 66, 69, 71, 74],
+        trend: [20, 35, 45, 50, 60, 70, 75],
         description: 'Average progress across enrolled courses.',
-        value: '74%',
+        value: '…',
         badge: { label: 'On track', variant: 'secondary' }
       },
       {
-        title: 'Badges earned',
+        title: 'Certificates earned',
         icon: Award,
         tone: 'yellow',
-        trend: [1, 1, 2, 3, 3, 4, 5],
-        description: 'Milestones unlocked this month.',
-        value: '5',
-        badge: { label: '+1 this week', variant: 'success' }
+        trend: [0, 0, 1, 1, 1, 1, 1],
+        description: 'Credentials unlocked from completed courses.',
+        value: '…',
+        badge: { label: 'Verified', variant: 'success' }
       }
     ],
-    activity: [
-      { name: 'Maria Garcia', detail: 'Digital Learning Design', status: 'Active', progress: '82%' },
-      { name: 'James Lum', detail: 'Foundations of Analytics', status: 'Pending', progress: '42%' },
-      { name: 'Aisha Khan', detail: 'Intro to Instructional Design', status: 'Active', progress: '96%' }
-    ],
+    activity: [],
     summary: [
-      { label: 'Courses enrolled', value: '7', icon: BookOpen },
-      { label: 'Hours studied', value: '54', icon: Clock },
-      { label: 'Certificates earned', value: '3', icon: Award }
+      { label: 'Courses enrolled', value: '…', icon: BookOpen },
+      { label: 'Lessons available', value: '…', icon: Clock },
+      { label: 'Pending assessments', value: '…', icon: ClipboardCheck }
     ]
   },
   instructor: {
     cards: [
       {
-        title: 'Published lessons',
-        icon: Layers,
+        title: 'Courses created',
+        icon: BookOpen,
         tone: 'indigo',
-        trend: [22, 25, 27, 30, 33, 34, 38],
-        description: 'Lessons available to enrolled students.',
-        value: '38',
-        badge: { label: '+4 this month', variant: 'success' }
+        trend: [1, 1, 2, 2, 3, 3, 4],
+        description: 'Total courses in your teaching catalog.',
+        value: '…',
+        badge: { label: 'Live', variant: 'secondary' }
       },
       {
-        title: 'Active learners',
-        icon: Users,
+        title: 'Lessons created',
+        icon: Layers,
         tone: 'blue',
-        trend: [1180, 1210, 1195, 1230, 1222, 1240, 1248],
-        description: 'Students currently engaged in your courses.',
-        value: '1,248',
-        badge: { label: 'Stable', variant: 'secondary' }
+        trend: [1, 2, 3, 4, 5, 6, 8],
+        description: 'Lessons across your course modules.',
+        value: '…',
+        badge: { label: 'Active', variant: 'secondary' }
       },
       {
-        title: 'Assignments graded',
+        title: 'Assessments',
         icon: ClipboardCheck,
         tone: 'teal',
-        trend: [40, 48, 52, 50, 61, 66, 72],
-        description: 'Submissions reviewed this week.',
-        value: '72',
-        badge: { label: '+12 since Monday', variant: 'success' }
+        trend: [1, 1, 2, 2, 3, 4, 4],
+        description: 'Quizzes and assignments in your courses.',
+        value: '…',
+        badge: { label: 'Auto-graded', variant: 'success' }
       }
     ],
-    activity: [
-      { name: 'Course review', detail: 'Introduction to Learning Analytics', status: 'Published', progress: '87%' },
-      { name: 'Quiz launch', detail: 'Instructional Design Basics', status: 'Ready', progress: '100%' },
-      { name: 'Student feedback', detail: 'Course improvement plan', status: 'In review', progress: '60%' }
-    ],
+    activity: [],
     summary: [
-      { label: 'Courses active', value: '12', icon: BookOpen },
-      { label: 'Assignments published', value: '24', icon: FileCheck2 },
-      { label: 'Live sessions', value: '6', icon: Video }
+      { label: 'Published courses', value: '…', icon: BookOpen },
+      { label: 'Modules total', value: '…', icon: Layers },
+      { label: 'Published assessments', value: '…', icon: FileCheck2 }
     ]
   },
   administrator: {
@@ -129,54 +148,51 @@ const dashboardData: Record<DashboardRole, { cards: MetricCard[]; activity: { na
         title: 'Active institutions',
         icon: Building2,
         tone: 'indigo',
-        trend: [10, 11, 11, 12, 13, 13, 14],
+        trend: [1, 1, 1, 1, 1, 1, 1],
         description: 'Learning organizations currently onboarded.',
-        value: '14',
-        badge: { label: '+1 this month', variant: 'success' }
+        value: '…',
+        badge: { label: 'Live', variant: 'secondary' }
       },
       {
         title: 'Users managed',
         icon: Users,
         tone: 'blue',
-        trend: [8200, 8450, 8610, 8900, 9050, 9280, 9432],
-        description: 'Total users across the platform.',
-        value: '9,432',
-        badge: { label: 'Monitoring', variant: 'secondary' }
+        trend: [2, 2, 3, 3, 3, 3, 4],
+        description: 'Total registered accounts on the platform.',
+        value: '…',
+        badge: { label: 'SQLite', variant: 'secondary' }
       },
       {
         title: 'System health',
         icon: HeartPulse,
         tone: 'teal',
-        trend: [97, 99, 98, 99, 99, 100, 99],
-        description: 'Platform status and performance.',
+        trend: [98, 99, 99, 100, 100, 100, 100],
+        description: 'Platform status and retention rate.',
         value: 'Good',
-        badge: { label: 'No incidents', variant: 'success' }
+        badge: { label: 'Operational', variant: 'success' }
       }
     ],
-    activity: [
-      { name: 'User audit', detail: 'Review administrator activity', status: 'Complete', progress: '100%' },
-      { name: 'Policy update', detail: 'Apply new role controls', status: 'Pending', progress: '45%' },
-      { name: 'Backup verification', detail: 'Daily backup completed', status: 'Success', progress: '100%' }
-    ],
+    activity: [],
     summary: [
-      { label: 'Institution sites', value: '14', icon: Building2 },
-      { label: 'Active sessions', value: '2,134', icon: Activity },
-      { label: 'Pending approvals', value: '8', icon: CalendarClock }
+      { label: 'Published courses', value: '…', icon: BookOpen },
+      { label: 'Total assessments', value: '…', icon: Activity },
+      { label: 'Retention rate', value: '…', icon: CalendarClock }
     ]
   }
 };
 
 const statusVariant: Record<string, 'success' | 'warning' | 'default' | 'secondary'> = {
   Active: 'success',
+  Completed: 'success',
   Published: 'success',
   Complete: 'success',
   Success: 'success',
   Ready: 'default',
   Pending: 'warning',
+  Draft: 'warning',
   'In review': 'warning'
 };
 
-// Thumbnail colours cycle through the content-type palette.
 const thumbColors = ['blue', 'pink', 'yellow', 'teal', 'orange', 'indigo'] as const;
 const thumbIcons: Record<DashboardRole, ElementType> = {
   student: BookOpen,
@@ -184,7 +200,6 @@ const thumbIcons: Record<DashboardRole, ElementType> = {
   administrator: ClipboardCheck
 };
 
-/** Small trend line rendered from a list of values. */
 function Sparkline({ values, id }: { values: number[]; id: string }) {
   const width = 120;
   const height = 40;
@@ -192,7 +207,7 @@ function Sparkline({ values, id }: { values: number[]; id: string }) {
   const max = Math.max(...values);
   const range = max - min || 1;
   const points = values.map((value, index) => {
-    const x = (index / (values.length - 1)) * width;
+    const x = (index / Math.max(1, values.length - 1)) * width;
     const y = height - 4 - ((value - min) / range) * (height - 8);
     return [x, y] as const;
   });
@@ -213,14 +228,164 @@ function Sparkline({ values, id }: { values: number[]; id: string }) {
   );
 }
 
-export function DashboardShell({ role }: { role: DashboardRole }) {
-  const data = dashboardData[role];
+export function DashboardShell({ role, showPortal = true }: { role: DashboardRole; showPortal?: boolean }) {
+  const { session } = useSupabaseAuth();
+  const [overview, setOverview] = useState<OverviewState>(initialOverview[role]);
   const ThumbIcon = thumbIcons[role];
+  const userId = session?.user.id;
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadOverview() {
+      if (role === 'student') {
+        if (!userId) return;
+        const bundle = await fetchStudentPortalData(userId);
+        if (!active) return;
+
+        const avgProgress =
+          bundle.enrollments.length > 0
+            ? Math.round(
+                bundle.enrollments.reduce((sum, e) => sum + e.progress, 0) / bundle.enrollments.length
+              )
+            : 0;
+        const pendingAssessments = bundle.assessments.filter((a) => a.status === 'pending').length;
+
+        setOverview({
+          cards: [
+            {
+              ...initialOverview.student.cards[0],
+              value: String(bundle.enrollments.length),
+              badge: { label: 'Enrolled', variant: 'success' }
+            },
+            {
+              ...initialOverview.student.cards[1],
+              value: `${avgProgress}%`,
+              badge: { label: avgProgress >= 50 ? 'On track' : 'In progress', variant: 'secondary' }
+            },
+            {
+              ...initialOverview.student.cards[2],
+              value: String(bundle.certificates.length),
+              badge: { label: 'Earned', variant: 'success' }
+            }
+          ],
+          activity: bundle.enrollments.slice(0, 5).map((course) => ({
+            name: course.title,
+            detail: course.summary,
+            status: course.status === 'completed' ? 'Completed' : 'Active',
+            progress: `${course.progress}%`
+          })),
+          summary: [
+            { label: 'Courses enrolled', value: String(bundle.enrollments.length), icon: BookOpen },
+            { label: 'Lessons available', value: String(bundle.lessons.length), icon: Clock },
+            { label: 'Pending assessments', value: String(pendingAssessments), icon: ClipboardCheck }
+          ]
+        });
+      } else if (role === 'instructor') {
+        if (!userId) return;
+        const [courses, allModules, allLessons, assessments] = await Promise.all([
+          fetchCourses(userId),
+          fetchAllModules(),
+          fetchAllLessons(),
+          fetchAssessments(userId)
+        ]);
+        if (!active) return;
+
+        const courseIds = new Set(courses.map((c) => c.id));
+        const myModules = allModules.filter((m) => courseIds.has(m.course_id));
+        const myModuleIds = new Set(myModules.map((m) => m.id));
+        const myLessons = allLessons.filter((l) => myModuleIds.has(l.module_id));
+        const publishedCourses = courses.filter((c) => c.status === 'published').length;
+        const publishedAssessments = assessments.filter(
+          (a) => a.published || a.status === 'published'
+        ).length;
+
+        setOverview({
+          cards: [
+            {
+              ...initialOverview.instructor.cards[0],
+              value: String(courses.length),
+              badge: { label: `${publishedCourses} published`, variant: 'success' }
+            },
+            {
+              ...initialOverview.instructor.cards[1],
+              value: String(myLessons.length),
+              badge: { label: `${myModules.length} modules`, variant: 'secondary' }
+            },
+            {
+              ...initialOverview.instructor.cards[2],
+              value: String(assessments.length),
+              badge: { label: `${publishedAssessments} published`, variant: 'success' }
+            }
+          ],
+          activity: courses.slice(0, 5).map((course) => {
+            const modCount = myModules.filter((m) => m.course_id === course.id).length;
+            return {
+              name: course.title,
+              detail: `${course.level} · ${modCount} module${modCount === 1 ? '' : 's'}`,
+              status: course.status === 'published' ? 'Published' : 'Draft',
+              progress: course.status === 'published' ? '100%' : '50%'
+            };
+          }),
+          summary: [
+            { label: 'Published courses', value: String(publishedCourses), icon: BookOpen },
+            { label: 'Modules total', value: String(myModules.length), icon: Layers },
+            { label: 'Published assessments', value: String(publishedAssessments), icon: FileCheck2 }
+          ]
+        });
+      } else {
+        const [analytics, institutions, moderation] = await Promise.all([
+          fetchPlatformAnalytics(),
+          fetchInstitutions(),
+          fetchModerationTasks()
+        ]);
+        if (!active) return;
+
+        setOverview({
+          cards: [
+            {
+              ...initialOverview.administrator.cards[0],
+              value: String(institutions.length),
+              badge: { label: 'Active', variant: 'success' }
+            },
+            {
+              ...initialOverview.administrator.cards[1],
+              value: String(analytics.activeUsers),
+              badge: { label: 'Registered', variant: 'secondary' }
+            },
+            {
+              ...initialOverview.administrator.cards[2],
+              value: `${analytics.retentionRate}%`,
+              description: 'Platform retention across active enrollments.',
+              badge: { label: 'Operational', variant: 'success' }
+            }
+          ],
+          activity: moderation.slice(0, 5).map((item) => ({
+            name: item.contentTitle,
+            detail: `${item.kind} · ${item.submittedBy}`,
+            status: item.status === 'published' ? 'Published' : 'Draft',
+            progress: item.status === 'published' ? '100%' : '50%'
+          })),
+          summary: [
+            { label: 'Published courses', value: String(analytics.coursesPublished), icon: BookOpen },
+            { label: 'Total assessments', value: String(analytics.totalAssessments), icon: Activity },
+            { label: 'Retention rate', value: `${analytics.retentionRate}%`, icon: CalendarClock }
+          ]
+        });
+      }
+    }
+
+    loadOverview().catch((err) => console.error(err));
+
+    return () => {
+      active = false;
+    };
+  }, [role, userId]);
 
   return (
     <section className="mb-5" id="overview">
       <div className="row g-3 mb-3">
-        {data.cards.map((card, index) => {
+        {overview.cards.map((card, index) => {
           const Icon = card.icon;
           return (
             <div key={card.title} className="col-md-6 col-xl-4">
@@ -249,10 +414,10 @@ export function DashboardShell({ role }: { role: DashboardRole }) {
             <div className="section-bar">
               <div>
                 <h2>Recent activity</h2>
-                <p>Review the latest course and platform updates.</p>
+                <p>Live course and platform items from the database.</p>
               </div>
               <span className="tag">
-                <CalendarClock size={12} /> This week
+                <CalendarClock size={12} /> Live
               </span>
             </div>
             <div className="table-responsive">
@@ -265,33 +430,41 @@ export function DashboardShell({ role }: { role: DashboardRole }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.activity.map((item, index) => {
-                    const progress = Number.parseInt(item.progress, 10) || 0;
-                    const color = thumbColors[index % thumbColors.length];
-                    return (
-                      <TableRow key={item.name}>
-                        <TableCell>
-                          <div className="d-flex align-items-center gap-3">
-                            <span className={`thumb cover--${color}`}>
-                              <span className={`sq sq--xs sq--${color}`}>
-                                <ThumbIcon size={11} />
+                  {overview.activity.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={3} className="text-center small text-muted">
+                        No recent items yet.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    overview.activity.map((item, index) => {
+                      const progress = Number.parseInt(item.progress, 10) || 0;
+                      const color = thumbColors[index % thumbColors.length];
+                      return (
+                        <TableRow key={`${item.name}-${index}`}>
+                          <TableCell>
+                            <div className="d-flex align-items-center gap-3">
+                              <span className={`thumb cover--${color}`}>
+                                <span className={`sq sq--xs sq--${color}`}>
+                                  <ThumbIcon size={11} />
+                                </span>
                               </span>
-                            </span>
-                            <span className="min-w-0">
-                              <span className="d-block fw-semibold text-strong text-truncate">{item.name}</span>
-                              <span className="d-block small text-muted text-truncate">{item.detail}</span>
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={statusVariant[item.status] ?? 'secondary'}>{item.status}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <ProgressRing value={progress} tone={progress < 50 ? 'warning' : 'success'} />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
+                              <span className="min-w-0">
+                                <span className="d-block fw-semibold text-strong text-truncate">{item.name}</span>
+                                <span className="d-block small text-muted text-truncate">{item.detail}</span>
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={statusVariant[item.status] ?? 'secondary'}>{item.status}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <ProgressRing value={progress} tone={progress < 50 ? 'warning' : 'success'} />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
                 </TableBody>
               </Table>
             </div>
@@ -308,7 +481,7 @@ export function DashboardShell({ role }: { role: DashboardRole }) {
             </div>
             <div className="px-3 pb-3">
               <ul className="prop-list">
-                {data.summary.map((item) => {
+                {overview.summary.map((item) => {
                   const Icon = item.icon;
                   return (
                     <li key={item.label} className="prop">
@@ -320,16 +493,16 @@ export function DashboardShell({ role }: { role: DashboardRole }) {
                 })}
               </ul>
               <div className="d-flex align-items-center gap-2 small text-muted px-2 pt-3">
-                <CheckCircle2 size={14} style={{ color: 'var(--success)' }} /> Updated just now
+                <CheckCircle2 size={14} style={{ color: 'var(--success)' }} /> Synced with local SQLite
               </div>
             </div>
           </Card>
         </div>
       </div>
 
-      {role === 'student' ? <StudentPortal /> : null}
-      {role === 'instructor' ? <InstructorPortal /> : null}
-      {role === 'administrator' ? <AdminPortal /> : null}
+      {showPortal && role === 'student' ? <StudentPortal /> : null}
+      {showPortal && role === 'instructor' ? <InstructorPortal /> : null}
+      {showPortal && role === 'administrator' ? <AdminPortal /> : null}
     </section>
   );
 }

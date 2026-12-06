@@ -1,24 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Award, BookOpen, ClipboardCheck, PlayCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Award, BookOpen, CheckCircle2, ClipboardCheck, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { AssessmentPlayer } from '@/features/dashboard/assessment-player';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
+import type { Course } from '@/database/schema';
 import {
-  fetchLearningHistory,
-  fetchStudentAssessments,
-  fetchStudentCertificates,
-  fetchStudentEnrollments,
-  fetchStudentLessons,
+  enrollInCourse,
+  fetchStudentPortalData,
   LearningHistoryPoint,
   StudentAssessmentSummary,
   StudentCertificateSummary,
   StudentCourseSummary,
   StudentLessonSummary,
+  updateEnrollmentProgress
 } from '@/services/studentPortalService';
 
 function LearningHistoryBars({ data }: { data: LearningHistoryPoint[] }) {
@@ -57,46 +56,95 @@ function LearningHistoryBars({ data }: { data: LearningHistoryPoint[] }) {
   );
 }
 
-export function StudentPortal() {
+export type StudentSection = 'all' | 'enrollments' | 'lessons' | 'assessments' | 'certificates' | 'analytics';
+
+export function StudentPortal({ section = 'all' }: { section?: StudentSection }) {
   const { session } = useSupabaseAuth();
   const [enrollments, setEnrollments] = useState<StudentCourseSummary[]>([]);
+  const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
   const [lessons, setLessons] = useState<StudentLessonSummary[]>([]);
   const [assessments, setAssessments] = useState<StudentAssessmentSummary[]>([]);
   const [certificates, setCertificates] = useState<StudentCertificateSummary[]>([]);
   const [history, setHistory] = useState<LearningHistoryPoint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeAction, setActiveAction] = useState<{ title: string; detail: string } | null>(null);
+  const [activeCourse, setActiveCourse] = useState<StudentCourseSummary | null>(null);
+  const [activeLesson, setActiveLesson] = useState<StudentLessonSummary | null>(null);
   const [activeAssessment, setActiveAssessment] = useState<{ id: string; title: string } | null>(null);
+  const [activeCertificate, setActiveCertificate] = useState<StudentCertificateSummary | null>(null);
   const userId = session?.user.id ?? 'current-user';
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const [courseData, lessonData, assessmentData, certificateData, historyData] =
-          await Promise.all([
-            fetchStudentEnrollments(userId),
-            fetchStudentLessons(userId),
-            fetchStudentAssessments(userId),
-            fetchStudentCertificates(userId),
-            fetchLearningHistory(userId),
-          ]);
-        setEnrollments(courseData);
-        setLessons(lessonData);
-        setAssessments(assessmentData);
-        setCertificates(certificateData);
-        setHistory(historyData);
-      } catch (err) {
-        setError((err as Error)?.message ?? 'Unable to load student portal.');
-      } finally {
-        setLoading(false);
-      }
+  const loadAll = useCallback(async () => {
+    if (!session?.user.id) {
+      setLoading(false);
+      return;
     }
 
-    load();
-  }, [userId]);
+    setLoading(true);
+    setError(null);
+    try {
+      const bundle = await fetchStudentPortalData(userId);
+      setEnrollments(bundle.enrollments);
+      setAvailableCourses(bundle.availableCourses);
+      setLessons(bundle.lessons);
+      setAssessments(bundle.assessments);
+      setCertificates(bundle.certificates);
+      setHistory(bundle.history);
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to load student portal.');
+    } finally {
+      setLoading(false);
+    }
+  }, [session?.user.id, userId]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleEnroll = async (course: Course) => {
+    setBusyId(course.id);
+    setError(null);
+    try {
+      await enrollInCourse(userId, course.id);
+      setActiveAction({
+        title: `Enrolled in ${course.title}`,
+        detail: 'Course added to your active enrollments.'
+      });
+      await loadAll();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to enroll.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCompleteLesson = async (lesson: StudentLessonSummary) => {
+    const enrollment = enrollments.find((e) => e.id === lesson.courseId);
+    if (!enrollment?.enrollmentId) {
+      setActiveLesson(null);
+      return;
+    }
+
+    setBusyId(lesson.id);
+    try {
+      const nextProgress = Math.min(100, Math.max(enrollment.progress + 25, 50));
+      await updateEnrollmentProgress(enrollment.enrollmentId, nextProgress);
+      setActiveLesson(null);
+      setActiveAction({
+        title: `Completed: ${lesson.title}`,
+        detail: `Course progress updated to ${nextProgress}%.`
+      });
+      await loadAll();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to update lesson progress.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const totalHours = history.reduce((sum, p) => sum + p.value, 0);
 
   return (
     <div className="mb-5" id="student-portal">
@@ -116,309 +164,342 @@ export function StudentPortal() {
           </Button>
         </div>
       ) : null}
-      <div className="row g-4 mb-4">
-        <div className="col-lg-8">
-          <Card className="h-100">
-            <CardHeader>
-              <CardTitle>Active enrollments</CardTitle>
-              <CardDescription>Continue learning with your current course roster.</CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              {loading ? (
-                <p className="small text-muted">Loading course progress…</p>
-              ) : (
-                enrollments.map((course, index) => (
-                  <div key={course.id} className="card tile mb-3">
-                    <div className="card-body">
-                      <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
-                        <div className="d-flex align-items-center gap-3 min-w-0">
-                          <span
-                            className={`thumb cover--${['blue', 'pink', 'yellow', 'teal'][index % 4]}`}
-                          >
-                            <span
-                              className={`sq sq--xs sq--${['blue', 'pink', 'yellow', 'teal'][index % 4]}`}
-                            >
-                              <BookOpen size={11} />
+
+      {section === 'all' || section === 'enrollments' ? (
+        <div className="row g-4 mb-4">
+          <div className="col-lg-8">
+            <Card className="h-100">
+              <CardHeader>
+                <CardTitle>Active enrollments</CardTitle>
+                <CardDescription>Continue learning with your current course roster.</CardDescription>
+              </CardHeader>
+              <div className="card-body pt-0">
+                {loading ? (
+                  <p className="small text-muted">Loading course progress…</p>
+                ) : enrollments.length === 0 ? (
+                  <p className="small text-muted">You are not enrolled in any courses yet. Enroll in a published course below.</p>
+                ) : (
+                  enrollments.map((course, index) => (
+                    <div key={course.id} className="card tile mb-3">
+                      <div className="card-body">
+                        <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+                          <div className="d-flex align-items-center gap-3 min-w-0">
+                            <span className={`thumb cover--${['blue', 'pink', 'yellow', 'teal'][index % 4]}`}>
+                              <span className={`sq sq--xs sq--${['blue', 'pink', 'yellow', 'teal'][index % 4]}`}>
+                                <BookOpen size={11} />
+                              </span>
                             </span>
-                          </span>
-                          <div className="min-w-0">
-                            <p className="fw-semibold text-strong mb-1">{course.title}</p>
-                            <p className="small text-muted mb-0">{course.summary}</p>
+                            <div className="min-w-0">
+                              <p className="fw-semibold text-strong mb-1">{course.title}</p>
+                              <p className="small text-muted mb-0">{course.summary}</p>
+                            </div>
+                          </div>
+                          <div className="d-flex align-items-center gap-2">
+                            <Badge variant={course.status === 'active' || course.status === 'completed' ? 'success' : 'secondary'}>
+                              {course.status}
+                            </Badge>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setActiveCourse(course)}
+                            >
+                              View course
+                            </Button>
                           </div>
                         </div>
-                        <div className="d-flex align-items-center gap-2">
-                          <Badge variant={course.status === 'active' ? 'success' : 'secondary'}>
-                            {course.status}
-                          </Badge>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              setActiveAction({
-                                title: course.title,
-                                detail: `${course.summary} (${course.progress}% complete)`
-                              });
-                              document.getElementById('lessons')?.scrollIntoView({ behavior: 'smooth' });
-                            }}
+                        <div className="mt-3">
+                          <div className="d-flex justify-content-between small mb-2">
+                            <span className="text-muted">Progress</span>
+                            <span className="fw-semibold text-strong tabular">
+                              {course.progress}% complete
+                            </span>
+                          </div>
+                          <div
+                            className="progress"
+                            style={{ height: 8 }}
+                            role="progressbar"
+                            aria-label={`${course.title} progress`}
+                            aria-valuenow={course.progress}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
                           >
-                            View course
-                          </Button>
-                        </div>
-                      </div>
-                      <div className="mt-3">
-                        <div className="d-flex justify-content-between small mb-2">
-                          <span className="text-muted">Progress</span>
-                          <span className="fw-semibold text-strong tabular">
-                            {course.progress}% complete
-                          </span>
-                        </div>
-                        <div
-                          className="progress"
-                          style={{ height: 8 }}
-                          role="progressbar"
-                          aria-label={`${course.title} progress`}
-                          aria-valuenow={course.progress}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                        >
-                          <div className="progress-bar" style={{ width: `${course.progress}%` }} />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </Card>
-        </div>
-
-        <div className="col-lg-4">
-          <Card className="h-100">
-            <CardHeader>
-              <CardTitle>Learning dashboard</CardTitle>
-              <CardDescription>
-                Key insights for your study habit and achievement pace.
-              </CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              <div className="card tile mb-3">
-                <div className="card-body p-3">
-                  <p className="small text-muted mb-1">Weekly focus</p>
-                  <p className="metric__value mt-0 mb-1">18h</p>
-                  <p className="small text-muted mb-0">Time logged this week on active courses.</p>
-                </div>
-              </div>
-              <div className="card tile mb-3">
-                <div className="card-body p-3">
-                  <p className="small text-muted mb-1">Recent streak</p>
-                  <p className="metric__value mt-0 mb-1">6 days</p>
-                  <p className="small text-muted mb-0">
-                    Consistent learning streak across all courses.
-                  </p>
-                </div>
-              </div>
-              <div className="card tile">
-                <div className="card-body p-3">
-                  <p className="small text-muted mb-1">Certificate progress</p>
-                  <p className="metric__value mt-0 mb-1">1 earned</p>
-                  <p className="small text-muted mb-0">
-                    Certificates completed for courses this term.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      <div className="row g-4 mb-4">
-        <div className="col-lg-8">
-          <Card className="h-100" id="lessons">
-            <CardHeader>
-              <CardTitle>Lesson queue</CardTitle>
-              <CardDescription>
-                Jump into your next lessons and keep pace with your learning schedule.
-              </CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              {lessons.map((lesson) => (
-                <div key={lesson.id} className="card tile mb-3">
-                  <div className="card-body">
-                    <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
-                      <div className="d-flex align-items-start gap-3">
-                        <span className="sq sq--orange mt-1">
-                          <PlayCircle size={14} />
-                        </span>
-                        <div>
-                          <p className="fw-semibold text-strong mb-1">{lesson.title}</p>
-                          <p className="small text-muted mb-0">
-                            {lesson.module} · {lesson.course}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="d-flex align-items-center gap-2">
-                        <Badge
-                          variant={
-                            lesson.status === 'completed'
-                              ? 'success'
-                              : lesson.status === 'in progress'
-                                ? 'warning'
-                                : 'secondary'
-                          }
-                        >
-                          {lesson.status}
-                        </Badge>
-                        <span className="chip">{lesson.duration}</span>
-                      </div>
-                    </div>
-                    <div className="mt-3 d-flex flex-wrap gap-2">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                          setActiveAction({
-                            title: `Lesson: ${lesson.title}`,
-                            detail: `${lesson.module} · ${lesson.course} (${lesson.duration})`
-                          })
-                        }
-                      >
-                        Continue lesson
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          setActiveAction({
-                            title: `Resources for ${lesson.title}`,
-                            detail: `Course: ${lesson.course} · Module: ${lesson.module}`
-                          })
-                        }
-                      >
-                        View resources
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-
-        <div className="col-lg-4">
-          <Card className="h-100" id="assessments">
-            <CardHeader>
-              <CardTitle>Assessments</CardTitle>
-              <CardDescription>
-                Open assessments and upcoming due dates for your active coursework.
-              </CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              {assessments.map((assessment) => (
-                <div key={assessment.id} className="card tile mb-3">
-                  <div className="card-body">
-                    <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
-                      <div className="d-flex align-items-start gap-3">
-                        <span className="sq sq--yellow mt-1">
-                          <ClipboardCheck size={14} />
-                        </span>
-                        <div>
-                          <p className="fw-semibold text-strong mb-1">{assessment.title}</p>
-                          <p className="small text-muted mb-0">
-                            {assessment.course} · {assessment.type}
-                          </p>
-                        </div>
-                      </div>
-                      <Badge variant={assessment.status === 'pending' ? 'warning' : 'success'}>
-                        {assessment.status}
-                      </Badge>
-                    </div>
-                    <div className="mt-3 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 small text-muted">
-                      <span>Due {assessment.dueDate}</span>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setActiveAssessment({ id: assessment.id, title: assessment.title })}
-                      >
-                        Open assessment
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      <div className="row g-4">
-        <div className="col-lg-7">
-          <Card className="h-100" id="certificates">
-            <CardHeader>
-              <CardTitle>Certificates</CardTitle>
-              <CardDescription>
-                Review your earned credentials and downloadable evidence of completion.
-              </CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              {certificates.length === 0 ? (
-                <p className="small text-muted">No certificates have been issued yet.</p>
-              ) : (
-                certificates.map((certificate) => (
-                  <div key={certificate.id} className="card tile mb-3">
-                    <div className="card-body">
-                      <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
-                        <div className="d-flex align-items-start gap-3">
-                          <span className="sq sq--pink mt-1">
-                            <Award size={14} />
-                          </span>
-                          <div>
-                            <p className="fw-semibold text-strong mb-1">{certificate.course}</p>
-                            <p className="small text-muted mb-0">
-                              Issued on {certificate.issuedAt}
-                            </p>
+                            <div className="progress-bar" style={{ width: `${course.progress}%` }} />
                           </div>
                         </div>
-                        <div className="d-flex align-items-center gap-2">
-                          <Badge
-                            variant={certificate.status === 'issued' ? 'success' : 'secondary'}
-                          >
-                            {certificate.status}
-                          </Badge>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() =>
-                              setActiveAction({
-                                title: `Certificate: ${certificate.course}`,
-                                detail: `Verification code: ${certificate.code} · Issued ${certificate.issuedAt}`
-                              })
-                            }
-                          >
-                            View certificate
-                          </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+
+                {availableCourses.length > 0 ? (
+                  <div className="mt-4 pt-3 border-top">
+                    <p className="small fw-semibold text-strong mb-2">Available published courses</p>
+                    {availableCourses.map((course) => (
+                      <div key={course.id} className="d-flex align-items-center justify-content-between gap-3 border rounded-3 p-3 mb-2">
+                        <div className="min-w-0">
+                          <p className="fw-semibold text-strong mb-0">{course.title}</p>
+                          <p className="small text-muted mb-0 text-truncate">{course.summary || course.level}</p>
+                        </div>
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={() => handleEnroll(course)}
+                          disabled={busyId === course.id}
+                        >
+                          {busyId === course.id ? 'Enrolling…' : 'Enroll'}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </Card>
+          </div>
+
+          <div className="col-lg-4">
+            <Card className="h-100">
+              <CardHeader>
+                <CardTitle>Learning dashboard</CardTitle>
+                <CardDescription>
+                  Key insights for your study habit and achievement pace.
+                </CardDescription>
+              </CardHeader>
+              <div className="card-body pt-0">
+                <div className="card tile mb-3">
+                  <div className="card-body p-3">
+                    <p className="small text-muted mb-1">Active enrollments</p>
+                    <p className="metric__value mt-0 mb-1">{enrollments.length}</p>
+                    <p className="small text-muted mb-0">Courses currently in your roster.</p>
+                  </div>
+                </div>
+                <div className="card tile mb-3">
+                  <div className="card-body p-3">
+                    <p className="small text-muted mb-1">Study hours logged</p>
+                    <p className="metric__value mt-0 mb-1">{totalHours}h</p>
+                    <p className="small text-muted mb-0">Estimated activity across enrolled courses.</p>
+                  </div>
+                </div>
+                <div className="card tile">
+                  <div className="card-body p-3">
+                    <p className="small text-muted mb-1">Certificate progress</p>
+                    <p className="metric__value mt-0 mb-1">{certificates.length} earned</p>
+                    <p className="small text-muted mb-0">
+                      Certificates issued for completed courses.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </div>
+      ) : null}
+
+      {section === 'all' || section === 'lessons' || section === 'assessments' ? (
+        <div className="row g-4 mb-4">
+          {section === 'all' || section === 'lessons' ? (
+            <div className={section === 'all' ? 'col-lg-8' : 'col-12'}>
+              <Card className="h-100" id="lessons">
+                <CardHeader>
+                  <CardTitle>Lesson queue</CardTitle>
+                  <CardDescription>
+                    Jump into your next lessons and keep pace with your learning schedule.
+                  </CardDescription>
+                </CardHeader>
+                <div className="card-body pt-0">
+                  {loading ? (
+                    <p className="small text-muted">Loading lessons…</p>
+                  ) : lessons.length === 0 ? (
+                    <p className="small text-muted">No lessons available yet.</p>
+                  ) : (
+                    lessons.map((lesson) => (
+                      <div key={lesson.id} className="card tile mb-3">
+                        <div className="card-body">
+                          <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+                            <div className="d-flex align-items-start gap-3">
+                              <span className="sq sq--orange mt-1">
+                                <PlayCircle size={14} />
+                              </span>
+                              <div>
+                                <p className="fw-semibold text-strong mb-1">{lesson.title}</p>
+                                <p className="small text-muted mb-0">
+                                  {lesson.module} · {lesson.course}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="d-flex align-items-center gap-2">
+                              <Badge
+                                variant={
+                                  lesson.status === 'completed'
+                                    ? 'success'
+                                    : lesson.status === 'in progress'
+                                      ? 'warning'
+                                      : 'secondary'
+                                }
+                              >
+                                {lesson.status}
+                              </Badge>
+                              <span className="chip">{lesson.duration}</span>
+                            </div>
+                          </div>
+                          <div className="mt-3 d-flex flex-wrap gap-2">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setActiveLesson(lesson)}
+                            >
+                              Continue lesson
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                setActiveAction({
+                                  title: `Resources for ${lesson.title}`,
+                                  detail: `Course: ${lesson.course} · Module: ${lesson.module} · Duration: ${lesson.duration}`
+                                })
+                              }
+                            >
+                              View resources
+                            </Button>
+                          </div>
                         </div>
                       </div>
-                      <p className="small text-muted mb-0">Code: {certificate.code}</p>
-                    </div>
-                  </div>
-                ))
-              )}
+                    ))
+                  )}
+                </div>
+              </Card>
             </div>
-          </Card>
-        </div>
+          ) : null}
 
-        <div className="col-lg-5">
-          <Card className="h-100" id="analytics">
-            <CardHeader>
-              <CardTitle>Learning history</CardTitle>
-              <CardDescription>Track study time and activity across recent weeks.</CardDescription>
-            </CardHeader>
-            <div className="card-body pt-0">
-              <LearningHistoryBars data={history} />
+          {section === 'all' || section === 'assessments' ? (
+            <div className={section === 'all' ? 'col-lg-4' : 'col-12'}>
+              <Card className="h-100" id="assessments">
+                <CardHeader>
+                  <CardTitle>Assessments</CardTitle>
+                  <CardDescription>
+                    Open assessments and upcoming due dates for your active coursework.
+                  </CardDescription>
+                </CardHeader>
+                <div className="card-body pt-0">
+                  {loading ? (
+                    <p className="small text-muted">Loading assessments…</p>
+                  ) : assessments.length === 0 ? (
+                    <p className="small text-muted">No published assessments available right now.</p>
+                  ) : (
+                    assessments.map((assessment) => (
+                      <div key={assessment.id} className="card tile mb-3">
+                        <div className="card-body">
+                          <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+                            <div className="d-flex align-items-start gap-3">
+                              <span className="sq sq--yellow mt-1">
+                                <ClipboardCheck size={14} />
+                              </span>
+                              <div>
+                                <p className="fw-semibold text-strong mb-1">{assessment.title}</p>
+                                <p className="small text-muted mb-0">
+                                  {assessment.course} · {assessment.type}
+                                  {assessment.score !== null && assessment.score !== undefined
+                                    ? ` · Score: ${assessment.score}`
+                                    : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <Badge variant={assessment.status === 'pending' ? 'warning' : 'success'}>
+                              {assessment.status}
+                            </Badge>
+                          </div>
+                          <div className="mt-3 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 small text-muted">
+                            <span>Due {assessment.dueDate}</span>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setActiveAssessment({ id: assessment.id, title: assessment.title })}
+                            >
+                              Open assessment
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </Card>
             </div>
-          </Card>
+          ) : null}
         </div>
-      </div>
+      ) : null}
+
+      {section === 'all' || section === 'certificates' || section === 'analytics' ? (
+        <div className="row g-4">
+          {section === 'all' || section === 'certificates' ? (
+            <div className={section === 'all' ? 'col-lg-7' : 'col-12'}>
+              <Card className="h-100" id="certificates">
+                <CardHeader>
+                  <CardTitle>Certificates</CardTitle>
+                  <CardDescription>
+                    Review your earned credentials and downloadable evidence of completion.
+                  </CardDescription>
+                </CardHeader>
+                <div className="card-body pt-0">
+                  {loading ? (
+                    <p className="small text-muted">Loading certificates…</p>
+                  ) : certificates.length === 0 ? (
+                    <p className="small text-muted">Complete a course (100% progress) to earn a certificate.</p>
+                  ) : (
+                    certificates.map((certificate) => (
+                      <div key={certificate.id} className="card tile mb-3">
+                        <div className="card-body">
+                          <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+                            <div className="d-flex align-items-start gap-3">
+                              <span className="sq sq--pink mt-1">
+                                <Award size={14} />
+                              </span>
+                              <div>
+                                <p className="fw-semibold text-strong mb-1">{certificate.course}</p>
+                                <p className="small text-muted mb-0">
+                                  Issued on {certificate.issuedAt}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="d-flex align-items-center gap-2">
+                              <Badge variant={certificate.status === 'issued' ? 'success' : 'secondary'}>
+                                {certificate.status}
+                              </Badge>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setActiveCertificate(certificate)}
+                              >
+                                View certificate
+                              </Button>
+                            </div>
+                          </div>
+                          <p className="small text-muted mb-0">Code: {certificate.code}</p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </Card>
+            </div>
+          ) : null}
+
+          {section === 'all' || section === 'analytics' ? (
+            <div className={section === 'all' ? 'col-lg-5' : 'col-12'}>
+              <Card className="h-100" id="analytics">
+                <CardHeader>
+                  <CardTitle>Learning history</CardTitle>
+                  <CardDescription>Track study time and activity across recent weeks.</CardDescription>
+                </CardHeader>
+                <div className="card-body pt-0">
+                  <LearningHistoryBars data={history} />
+                </div>
+              </Card>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       <Dialog
         open={Boolean(activeAssessment)}
         onOpenChange={(open) => {
@@ -426,7 +507,108 @@ export function StudentPortal() {
         }}
         title={activeAssessment?.title ?? 'Assessment'}
       >
-        {activeAssessment ? <AssessmentPlayer assessmentId={activeAssessment.id} userId={userId} /> : null}
+        {activeAssessment ? (
+          <AssessmentPlayer
+            assessmentId={activeAssessment.id}
+            userId={userId}
+            onSubmitted={() => {
+              loadAll();
+            }}
+          />
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        open={Boolean(activeCourse)}
+        onOpenChange={(open) => {
+          if (!open) setActiveCourse(null);
+        }}
+        title={activeCourse?.title ?? 'Course'}
+      >
+        {activeCourse ? (
+          <div className="d-grid gap-3">
+            <p className="text-muted mb-0">{activeCourse.summary}</p>
+            <div className="d-flex align-items-center gap-2">
+              <Badge variant="secondary">Level: {activeCourse.level}</Badge>
+              <Badge variant="success">{activeCourse.progress}% complete</Badge>
+            </div>
+            <div>
+              <p className="small fw-semibold text-strong mb-2">Lessons in this course</p>
+              {lessons.filter((l) => l.courseId === activeCourse.id).length === 0 ? (
+                <p className="small text-muted mb-0">No lessons published for this course yet.</p>
+              ) : (
+                lessons
+                  .filter((l) => l.courseId === activeCourse.id)
+                  .map((l) => (
+                    <div key={l.id} className="d-flex align-items-center justify-content-between border rounded-3 p-2 px-3 mb-2">
+                      <div>
+                        <p className="small fw-semibold mb-0">{l.title}</p>
+                        <p className="text-muted mb-0" style={{ fontSize: '0.75rem' }}>{l.module} · {l.duration}</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setActiveCourse(null);
+                          setActiveLesson(l);
+                        }}
+                      >
+                        Open
+                      </Button>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        open={Boolean(activeLesson)}
+        onOpenChange={(open) => {
+          if (!open) setActiveLesson(null);
+        }}
+        title={activeLesson?.title ?? 'Lesson'}
+      >
+        {activeLesson ? (
+          <div className="d-grid gap-3">
+            <p className="small text-muted mb-0">
+              {activeLesson.course} · {activeLesson.module} · {activeLesson.duration}
+            </p>
+            <div className="rounded-3 border p-3 bg-light-subtle">
+              <p className="mb-0">{activeLesson.body}</p>
+            </div>
+            <div className="d-flex justify-content-end gap-2">
+              <Button variant="ghost" onClick={() => setActiveLesson(null)}>
+                Close
+              </Button>
+              <Button
+                onClick={() => handleCompleteLesson(activeLesson)}
+                disabled={busyId === activeLesson.id}
+              >
+                <CheckCircle2 size={15} className="me-1" />
+                {busyId === activeLesson.id ? 'Updating…' : 'Mark complete'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        open={Boolean(activeCertificate)}
+        onOpenChange={(open) => {
+          if (!open) setActiveCertificate(null);
+        }}
+        title="Certificate of Completion"
+      >
+        {activeCertificate ? (
+          <div className="text-center p-3 border rounded-3">
+            <Award size={36} className="text-primary mb-2" />
+            <h4 className="fw-bold mb-1">{activeCertificate.course}</h4>
+            <p className="text-muted small mb-2">Issued on {activeCertificate.issuedAt}</p>
+            <Badge variant="success">Verification Code: {activeCertificate.code}</Badge>
+          </div>
+        ) : null}
       </Dialog>
     </div>
   );
