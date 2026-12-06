@@ -609,6 +609,14 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
             <h4 className="fw-bold mb-1">{activeCertificate.course}</h4>
             <p className="text-muted small mb-2">Issued on {activeCertificate.issuedAt}</p>
             <Badge variant="success">Verification Code: {activeCertificate.code}</Badge>
+            <div className="d-flex justify-content-center gap-2 mt-3">
+              <Button size="sm" variant="secondary" onClick={() => window.print()}>
+                Print / Save PDF
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setActiveCertificate(null)}>
+                Close
+              </Button>
+            </div>
           </div>
         ) : null}
       </Dialog>
