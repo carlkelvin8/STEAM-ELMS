@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireApiAuth } from '@/lib/apiAuth';
 import { evaluateAtRiskLearners } from '@/lib/atRiskAlerts';
+import { extractFinalGrade } from '@/lib/finalGrades';
 import { getSqliteDb } from '@/lib/sqliteDb';
 
 export async function GET() {
@@ -30,6 +31,7 @@ export async function GET() {
            e.user_id,
            e.status,
            e.progress,
+           e.metadata,
            u.email,
            p.display_name,
            p.first_name,
@@ -45,6 +47,7 @@ export async function GET() {
       user_id: string;
       status: string;
       progress: number;
+      metadata: string | null;
       email: string;
       display_name: string | null;
       first_name: string | null;
@@ -100,16 +103,23 @@ export async function GET() {
 
     const scopedEnrollments = enrollments.filter((e) => courseIds.has(e.course_id));
 
-    const studentRoster = scopedEnrollments.map((e) => ({
-      id: e.id,
-      studentName:
-        e.display_name || `${e.first_name ?? ''} ${e.last_name ?? ''}`.trim() || e.email,
-      email: e.email,
-      avatarUrl: e.avatar_url ?? null,
-      courseTitle: courseMap.get(e.course_id)?.title ?? 'Course',
-      progress: Number(e.progress ?? 0),
-      status: e.status
-    }));
+    const studentRoster = scopedEnrollments.map((e) => {
+      const gradeInfo = extractFinalGrade(e.metadata);
+      return {
+        id: e.id,
+        studentName:
+          e.display_name || `${e.first_name ?? ''} ${e.last_name ?? ''}`.trim() || e.email,
+        email: e.email,
+        avatarUrl: e.avatar_url ?? null,
+        courseTitle: courseMap.get(e.course_id)?.title ?? 'Course',
+        progress: Number(e.progress ?? 0),
+        status: e.status,
+        finalGrade: gradeInfo.finalGrade,
+        letterGrade: gradeInfo.letterGrade,
+        gradeRemarks: gradeInfo.gradeRemarks,
+        gradedAt: gradeInfo.gradedAt
+      };
+    });
 
     const atRiskLearners = evaluateAtRiskLearners(
       scopedEnrollments.map((e) => {
