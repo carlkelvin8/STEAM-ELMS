@@ -749,6 +749,12 @@ export function SiteFooter() {
           transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
         }
 
+        @media (min-width: 768px) {
+          .sf-footer-v2__top-btn {
+            margin-right: 124px;
+          }
+        }
+
         .sf-footer-v2__top-btn:hover {
           border-color: var(--border-strong);
           transform: translateY(-2px);

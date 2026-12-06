@@ -1,8 +1,6 @@
 import Link from 'next/link';
 import {
   ArrowRight,
-  ArrowUp,
-  ArrowUpRight,
   BookOpen,
   Building2,
   ClipboardCheck,
@@ -11,12 +9,13 @@ import {
   LineChart,
   Plus,
   Presentation,
-  ShieldCheck,
-  Sparkles
+  ShieldCheck
 } from 'lucide-react';
-import { Brand } from '@/components/brand';
 import { HeroPreview } from '@/components/hero-preview';
+import { LandingShowcaseSections } from '@/components/landing-sections';
 import { Reveal } from '@/components/reveal';
+import { ScrollProgress } from '@/components/scroll-progress';
+import { SiteFooter } from '@/components/site-footer';
 
 const stats = [
   { value: '1,248', label: 'Active learners' },
@@ -144,6 +143,7 @@ function initials(name: string) {
 export default function HomePage() {
   return (
     <>
+      <ScrollProgress />
       <main>
         {/* Hero */}
         <section className="hero hero--center">
@@ -187,7 +187,7 @@ export default function HomePage() {
             <div className="row">
               {stats.map((stat, index) => (
                 <div key={stat.label} className="col-6 col-md-3">
-                  <Reveal delay={index * 0.06} className="stat-block">
+                  <Reveal delay={index * 0.06} variant="zoom-in" className="stat-block">
                     <p className="stat-block__value text-gradient">{stat.value}</p>
                     <p className="stat-block__label">{stat.label}</p>
                   </Reveal>
@@ -210,7 +210,7 @@ export default function HomePage() {
                 const Icon = feature.icon;
                 return (
                   <div key={feature.title} className="col-md-6 col-lg-4">
-                    <Reveal delay={(index % 3) * 0.08} className="h-100">
+                    <Reveal delay={(index % 3) * 0.08} variant={index % 2 === 0 ? 'fade-up' : 'zoom-in'} className="h-100">
                       <article className="feature">
                         <span className={`icon-badge ${feature.tone}`}>
                           <Icon size={20} />
@@ -226,6 +226,9 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Intense Animated STEAM Showcase Sections */}
+        <LandingShowcaseSections />
+
         {/* Roles */}
         <section id="roles" className="section pt-0">
           <div className="container">
@@ -239,7 +242,7 @@ export default function HomePage() {
                 const Icon = role.icon;
                 return (
                   <div key={role.title} className="col-lg-4">
-                    <Reveal delay={index * 0.08} className="h-100">
+                    <Reveal delay={index * 0.08} variant={index === 0 ? 'slide-left' : index === 1 ? 'zoom-in' : 'slide-right'} className="h-100">
                       <article className={`role-card ${role.featured ? 'role-card--featured' : ''}`}>
                         <div className="d-flex align-items-center gap-3">
                           <span className={`icon-badge ${role.featured ? 'icon-badge--solid' : ''}`}>
@@ -338,7 +341,7 @@ export default function HomePage() {
         {/* CTA */}
         <section className="pb-2">
           <div className="container">
-            <Reveal className="cta">
+            <Reveal variant="zoom-in" className="cta">
               <h2>Ready to modernize learning at your school?</h2>
               <p>Set up courses, invite your instructors, and give every student a clear view of their progress.</p>
               <div className="d-flex flex-wrap justify-content-center gap-3">
@@ -354,168 +357,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="container">
-          <div className="site-footer__cta">
-            <div className="min-w-0">
-              <span className="site-footer__cta-eyebrow">
-                <Sparkles size={12} /> Saint Francis STEAM Academy
-              </span>
-              <h3 className="site-footer__cta-title">Ready to elevate your STEAM learning experience?</h3>
-              <p className="site-footer__cta-sub">
-                Unified courses, attendance, real-time analytics, and interactive 3D AR labs in one workspace.
-              </p>
-            </div>
-            <div className="site-footer__cta-actions">
-              <Link href="/login" className="btn btn-outline-secondary">
-                Sign in
-              </Link>
-              <Link href="/register" className="btn btn-primary">
-                Get started <ArrowRight size={15} />
-              </Link>
-            </div>
-          </div>
-
-          <div className="site-footer__grid">
-            <div className="site-footer__card site-footer__brand-card">
-              <div>
-                <Brand subtitle="Learning Platform" />
-                <p className="site-footer__desc">
-                  A secure, scalable Learning Management &amp; Analytics Platform for students, instructors, and administrators.
-                </p>
-              </div>
-
-              <div className="site-footer__workspaces">
-                <span className="site-footer__eyebrow">Jump to workspace</span>
-                <div className="site-footer__ws-list">
-                  <Link href="/dashboard" className="site-footer__ws-item">
-                    <span className="d-flex align-items-center gap-2 min-w-0">
-                      <span className="sq sq--sm sq--blue flex-shrink-0">
-                        <GraduationCap size={14} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="d-block">Student</span>
-                        <span className="site-footer__ws-meta">Courses &amp; progress</span>
-                      </span>
-                    </span>
-                    <ArrowUpRight size={15} className="site-footer__ws-arrow" />
-                  </Link>
-                  <Link href="/instructor" className="site-footer__ws-item">
-                    <span className="d-flex align-items-center gap-2 min-w-0">
-                      <span className="sq sq--sm sq--indigo flex-shrink-0">
-                        <Presentation size={14} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="d-block">Instructor</span>
-                        <span className="site-footer__ws-meta">Builder &amp; grading</span>
-                      </span>
-                    </span>
-                    <ArrowUpRight size={15} className="site-footer__ws-arrow" />
-                  </Link>
-                  <Link href="/admin" className="site-footer__ws-item">
-                    <span className="d-flex align-items-center gap-2 min-w-0">
-                      <span className="sq sq--sm sq--teal flex-shrink-0">
-                        <Building2 size={14} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="d-block">Administrator</span>
-                        <span className="site-footer__ws-meta">Users &amp; governance</span>
-                      </span>
-                    </span>
-                    <ArrowUpRight size={15} className="site-footer__ws-arrow" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            <div className="site-footer__card site-footer__nav-card">
-              <div className="row g-4">
-                <div className="col-6 col-sm-4">
-                  <h4>Product</h4>
-                  <ul>
-                    <li>
-                      <Link href="#features">Features</Link>
-                    </li>
-                    <li>
-                      <Link href="#roles">Roles</Link>
-                    </li>
-                    <li>
-                      <Link href="#workflow">How it works</Link>
-                    </li>
-                    <li>
-                      <Link href="#faq">FAQ</Link>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="col-6 col-sm-4">
-                  <h4>Workspaces</h4>
-                  <ul>
-                    <li>
-                      <Link href="/dashboard">Student portal</Link>
-                    </li>
-                    <li>
-                      <Link href="/dashboard/ar-labs">3D AR Labs</Link>
-                    </li>
-                    <li>
-                      <Link href="/instructor">Instructor studio</Link>
-                    </li>
-                    <li>
-                      <Link href="/admin">Admin console</Link>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="col-12 col-sm-4">
-                  <h4>Account</h4>
-                  <ul>
-                    <li>
-                      <Link href="/login">Sign in</Link>
-                    </li>
-                    <li>
-                      <Link href="/register">Create account</Link>
-                    </li>
-                    <li>
-                      <Link href="/reset-password">Reset password</Link>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="site-footer__highlights">
-                <span>
-                  <ShieldCheck size={14} /> Role-based security
-                </span>
-                <span>
-                  <LineChart size={14} /> Real-time analytics
-                </span>
-                <span>
-                  <ClipboardCheck size={14} /> Auto-graded assessments
-                </span>
-                <span>
-                  <Sparkles size={14} /> 3D AR STEAM Labs
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="site-footer__bottom">
-            <div className="d-flex flex-wrap align-items-center gap-3">
-              <span>© {new Date().getFullYear()} Saint Francis LMS. All rights reserved.</span>
-              <span className="site-footer__status">
-                <span className="site-footer__dot" aria-hidden="true" />
-                All systems operational
-              </span>
-            </div>
-            <div className="site-footer__bottom-right">
-              <span className="site-footer__stack">Next.js · SQLite · Supabase</span>
-              <a href="#" className="site-footer__top" aria-label="Back to top">
-                Back to top <ArrowUp size={13} />
-              </a>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }
