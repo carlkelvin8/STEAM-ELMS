@@ -253,10 +253,18 @@ export async function PATCH(request: Request) {
   }
 
   if (parsed.data.id && (parsed.data.status === 'open' || parsed.data.status === 'closed')) {
-    db.prepare('UPDATE attendance_sessions SET status = ? WHERE id = ?').run(
-      parsed.data.status,
-      parsed.data.id
-    );
+    if (auth.role === 'administrator') {
+      db.prepare('UPDATE attendance_sessions SET status = ? WHERE id = ?').run(
+        parsed.data.status,
+        parsed.data.id
+      );
+    } else {
+      db.prepare('UPDATE attendance_sessions SET status = ? WHERE id = ? AND created_by = ?').run(
+        parsed.data.status,
+        parsed.data.id,
+        auth.user.id
+      );
+    }
     return NextResponse.json({ id: parsed.data.id, status: parsed.data.status });
   }
 
@@ -274,6 +282,13 @@ export async function DELETE(request: Request) {
   }
 
   const db = getSqliteDb();
-  db.prepare('DELETE FROM attendance_sessions WHERE id = ?').run(id);
+  if (auth.role === 'administrator') {
+    db.prepare('DELETE FROM attendance_sessions WHERE id = ?').run(id);
+  } else {
+    db.prepare('DELETE FROM attendance_sessions WHERE id = ? AND created_by = ?').run(
+      id,
+      auth.user.id
+    );
+  }
   return NextResponse.json({ deleted: true, id });
 }
