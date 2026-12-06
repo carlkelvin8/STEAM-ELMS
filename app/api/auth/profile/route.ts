@@ -10,7 +10,7 @@ export async function GET() {
   const db = getSqliteDb();
   const profile = db
     .prepare(
-      `SELECT first_name, last_name, display_name, role, biography
+      `SELECT first_name, last_name, display_name, role, biography, avatar_url
        FROM profiles
        WHERE user_id = ?`
     )
@@ -21,6 +21,7 @@ export async function GET() {
         display_name: string | null;
         role: string;
         biography: string | null;
+        avatar_url: string | null;
       }
     | undefined;
 
@@ -30,7 +31,8 @@ export async function GET() {
     lastName: profile?.last_name ?? '',
     displayName: profile?.display_name ?? '',
     role: profile?.role ?? auth.role,
-    biography: profile?.biography ?? ''
+    biography: profile?.biography ?? '',
+    avatarUrl: profile?.avatar_url ?? null
   });
 }
 
@@ -42,6 +44,7 @@ export async function PATCH(request: Request) {
     firstName?: string;
     lastName?: string;
     biography?: string;
+    avatarUrl?: string | null;
     newPassword?: string;
   }>(request);
   if (parsed.error) return parsed.error;
@@ -49,6 +52,7 @@ export async function PATCH(request: Request) {
   const firstName = parsed.data.firstName?.trim();
   const lastName = parsed.data.lastName?.trim();
   const biography = parsed.data.biography?.trim() ?? '';
+  const avatarUrl = parsed.data.avatarUrl;
   const newPassword = parsed.data.newPassword?.trim();
 
   if (!firstName || !lastName) {
@@ -65,11 +69,19 @@ export async function PATCH(request: Request) {
   const now = new Date().toISOString();
   const displayName = `${firstName} ${lastName}`;
 
-  db.prepare(
-    `UPDATE profiles
-     SET first_name = ?, last_name = ?, display_name = ?, biography = ?, updated_at = ?
-     WHERE user_id = ?`
-  ).run(firstName, lastName, displayName, biography, now, auth.user.id);
+  if (avatarUrl !== undefined) {
+    db.prepare(
+      `UPDATE profiles
+       SET first_name = ?, last_name = ?, display_name = ?, biography = ?, avatar_url = ?, updated_at = ?
+       WHERE user_id = ?`
+    ).run(firstName, lastName, displayName, biography, avatarUrl, now, auth.user.id);
+  } else {
+    db.prepare(
+      `UPDATE profiles
+       SET first_name = ?, last_name = ?, display_name = ?, biography = ?, updated_at = ?
+       WHERE user_id = ?`
+    ).run(firstName, lastName, displayName, biography, now, auth.user.id);
+  }
 
   const meta = JSON.stringify({ first_name: firstName, last_name: lastName, role: auth.role });
   if (newPassword) {
