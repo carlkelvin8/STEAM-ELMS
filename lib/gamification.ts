@@ -8,6 +8,7 @@ export type XpInput = {
 export type LeaderboardEntry = {
   userId: string;
   name: string;
+  avatarUrl?: string | null;
   xp: number;
   completedCourses: number;
   rank: number;

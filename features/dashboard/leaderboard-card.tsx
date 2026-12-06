@@ -45,6 +45,16 @@ export function LeaderboardCard({ currentUserId }: { currentUserId?: string }) {
                 >
                   <div className="d-flex align-items-center gap-2">
                     <Badge variant={entry.rank === 1 ? 'success' : 'secondary'}>#{entry.rank}</Badge>
+                    <span
+                      className="avatar avatar--sm overflow-hidden flex-shrink-0"
+                      style={{ width: 26, height: 26, fontSize: '0.68rem' }}
+                    >
+                      {entry.avatarUrl ? (
+                        <img src={entry.avatarUrl} alt="" className="w-100 h-100 object-fit-cover" />
+                      ) : (
+                        entry.name.slice(0, 2).toUpperCase()
+                      )}
+                    </span>
                     <span className="fw-semibold small">
                       {entry.name} {isMe ? '(You)' : ''}
                     </span>

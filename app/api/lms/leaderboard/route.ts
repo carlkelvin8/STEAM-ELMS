@@ -10,7 +10,7 @@ export async function GET() {
   const db = getSqliteDb();
   const students = db
     .prepare(
-      `SELECT p.user_id, p.display_name, p.first_name, p.last_name
+      `SELECT p.user_id, p.display_name, p.first_name, p.last_name, p.avatar_url
        FROM profiles p
        WHERE p.role = 'student'`
     )
@@ -19,6 +19,7 @@ export async function GET() {
     display_name: string | null;
     first_name: string;
     last_name: string;
+    avatar_url: string | null;
   }>;
 
   const enrollments = db
@@ -50,6 +51,7 @@ export async function GET() {
     return {
       userId: student.user_id,
       name,
+      avatarUrl: student.avatar_url ?? null,
       completedCourses,
       xp: calculateLearnerXp({
         totalProgress,
