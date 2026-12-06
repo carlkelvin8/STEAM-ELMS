@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Award, BookOpen, CheckCircle2, ClipboardCheck, PlayCircle } from 'lucide-react';
+import { Award, Bookmark, BookOpen, CheckCircle2, ClipboardCheck, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,6 +10,8 @@ import { AssessmentPlayer } from '@/features/dashboard/assessment-player';
 import { AttemptHistory } from '@/features/dashboard/attempt-history';
 import { LessonComments } from '@/features/dashboard/lesson-comments';
 import { LessonMaterials } from '@/features/dashboard/lesson-materials';
+import { LessonNotesPanel } from '@/features/dashboard/lesson-notes-panel';
+import { fetchLessonNotes, saveLessonNote } from '@/services/lessonNotesService';
 import { LeaderboardCard } from '@/features/dashboard/leaderboard-card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -82,6 +84,8 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
   const [activeCertificate, setActiveCertificate] = useState<StudentCertificateSummary | null>(null);
   const [courseSearch, setCourseSearch] = useState('');
   const [levelFilter, setLevelFilter] = useState<'all' | 'beginner' | 'intermediate' | 'advanced'>('all');
+  const [bookmarkedLessonIds, setBookmarkedLessonIds] = useState<string[]>([]);
+  const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const userId = session?.user.id ?? 'current-user';
 
   const loadAll = useCallback(async () => {
@@ -93,13 +97,17 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
     setLoading(true);
     setError(null);
     try {
-      const bundle = await fetchStudentPortalData(userId);
+      const [bundle, noteRows] = await Promise.all([
+        fetchStudentPortalData(userId),
+        fetchLessonNotes().catch(() => [])
+      ]);
       setEnrollments(bundle.enrollments);
       setAvailableCourses(bundle.availableCourses);
       setLessons(bundle.lessons);
       setAssessments(bundle.assessments);
       setCertificates(bundle.certificates);
       setHistory(bundle.history);
+      setBookmarkedLessonIds(noteRows.filter((n) => n.bookmarked).map((n) => n.lesson_id));
     } catch (err) {
       setError((err as Error)?.message ?? 'Unable to load student portal.');
     } finally {
@@ -338,19 +346,36 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
           {section === 'all' || section === 'lessons' ? (
             <div className={section === 'all' ? 'col-lg-8' : 'col-12'}>
               <Card className="h-100" id="lessons">
-                <CardHeader>
-                  <CardTitle>Lesson queue</CardTitle>
-                  <CardDescription>
-                    Jump into your next lessons and keep pace with your learning schedule.
-                  </CardDescription>
+                <CardHeader className="d-flex flex-row flex-wrap align-items-center justify-content-between gap-2">
+                  <div>
+                    <CardTitle>Lesson queue</CardTitle>
+                    <CardDescription>
+                      Jump into your next lessons and keep pace with your learning schedule.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={bookmarkedOnly ? 'default' : 'secondary'}
+                    onClick={() => setBookmarkedOnly((prev) => !prev)}
+                  >
+                    <Bookmark size={13} className="me-1" />
+                    Bookmarked ({bookmarkedLessonIds.length})
+                  </Button>
                 </CardHeader>
                 <div className="card-body pt-0">
                   {loading ? (
                     <p className="small text-muted">Loading lessons…</p>
-                  ) : lessons.length === 0 ? (
-                    <p className="small text-muted">No lessons available yet.</p>
+                  ) : lessons.filter((l) => !bookmarkedOnly || bookmarkedLessonIds.includes(l.id)).length === 0 ? (
+                    <p className="small text-muted">
+                      {bookmarkedOnly ? 'No bookmarked lessons yet.' : 'No lessons available yet.'}
+                    </p>
                   ) : (
-                    lessons.map((lesson) => (
+                    lessons
+                      .filter((l) => !bookmarkedOnly || bookmarkedLessonIds.includes(l.id))
+                      .map((lesson) => {
+                        const isBookmarked = bookmarkedLessonIds.includes(lesson.id);
+                        return (
                       <div key={lesson.id} className="card tile mb-3">
                         <div className="card-body">
                           <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
@@ -378,6 +403,21 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                                 {lesson.status}
                               </Badge>
                               <span className="chip">{lesson.duration}</span>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={isBookmarked ? 'default' : 'ghost'}
+                                aria-label={isBookmarked ? `Remove bookmark for ${lesson.title}` : `Bookmark ${lesson.title}`}
+                                onClick={async () => {
+                                  const next = !isBookmarked;
+                                  setBookmarkedLessonIds((prev) =>
+                                    next ? [...prev, lesson.id] : prev.filter((id) => id !== lesson.id)
+                                  );
+                                  await saveLessonNote({ lesson_id: lesson.id, bookmarked: next }).catch(() => {});
+                                }}
+                              >
+                                <Bookmark size={14} />
+                              </Button>
                             </div>
                           </div>
                           <div className="mt-3 d-flex flex-wrap gap-2">
@@ -403,7 +443,8 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                           </div>
                         </div>
                       </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </Card>
@@ -622,6 +663,16 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
               <p className="mb-0">{activeLesson.body}</p>
             </div>
             <LessonMaterials lessonId={activeLesson.id} canEdit={false} />
+            <LessonNotesPanel
+              lessonId={activeLesson.id}
+              onSaved={(bookmarked) =>
+                setBookmarkedLessonIds((prev) =>
+                  bookmarked
+                    ? Array.from(new Set([...prev, activeLesson.id]))
+                    : prev.filter((id) => id !== activeLesson.id)
+                )
+              }
+            />
             <LessonComments lessonId={activeLesson.id} currentUserId={userId} />
             <div className="d-flex justify-content-end gap-2">
               <Button variant="ghost" onClick={() => setActiveLesson(null)}>
