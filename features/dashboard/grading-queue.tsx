@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { fetchAssessments, fetchAttempts, gradeAttempt } from '@/services/assessmentService';
 import type { Assessment, Attempt } from '@/database/schema';
+import { downloadCsv } from '@/utils/csvExport';
 
 export function GradingQueue({ userId }: { userId: string }) {
   const [assessments, setAssessments] = useState<Assessment[]>([]);
@@ -74,9 +76,47 @@ export function GradingQueue({ userId }: { userId: string }) {
 
   return (
     <Card className="mt-4">
-      <CardHeader>
-        <CardTitle>Submission grading queue</CardTitle>
-        <CardDescription>Review learner attempts, adjust scores, and leave feedback.</CardDescription>
+      <CardHeader className="d-flex flex-row flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <CardTitle>Submission grading queue</CardTitle>
+          <CardDescription>Review learner attempts, adjust scores, and leave feedback.</CardDescription>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={attempts.length === 0}
+          onClick={() =>
+            downloadCsv(
+              `gradebook-${new Date().toISOString().slice(0, 10)}.csv`,
+              attempts.map((attempt) => {
+                const assessment = assessmentMap.get(attempt.assessment_id);
+                const meta = attempt.metadata as Record<string, unknown> | undefined;
+                const fb = meta?.feedback ?? meta?.reviewed_feedback ?? '';
+                return {
+                  assessmentTitle: assessment?.title ?? 'Assessment',
+                  assessmentType: assessment?.assessment_type ?? 'quiz',
+                  learnerId: attempt.enrollment_id,
+                  score: attempt.score ?? '',
+                  status: attempt.status,
+                  feedback: typeof fb === 'string' ? fb : '',
+                  submittedAt: attempt.submitted_at ?? ''
+                };
+              }),
+              [
+                { header: 'Assessment', accessor: (r) => r.assessmentTitle },
+                { header: 'Type', accessor: (r) => r.assessmentType },
+                { header: 'Enrollment ID', accessor: (r) => r.learnerId },
+                { header: 'Score', accessor: (r) => r.score },
+                { header: 'Status', accessor: (r) => r.status },
+                { header: 'Feedback', accessor: (r) => r.feedback },
+                { header: 'Submitted At', accessor: (r) => r.submittedAt }
+              ]
+            )
+          }
+        >
+          <Download size={14} className="me-1" /> Export Gradebook CSV
+        </Button>
       </CardHeader>
       <div className="card-body pt-0">
         {message ? <p className="small text-muted mb-3">{message}</p> : null}
