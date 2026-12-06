@@ -199,3 +199,20 @@ export async function deleteQuestion(id: string): Promise<void> {
     throw new Error(body?.message || 'Unable to delete question');
   }
 }
+
+
+export async function duplicateAssessment(id: string): Promise<{
+  assessment: Assessment;
+  copiedQuestions: number;
+}> {
+  const response = await fetch('/api/lms/assessments/duplicate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to duplicate assessment');
+  }
+  return response.json();
+}

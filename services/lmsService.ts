@@ -217,3 +217,21 @@ export async function uploadLessonAsset(moduleId: string, file: File) {
 
   return response.json() as Promise<{ path: string; publicUrl: string }>;
 }
+
+
+export async function duplicateCourse(id: string): Promise<{
+  course: Course;
+  copiedModules: number;
+  copiedLessons: number;
+}> {
+  const response = await fetch('/api/lms/courses/duplicate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id })
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'Unable to duplicate course');
+  }
+  return response.json();
+}
