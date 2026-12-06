@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ElementType } from 'react';
 import {
+  Activity,
   Award,
   BarChart3,
   Bell,
@@ -71,7 +72,8 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/admin/moderation', label: 'Moderation', description: 'Review flagged content and workflows', icon: Flag },
     { href: '/admin/ar-labs', label: 'AR Labs', description: 'Manage platform AR experiences', icon: Box, badge: 'AR' },
     { href: '/admin/analytics', label: 'Analytics', description: 'Platform performance metrics', icon: BarChart3 },
-    { href: '/admin/reports', label: 'Reports', description: 'Scheduled and generated reporting', icon: FileText }
+    { href: '/admin/reports', label: 'Reports', description: 'Scheduled and generated reporting', icon: FileText },
+    { href: '/admin/activity', label: 'Activity', description: 'Platform audit trail and sign-in logs', icon: Activity }
   ]
 };
 
