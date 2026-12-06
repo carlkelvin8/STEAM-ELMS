@@ -22,6 +22,7 @@ import {
   Presentation,
   Settings2,
   Sparkles,
+  UserCheck,
   Users,
   X
 } from 'lucide-react';
@@ -52,7 +53,8 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/dashboard/assessments', label: 'Assessments', description: 'Open assessments and due dates', icon: ClipboardCheck },
     { href: '/dashboard/ar-labs', label: 'AR Labs', description: 'Interactive 3D Augmented Reality STEAM labs', icon: Box, badge: 'AR' },
     { href: '/dashboard/certificates', label: 'Certificates', description: 'Earned course credentials', icon: Award },
-    { href: '/dashboard/analytics', label: 'Analytics', description: 'Learning history and performance', icon: BarChart3 }
+    { href: '/dashboard/analytics', label: 'Analytics', description: 'Learning history and performance', icon: BarChart3 },
+    { href: '/dashboard/profile', label: 'Profile', description: 'Account settings and bio', icon: UserCheck }
   ],
   instructor: [
     { href: '/instructor', label: 'Overview', description: 'Instructor performance metrics', icon: LayoutDashboard },
