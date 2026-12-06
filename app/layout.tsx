@@ -4,6 +4,7 @@ import './globals.css';
 import BootstrapClient from '@/components/bootstrap-client';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import { SiteHeader } from '@/components/site-header';
+import { AiChatbot } from '@/components/ai-chatbot';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <SiteHeader />
         {children}
+        <AiChatbot />
         <BootstrapClient />
       </body>
     </html>

@@ -18,7 +18,7 @@ export default function DashboardPage() {
         title={firstName ? `Welcome back, ${firstName}` : 'Welcome back to your workspace'}
         description="Access your personalized learning tools, progress reports, and collaboration feed from one centralized dashboard."
         actions={
-          <Link href="/dashboard#lessons" className="btn btn-primary">
+          <Link href="/dashboard/lessons" className="btn btn-primary">
             <PlayCircle size={16} /> Continue learning
           </Link>
         }
@@ -39,7 +39,7 @@ export default function DashboardPage() {
         }
       />
 
-      <DashboardShell role="student" />
+      <DashboardShell role="student" showPortal={false} />
     </div>
   );
 }
