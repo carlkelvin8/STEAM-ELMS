@@ -18,7 +18,7 @@ function formatTime(): string {
 const INITIAL_MESSAGE: ChatMessage = {
   id: 'welcome',
   sender: 'bot',
-  text: "Hi! 👋 I'm Francis AI, your Saint Francis LMS guide. How can I help you today?",
+  text: "Hi! 👋 I'm STEAM-CCW AI, your Learning Platform guide. How can I help you today?",
   time: ''
 };
 
@@ -88,14 +88,14 @@ export function AiChatbot() {
   return (
     <div className="sf-chatbot">
       {open ? (
-        <section className="sf-chatbot__panel" aria-label="Francis AI Assistant">
+        <section className="sf-chatbot__panel" aria-label="STEAM-CCW AI Assistant">
           <header className="sf-chatbot__header">
             <div className="d-flex align-items-center gap-2">
               <span className="sf-chatbot__avatar">
                 <Bot size={18} />
               </span>
               <div>
-                <div className="sf-chatbot__title">Francis AI</div>
+                <div className="sf-chatbot__title">STEAM-CCW AI</div>
                 <div className="sf-chatbot__subtitle">
                   <span className="sf-chatbot__dot" aria-hidden="true" />
                   Hard-coded LMS Assistant
@@ -167,7 +167,7 @@ export function AiChatbot() {
               placeholder="Magtanong tungkol sa LMS..."
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              aria-label="Message Francis AI"
+              aria-label="Message STEAM-CCW AI"
             />
             <button
               type="submit"

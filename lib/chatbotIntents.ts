@@ -14,7 +14,7 @@ export const INTENT_RULES: IntentRule[] = [
   {
     keywords: ['hi', 'hello', 'hey', 'kamusta', 'kumusta', 'magandang', 'good morning', 'good afternoon', 'good evening'],
     reply:
-      'Hello! 👋 Ako si Francis AI, ang built-in assistant ng Saint Francis LMS. Tanungin mo lang ako tungkol sa demo accounts, courses, quizzes, o kung paano gamitin ang Student, Instructor, at Admin portals!'
+      'Hello! 👋 Ako si STEAM-CCW AI, ang built-in assistant ng STEAM-CCW Learning Platform. Tanungin mo lang ako tungkol sa demo accounts, courses, quizzes, 3D AR/VR Campus Studio, o Student, Instructor, at Admin portals!'
   },
   {
     keywords: ['reset', 'forgot', 'recover', 'change password', 'nakalimutan'],
@@ -54,12 +54,12 @@ export const INTENT_RULES: IntentRule[] = [
   {
     keywords: ['augment', 'ar ', 'ar labs', 'augmented', '3d', 'vr', 'webxr'],
     reply:
-      'May built-in AR Labs na ang Saint Francis LMS! Makikita ito sa sidebar ng Student (/dashboard/ar-labs), Instructor (/instructor/ar-labs), at Admin (/admin/ar-labs) portals, kabilang ang AR Solar System Explorer, AR Molecular & Atomic Lab, at AR 3D Polyhedra Studio.'
+      'May built-in AR/VR Studio na ang STEAM-CCW! Makikita ito sa sidebar ng Student (/dashboard/ar-labs), Instructor (/instructor/ar-labs), at Admin (/admin/ar-labs) portals, kabilang ang 3D School Campus VR Builder, Custom 3D Model Maker, Class VR Gallery, at AR Solar System Explorer.'
   },
   {
     keywords: ['ano', 'meron', 'features', 'help', 'tulong', 'about', 'what'],
     reply:
-      'Sa Saint Francis LMS, puwede kang mag-explore ng:\n• Role-based workspaces (Student, Instructor, Admin)\n• Course, Module, at Lesson Builder\n• Auto-graded Quizzes & Assessments\n• Local SQLite persistence & analytics tracking.'
+      'Sa STEAM-CCW, puwede kang mag-explore ng:\n• Role-based workspaces (Student, Instructor, Admin)\n• Course, Module, at Lesson Builder\n• Auto-graded Quizzes & Assessments\n• Photorealistic 3D VR Campus Studio & Custom 3D Model Maker\n• Local SQLite persistence & analytics tracking.'
   }
 ];
 
