@@ -6,24 +6,32 @@ import { MODEL_BLUEPRINTS, MODEL_PART_CATALOG } from '../features/vr/custom-mode
 import { getSqliteDb } from '../lib/sqliteDb.ts';
 
 describe('VR Creator Studio & 3D Model Maker', () => {
-  it('provides 8 immersive environments and 24 procedural 3D assets', () => {
-    assert.equal(Object.keys(VR_ENVIRONMENTS).length, 8);
-    assert.equal(VR_ASSET_CATALOG.length, 24);
+  it('provides 10 immersive environments and 36 procedural 3D assets including campus architecture', () => {
+    assert.equal(Object.keys(VR_ENVIRONMENTS).length, 10);
+    assert.equal(VR_ASSET_CATALOG.length, 36);
+    assert.ok('aus-campus' in VR_ENVIRONMENTS);
+    assert.ok('aus-sunset' in VR_ENVIRONMENTS);
+    const campusAssets = VR_ASSET_CATALOG.filter((a) => a.category === 'Campus Architecture');
+    assert.equal(campusAssets.length, 12);
     for (const env of Object.values(VR_ENVIRONMENTS)) {
       assert.ok(env.name.length > 0);
       assert.ok(env.audioBaseHz > 30);
     }
   });
 
-  it('defines valid starter VR world templates with interactive quiz quests', () => {
-    assert.ok(VR_WORLD_TEMPLATES.length >= 4);
+  it('defines valid starter VR world templates including the Australian Campus capstone', () => {
+    assert.ok(VR_WORLD_TEMPLATES.length >= 5);
+    assert.equal(VR_WORLD_TEMPLATES[0].id, 'tpl-aus-campus');
+    assert.equal(VR_WORLD_TEMPLATES[0].environment, 'aus-campus');
     for (const tpl of VR_WORLD_TEMPLATES) {
       assert.ok(tpl.objects.length >= 4);
       assert.ok(tpl.environment in VR_ENVIRONMENTS);
       assert.equal(typeof tpl.lighting.bloomStrength, 'number');
     }
-    const quizObjects = VR_WORLD_TEMPLATES[0].objects.filter((o) => o.interaction === 'quiz' && o.quiz);
-    assert.ok(quizObjects.length >= 2);
+    const quizObjects = VR_WORLD_TEMPLATES.flatMap((t) => t.objects).filter(
+      (o) => o.interaction === 'quiz' && o.quiz
+    );
+    assert.ok(quizObjects.length >= 3);
   });
 
   it('procedurally generates balanced themed VR worlds for any seed', () => {
