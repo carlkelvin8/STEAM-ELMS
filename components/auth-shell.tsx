@@ -42,7 +42,7 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
 
         <figure className="auth__testimonial m-0">
           <blockquote className="mb-3 text-strong">
-            &ldquo;Saint Francis LMS made our blended learning experience seamless and measurable.&rdquo;
+            &ldquo;STEAM-CCW made our blended learning experience seamless and measurable.&rdquo;
           </blockquote>
           <figcaption className="d-flex align-items-center gap-3">
             <span className="avatar avatar--sm">EC</span>

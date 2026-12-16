@@ -152,7 +152,7 @@ export function HeroPreview() {
             <span className="mockup__dot" />
             <span className="mockup__dot" />
             <span className="mockup__dot" />
-            <span className="mockup__url">lms.saintfrancis.edu/{role === 'student' ? 'dashboard' : role === 'instructor' ? 'instructor' : 'admin'}</span>
+            <span className="mockup__url">lms.steam-ccw.edu.au/{role === 'student' ? 'dashboard' : role === 'instructor' ? 'instructor' : 'admin'}</span>
           </div>
 
           <div className="preview__body">
@@ -161,7 +161,7 @@ export function HeroPreview() {
                 <span className="sq sq--xs sq--indigo">
                   <GraduationCap size={11} />
                 </span>
-                <span className="fw-bold text-strong">Saint Francis</span>
+                <span className="fw-bold text-strong">STEAM-CCW</span>
               </div>
               <p className="preview__label">Workspaces</p>
               {roles.map((item) => {
@@ -191,7 +191,7 @@ export function HeroPreview() {
                     <Icon size={11} />
                   </span>
                   <span className="fw-bold text-strong">{preview.label} workspace</span>
-                  <span className="tag d-none d-sm-inline-flex">Saint Francis Academy</span>
+                  <span className="tag d-none d-sm-inline-flex">STEAM-CCW Academy</span>
                 </div>
                 <div className="preview__tabs">
                   {preview.tabs.map((tab, index) => (

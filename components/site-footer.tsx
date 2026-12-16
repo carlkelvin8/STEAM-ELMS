@@ -301,11 +301,11 @@ export function SiteFooter() {
         <div className="sf-footer-v2__legal">
           <div className="d-flex flex-wrap align-items-center gap-3">
             <span className="sf-footer-v2__copyright">
-              Â© {currentYear} Saint Francis LMS. All rights reserved.
+              © {currentYear} STEAM-CCW. All rights reserved.
             </span>
             <span className="sf-footer-v2__academy-badge">
               <Sparkles size={12} aria-hidden="true" />
-              Saint Francis Academy
+              STEAM-CCW Academy
             </span>
           </div>
 

@@ -23,7 +23,7 @@ export function Brand({ href = '/', subtitle }: { href?: string; subtitle?: stri
         <BrandLogo size={28} />
       </span>
       <span>
-        Saint Francis
+        STEAM-CCW
         {subtitle ? <span className="brand__sub">{subtitle}</span> : null}
       </span>
     </Link>
