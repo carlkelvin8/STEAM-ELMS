@@ -256,7 +256,10 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
                     );
                   }
                   return filteredEnrollments.map((course, index) => (
-                    <div key={course.id} className="card tile mb-3">
+                    <div
+                      key={course.id}
+                      className={`card tile ${index < filteredEnrollments.length - 1 ? 'mb-3' : 'mb-0'}`}
+                    >
                       <div className="card-body">
                         <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
                           <div className="d-flex align-items-center gap-3 min-w-0">
