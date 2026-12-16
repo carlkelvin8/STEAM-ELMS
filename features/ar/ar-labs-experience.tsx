@@ -697,7 +697,7 @@ export function ArLabsExperience() {
     octx.drawImage(canvas, 0, 0);
 
     const link = document.createElement('a');
-    link.download = `saint-francis-ar-${activeLab}.png`;
+    link.download = `steam-ccw-ar-${activeLab}.png`;
     link.href = out.toDataURL('image/png');
     link.click();
   }

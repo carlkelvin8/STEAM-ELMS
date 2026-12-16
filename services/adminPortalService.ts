@@ -335,7 +335,7 @@ export async function fetchReportSummaries(): Promise<ReportSummary[]> {
       category: 'Retention',
       updatedAt: today,
       status: 'ready',
-      summary: `Current enrollment retention rate is ${analytics.retentionRate}% across active learners in Saint Francis Academy.`
+      summary: `Current enrollment retention rate is ${analytics.retentionRate}% across active learners in STEAM-CCW Academy.`
     }
   ];
 }

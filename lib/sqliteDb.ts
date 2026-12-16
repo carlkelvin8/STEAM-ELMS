@@ -369,7 +369,7 @@ function seedDatabase(db: SqliteDatabase) {
   db.prepare(
     `INSERT INTO institutions (id, name, slug, website, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(instId, 'Saint Francis Academy', 'saint-francis-academy', 'http://localhost:3000', now, now);
+  ).run(instId, 'STEAM-CCW Academy', 'steam-ccw-academy', 'http://localhost:3000', now, now);
 
   const users = [
     {

@@ -220,7 +220,7 @@ export function LandingShowcaseSections() {
               Connected STEAM Ecosystem
             </span>
             <h2>Every lab, quiz, and workspace in one living stream.</h2>
-            <p>Hover any module to pause the stream and inspect the capabilities powering Saint Francis LMS.</p>
+            <p>Hover any module to pause the stream and inspect the capabilities powering STEAM-CCW.</p>
           </Reveal>
         </div>
         <div className="marquee-stack">

@@ -98,7 +98,7 @@ export function AiChatbot() {
                 <div className="sf-chatbot__title">STEAM-CCW AI</div>
                 <div className="sf-chatbot__subtitle">
                   <span className="sf-chatbot__dot" aria-hidden="true" />
-                  Hard-coded LMS Assistant
+                  LMS Learning Assistant
                 </div>
               </div>
             </div>
