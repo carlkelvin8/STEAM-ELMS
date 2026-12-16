@@ -1,4 +1,6 @@
 export type VrEnvironmentId =
+  | 'aus-campus'
+  | 'aus-sunset'
   | 'cyber-neon'
   | 'deep-space'
   | 'mars-outpost'
@@ -40,7 +42,20 @@ export type VrObjectKind =
   | 'cyber-drone'
   | 'info-monolith'
   | 'text-banner'
-  | 'custom-model';
+  | 'custom-model'
+  | 'glb-model'
+  | 'campus-building'
+  | 'glass-atrium'
+  | 'campus-pergola'
+  | 'campus-amphitheater'
+  | 'campus-gate'
+  | 'campus-fountain'
+  | 'sports-court'
+  | 'campus-tree'
+  | 'campus-bench'
+  | 'campus-lamp'
+  | 'solar-canopy'
+  | 'courtyard-plaza';
 
 export type VrMaterialStyle =
   | 'standard'
@@ -121,6 +136,7 @@ export interface VrSceneObject {
     material: VrMaterialStyle;
     emissiveIntensity: number;
   }>;
+  glbDataUrl?: string;
   locked?: boolean;
 }
 
@@ -172,7 +188,7 @@ export interface VrEnvironmentPreset {
 export interface VrAssetCatalogItem {
   kind: VrObjectKind;
   label: string;
-  category: 'STEAM & Robotics' | 'Sci-Fi & Nature' | 'Architecture' | 'Primitives';
+  category: 'Campus Architecture' | 'STEAM & Robotics' | 'Sci-Fi & Nature' | 'Architecture' | 'Primitives';
   defaultColor: string;
   defaultMaterial: VrMaterialStyle;
   defaultAnimation: VrAnimationMode;
@@ -181,6 +197,44 @@ export interface VrAssetCatalogItem {
 }
 
 export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
+  'aus-campus': {
+    id: 'aus-campus',
+    name: 'Australian Campus (Daylight)',
+    tagline: 'Physically-based sunlit sky, lush turf & photorealistic ArchViz lighting',
+    skyTop: '#38bdf8',
+    skyHorizon: '#e0f2fe',
+    fogColor: '#dbeafe',
+    groundColor: '#4f7a3e',
+    gridColor: '#1e3a8a',
+    accentColor: '#0284c7',
+    ambientColor: '#e0f2fe',
+    sunColor: '#fffbeb',
+    particleColor: '#ffffff',
+    defaultFogDensity: 0.0045,
+    defaultAmbient: 1.05,
+    defaultSun: 2.35,
+    defaultWeather: 'clear',
+    audioBaseHz: 87.31
+  },
+  'aus-sunset': {
+    id: 'aus-sunset',
+    name: 'Coastal Campus (Golden Hour)',
+    tagline: 'Warm Australian amber sunset sky, long shadows & architectural glow',
+    skyTop: '#1e3a5f',
+    skyHorizon: '#fb923c',
+    fogColor: '#fed7aa',
+    groundColor: '#436634',
+    gridColor: '#ea580c',
+    accentColor: '#f59e0b',
+    ambientColor: '#fde68a',
+    sunColor: '#ffedd5',
+    particleColor: '#fef3c7',
+    defaultFogDensity: 0.006,
+    defaultAmbient: 0.9,
+    defaultSun: 2.15,
+    defaultWeather: 'clear',
+    audioBaseHz: 77.78
+  },
   'cyber-neon': {
     id: 'cyber-neon',
     name: 'Cyber Neon Grid',
@@ -336,6 +390,127 @@ export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
 };
 
 export const VR_ASSET_CATALOG: VrAssetCatalogItem[] = [
+  // Campus Architecture (Photorealistic ArchViz)
+  {
+    kind: 'campus-building',
+    label: 'Academic Wing',
+    category: 'Campus Architecture',
+    defaultColor: '#c28562',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: '2-story brick, glass curtain wall & timber louvre hall'
+  },
+  {
+    kind: 'glass-atrium',
+    label: 'Glass Library Atrium',
+    category: 'Campus Architecture',
+    defaultColor: '#93c5fd',
+    defaultMaterial: 'glass',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Double-height modern glass & timber STEM pavilion'
+  },
+  {
+    kind: 'campus-pergola',
+    label: 'Shaded Walkway',
+    category: 'Campus Architecture',
+    defaultColor: '#a16207',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Australian eucalyptus timber & steel pergola'
+  },
+  {
+    kind: 'campus-amphitheater',
+    label: 'Outdoor Amphitheater',
+    category: 'Campus Architecture',
+    defaultColor: '#cbd5e1',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Curved concrete & timber outdoor lecture tiers'
+  },
+  {
+    kind: 'campus-gate',
+    label: 'Campus Main Gate',
+    category: 'Campus Architecture',
+    defaultColor: '#b45309',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Sandstone & steel entrance arch with custom school sign'
+  },
+  {
+    kind: 'campus-fountain',
+    label: 'Courtyard Fountain',
+    category: 'Campus Architecture',
+    defaultColor: '#0ea5e9',
+    defaultMaterial: 'glass',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Limestone basin with glossy reflective water'
+  },
+  {
+    kind: 'sports-court',
+    label: 'Basketball Court',
+    category: 'Campus Architecture',
+    defaultColor: '#2563eb',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Marked campus multi-sport court with dual hoops'
+  },
+  {
+    kind: 'campus-tree',
+    label: 'Eucalyptus Shade Tree',
+    category: 'Campus Architecture',
+    defaultColor: '#3f6e45',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Organic multi-branch Australian gum shade tree'
+  },
+  {
+    kind: 'campus-bench',
+    label: 'Timber Courtyard Bench',
+    category: 'Campus Architecture',
+    defaultColor: '#92400e',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Slatted eucalyptus wood & matte steel bench'
+  },
+  {
+    kind: 'campus-lamp',
+    label: 'Campus LED Lamp',
+    category: 'Campus Architecture',
+    defaultColor: '#fde68a',
+    defaultMaterial: 'metallic',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Modern architectural steel light pole with warm LED'
+  },
+  {
+    kind: 'solar-canopy',
+    label: 'Solar Roof Canopy',
+    category: 'Campus Architecture',
+    defaultColor: '#1d4ed8',
+    defaultMaterial: 'metallic',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Sustainable campus photovoltaic walkway roof'
+  },
+  {
+    kind: 'courtyard-plaza',
+    label: 'Sandstone Plaza',
+    category: 'Campus Architecture',
+    defaultColor: '#d6cfc2',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Interlocking sandstone courtyard paving slab'
+  },
   // STEAM & Robotics
   {
     kind: 'atom-model',
