@@ -13,6 +13,8 @@ export interface RateLimitResult {
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 export const LOGIN_MAX_ATTEMPTS_PER_ACCOUNT = 5;
 export const LOGIN_MAX_ATTEMPTS_PER_IP = 20;
+export const ANALYTICS_WINDOW_MS = 60 * 1000; // 1 minute
+export const ANALYTICS_MAX_EVENTS_PER_IP = 60;
 const MAX_STORE_ENTRIES = 5000;
 
 const globalForRateLimit = globalThis as unknown as {
@@ -137,4 +139,48 @@ export function clearLoginRateLimit(ip: string, email: string): void {
 
 export function resetAllRateLimits(): void {
   getStore().clear();
+}
+
+/**
+ * Fixed-window rate limiter for public analytics_events ingestion (per IP, per minute).
+ */
+export function checkAnalyticsRateLimit(
+  ip: string,
+  rowCount = 1,
+  now = Date.now()
+): RateLimitResult {
+  const store = getStore();
+  pruneExpired(store, now);
+  const key = `analytics:${ip}`;
+  const weight = Math.max(1, Math.floor(rowCount));
+  const entry = store.get(key);
+
+  if (!entry || now - entry.windowStart >= ANALYTICS_WINDOW_MS) {
+    if (weight > ANALYTICS_MAX_EVENTS_PER_IP) {
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.ceil(ANALYTICS_WINDOW_MS / 1000),
+        remaining: 0
+      };
+    }
+    store.set(key, { count: weight, windowStart: now });
+    return {
+      allowed: true,
+      retryAfterSeconds: 0,
+      remaining: ANALYTICS_MAX_EVENTS_PER_IP - weight
+    };
+  }
+
+  if (entry.count + weight > ANALYTICS_MAX_EVENTS_PER_IP) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((entry.windowStart + ANALYTICS_WINDOW_MS - now) / 1000));
+    return { allowed: false, retryAfterSeconds, remaining: 0 };
+  }
+
+  const nextCount = entry.count + weight;
+  store.set(key, { count: nextCount, windowStart: entry.windowStart });
+  return {
+    allowed: true,
+    retryAfterSeconds: 0,
+    remaining: ANALYTICS_MAX_EVENTS_PER_IP - nextCount
+  };
 }

@@ -1,6 +1,9 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ANALYTICS_MAX_EVENTS_PER_IP,
+  ANALYTICS_WINDOW_MS,
+  checkAnalyticsRateLimit,
   checkLoginRateLimit,
   clearLoginRateLimit,
   getClientIp,
@@ -102,5 +105,27 @@ describe('login rate limiting & session cookie options', () => {
     } finally {
       (process.env as Record<string, string | undefined>).NODE_ENV = prevEnv;
     }
+  });
+
+  it('rate-limits public analytics_events inserts per IP and resets after 1 minute', () => {
+    const start = 5_000_000;
+    const ip = '198.51.100.99';
+
+    const firstBatch = checkAnalyticsRateLimit(ip, 10, start);
+    assert.equal(firstBatch.allowed, true);
+    assert.equal(firstBatch.remaining, ANALYTICS_MAX_EVENTS_PER_IP - 10);
+
+    // Fill up to the 60/min cap
+    for (let i = 0; i < 5; i += 1) {
+      assert.equal(checkAnalyticsRateLimit(ip, 10, start + (i + 1) * 1000).allowed, true);
+    }
+
+    const blocked = checkAnalyticsRateLimit(ip, 1, start + 10_000);
+    assert.equal(blocked.allowed, false);
+    assert.ok(blocked.retryAfterSeconds > 0);
+
+    // Resets after window expires
+    const reset = checkAnalyticsRateLimit(ip, 1, start + ANALYTICS_WINDOW_MS + 1000);
+    assert.equal(reset.allowed, true);
   });
 });

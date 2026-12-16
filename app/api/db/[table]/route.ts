@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
+import { checkAnalyticsRateLimit, getClientIp } from '@/lib/rateLimit';
 import { createSqliteClient } from '@/lib/sqliteClientAdapter';
+
+const MAX_ANALYTICS_ROWS_PER_REQUEST = 10;
+const MAX_ANALYTICS_PAYLOAD_BYTES = 8 * 1024;
+const PROTECTED_PROFILE_FIELDS = new Set(['id', 'user_id', 'role', 'institution_id']);
 
 const ALLOWED_TABLES = new Set([
   'institutions',
@@ -51,8 +56,34 @@ export async function POST(
   const isMutation = action === 'insert' || action === 'update' || action === 'delete';
 
   // Role-based table & action enforcement
-  if (table === 'analytics_events' && action === 'select' && role !== 'administrator') {
+  if (table === 'analytics_events' && !isAnalyticsInsert && role !== 'administrator') {
     return NextResponse.json({ message: 'Forbidden: administrator access required.' }, { status: 403 });
+  }
+  if (isAnalyticsInsert) {
+    const rowList = Array.isArray(rows) ? rows : rows ? [rows] : [];
+    if (rowList.length === 0) {
+      return NextResponse.json({ message: 'At least one analytics event is required.' }, { status: 400 });
+    }
+    if (rowList.length > MAX_ANALYTICS_ROWS_PER_REQUEST) {
+      return NextResponse.json(
+        { message: `Too many analytics events in one request (max ${MAX_ANALYTICS_ROWS_PER_REQUEST}).` },
+        { status: 413 }
+      );
+    }
+    const serializedSize = Buffer.byteLength(JSON.stringify(rowList), 'utf8');
+    if (serializedSize > MAX_ANALYTICS_PAYLOAD_BYTES) {
+      return NextResponse.json(
+        { message: 'Analytics payload exceeds 8 KB limit.' },
+        { status: 413 }
+      );
+    }
+    const rate = checkAnalyticsRateLimit(getClientIp(request), rowList.length);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { message: 'Analytics rate limit exceeded. Please try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
+    }
   }
   if (table === 'institutions' && isMutation && role !== 'administrator') {
     return NextResponse.json({ message: 'Forbidden: administrator access required.' }, { status: 403 });
@@ -67,8 +98,11 @@ export async function POST(
     if (action === 'delete' || action === 'insert') {
       return NextResponse.json({ message: 'Forbidden.' }, { status: 403 });
     }
-    if (values && 'role' in values) {
-      return NextResponse.json({ message: 'Forbidden: cannot modify role.' }, { status: 403 });
+    if (values && Object.keys(values).some((key) => PROTECTED_PROFILE_FIELDS.has(key))) {
+      return NextResponse.json(
+        { message: 'Forbidden: cannot modify protected profile fields.' },
+        { status: 403 }
+      );
     }
   }
   if ((table === 'attempts' || table === 'answers') && (action === 'update' || action === 'delete') && role === 'student') {
@@ -100,12 +134,12 @@ export async function POST(
     }
   }
 
-  // Row-level scoping for unauthenticated reads and student sessions
+  // Row-level scoping for unauthenticated reads, student sessions, and non-admin profile updates
   if (!auth && table === 'courses') {
     query = query.eq('status', 'published');
   } else if (auth && role === 'student') {
     if (table === 'profiles') {
-      query = query.eq('id', userId);
+      query = query.eq('user_id', userId);
     } else if (table === 'enrollments' || table === 'attempts') {
       query = query.eq('user_id', userId);
     } else if (table === 'courses' || table === 'assessments') {
@@ -113,6 +147,8 @@ export async function POST(
     } else if (table === 'lessons') {
       query = query.eq('published', true);
     }
+  } else if (auth && role === 'instructor' && table === 'profiles' && action === 'update') {
+    query = query.eq('user_id', userId);
   }
 
   if (orderBy?.col) {
