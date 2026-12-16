@@ -76,6 +76,9 @@ export function ModelMakerStudio({
   const [mirrorX, setMirrorX] = useState(false);
   const [turntable, setTurntable] = useState(false);
   const [leftTab, setLeftTab] = useState<'parts' | 'blueprints' | 'library'>('parts');
+  const [easyMode, setEasyMode] = useState(true);
+  const [showGuide, setShowGuide] = useState(true);
+  const [questDone, setQuestDone] = useState({ added: false, edited: false, shared: false });
   const [arCameraOn, setArCameraOn] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [arError, setArError] = useState<string | null>(null);
@@ -190,6 +193,7 @@ export function ModelMakerStudio({
   const updatePart = useCallback(
     (patch: Partial<CustomModelPart>) => {
       if (!selectedPartId) return;
+      setQuestDone((q) => ({ ...q, edited: true }));
       setModel((prev) => ({
         ...prev,
         updatedAt: new Date().toISOString(),
@@ -197,6 +201,34 @@ export function ModelMakerStudio({
       }));
     },
     [selectedPartId]
+  );
+
+  const nudgePart = useCallback(
+    (dx: number, dy: number, dz: number) => {
+      if (!selectedPart) return;
+      updatePart({
+        position: [
+          Number((selectedPart.position[0] + dx).toFixed(2)),
+          Number((selectedPart.position[1] + dy).toFixed(2)),
+          Number((selectedPart.position[2] + dz).toFixed(2))
+        ]
+      });
+    },
+    [selectedPart, updatePart]
+  );
+
+  const scalePart = useCallback(
+    (mx: number, my: number, mz: number) => {
+      if (!selectedPart) return;
+      updatePart({
+        scale: [
+          Number(Math.max(0.1, selectedPart.scale[0] * mx).toFixed(2)),
+          Number(Math.max(0.1, selectedPart.scale[1] * my).toFixed(2)),
+          Number(Math.max(0.1, selectedPart.scale[2] * mz).toFixed(2))
+        ]
+      });
+    },
+    [selectedPart, updatePart]
   );
 
   const addPart = useCallback(
@@ -226,6 +258,7 @@ export function ModelMakerStudio({
 
       commitModel((prev) => ({ ...prev, parts: [...prev.parts, ...partsToAdd] }));
       setSelectedPartId(id);
+      setQuestDone((q) => ({ ...q, added: true }));
       showToast(mirrorX ? `Added mirrored ${shapeItem.label}` : `Added ${shapeItem.label}`);
     },
     [commitModel, mirrorX, showToast]
@@ -510,6 +543,7 @@ export function ModelMakerStudio({
   };
 
   const handleSendToVr = () => {
+    setQuestDone((q) => ({ ...q, shared: true }));
     const saved = handleSaveModel();
     onSendToVr?.(saved);
   };
@@ -573,6 +607,16 @@ export function ModelMakerStudio({
         <div className="vr-studio__actions">
           <button
             type="button"
+            className={`vr-studio__icon-btn ${easyMode ? 'is-on' : ''}`}
+            onClick={() => {
+              setEasyMode((v) => !v);
+              showToast(easyMode ? 'Switched to Pro Controls' : 'Switched to Easy Mode');
+            }}
+          >
+            {easyMode ? '✨ Easy Mode' : '⚙️ Pro Mode'}
+          </button>
+          <button
+            type="button"
             className={`vr-studio__icon-btn ${mirrorX ? 'is-on' : ''}`}
             onClick={() => setMirrorX((v) => !v)}
             title="Mirror newly added parts across X-axis"
@@ -589,7 +633,10 @@ export function ModelMakerStudio({
           <button
             type="button"
             className={`vr-studio__icon-btn ${arCameraOn ? 'is-on' : ''}`}
-            onClick={() => setArCameraOn((v) => !v)}
+            onClick={() => {
+              setArCameraOn((v) => !v);
+              setQuestDone((q) => ({ ...q, shared: true }));
+            }}
           >
             {arCameraOn ? <CameraOff size={14} /> : <Camera size={14} />}
             {arCameraOn ? 'Exit Live AR' : 'View in Live AR'}
@@ -627,6 +674,35 @@ export function ModelMakerStudio({
           </button>
         </div>
       </div>
+
+      {/* Friendly 3-Step Quick Start for 3D Model Maker */}
+      {showGuide && !arCameraOn && (
+        <div className="vr-studio__mission-bar">
+          <div className="vr-studio__mission-steps">
+            <strong style={{ color: '#7dd3fc' }}>🎨 Build Your 3D Model:</strong>
+            <span className={`vr-studio__mission-pill ${questDone.added ? 'is-done' : ''}`}>
+              {questDone.added ? '✅' : '1.'} Pick a shape on the left
+            </span>
+            <span className={`vr-studio__mission-pill ${questDone.edited ? 'is-done' : ''}`}>
+              {questDone.edited ? '✅' : '2.'} Move, resize, or color it
+            </span>
+            <span className={`vr-studio__mission-pill ${questDone.shared ? 'is-done' : ''}`}>
+              {questDone.shared ? '✅' : '3.'} View in Live AR or Send to VR!
+            </span>
+            {questDone.added && questDone.edited && questDone.shared && (
+              <span className="vr-studio__mission-pill is-done">🏆 3D Sculptor Unlocked!</span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="vr-studio__icon-btn"
+            style={{ padding: '0.2rem 0.5rem' }}
+            onClick={() => setShowGuide(false)}
+          >
+            Hide Guide
+          </button>
+        </div>
+      )}
 
       {/* Main Workspace */}
       <div className={`vr-studio__workspace ${arCameraOn ? 'vr-studio__workspace--immersive' : ''}`}>
@@ -941,72 +1017,120 @@ export function ModelMakerStudio({
                     />
                   </div>
 
-                  <div className="vr-studio__field">
-                    <span className="vr-studio__field-row">Position (X / Y / Z)</span>
-                    <div className="vr-studio__axis-grid">
-                      {(['X', 'Y', 'Z'] as const).map((axis, idx) => (
-                        <div key={axis} className="vr-studio__field">
-                          <span style={{ fontSize: '0.64rem', color: '#94a3b8' }}>{axis}</span>
-                          <input
-                            type="number"
-                            step={0.1}
-                            className="vr-studio__input"
-                            value={selectedPart.position[idx]}
-                            onChange={(e) => {
-                              const next: [number, number, number] = [...selectedPart.position];
-                              next[idx] = Number(e.target.value) || 0;
-                              updatePart({ position: next });
-                            }}
-                          />
+                  {easyMode ? (
+                    <>
+                      <div className="vr-studio__field">
+                        <span className="vr-studio__field-row">Move Part (1-Click)</span>
+                        <div className="vr-studio__nudge-grid">
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgePart(0, 0.25, 0)}>
+                            ⬆ Up
+                          </button>
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgePart(0, 0, -0.25)}>
+                            ↑ Back
+                          </button>
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgePart(0, -0.25, 0)}>
+                            ⬇ Down
+                          </button>
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgePart(-0.25, 0, 0)}>
+                            ← Left
+                          </button>
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgePart(0, 0, 0.25)}>
+                            ↓ Front
+                          </button>
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgePart(0.25, 0, 0)}>
+                            → Right
+                          </button>
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                      </div>
 
-                  <div className="vr-studio__field">
-                    <span className="vr-studio__field-row">Non-Uniform Scale (W / H / D)</span>
-                    <div className="vr-studio__axis-grid">
-                      {(['SX', 'SY', 'SZ'] as const).map((axis, idx) => (
-                        <div key={axis} className="vr-studio__field">
-                          <span style={{ fontSize: '0.64rem', color: '#94a3b8' }}>{axis}</span>
-                          <input
-                            type="number"
-                            step={0.1}
-                            min={0.05}
-                            className="vr-studio__input"
-                            value={selectedPart.scale[idx]}
-                            onChange={(e) => {
-                              const next: [number, number, number] = [...selectedPart.scale];
-                              next[idx] = Math.max(0.05, Number(e.target.value) || 0.1);
-                              updatePart({ scale: next });
-                            }}
-                          />
+                      <div className="vr-studio__field">
+                        <span className="vr-studio__field-row">Resize Shape</span>
+                        <div className="vr-studio__mood-grid">
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => scalePart(1.18, 1.18, 1.18)}>
+                            ➕ Bigger
+                          </button>
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => scalePart(0.84, 0.84, 0.84)}>
+                            ➖ Smaller
+                          </button>
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => scalePart(1, 1.25, 1)}>
+                            ↕️ Taller
+                          </button>
+                          <button type="button" className="vr-studio__nudge-btn" onClick={() => scalePart(1.25, 1, 1)}>
+                            ↔️ Wider
+                          </button>
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="vr-studio__field">
+                        <span className="vr-studio__field-row">Position (X / Y / Z)</span>
+                        <div className="vr-studio__axis-grid">
+                          {(['X', 'Y', 'Z'] as const).map((axis, idx) => (
+                            <div key={axis} className="vr-studio__field">
+                              <span style={{ fontSize: '0.64rem', color: '#94a3b8' }}>{axis}</span>
+                              <input
+                                type="number"
+                                step={0.1}
+                                className="vr-studio__input"
+                                value={selectedPart.position[idx]}
+                                onChange={(e) => {
+                                  const next: [number, number, number] = [...selectedPart.position];
+                                  next[idx] = Number(e.target.value) || 0;
+                                  updatePart({ position: next });
+                                }}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
 
-                  <div className="vr-studio__field">
-                    <span className="vr-studio__field-row">Rotation (X / Y / Z °)</span>
-                    <div className="vr-studio__axis-grid">
-                      {(['RX', 'RY', 'RZ'] as const).map((axis, idx) => (
-                        <div key={axis} className="vr-studio__field">
-                          <span style={{ fontSize: '0.64rem', color: '#94a3b8' }}>{axis}</span>
-                          <input
-                            type="number"
-                            step={15}
-                            className="vr-studio__input"
-                            value={selectedPart.rotation[idx]}
-                            onChange={(e) => {
-                              const next: [number, number, number] = [...selectedPart.rotation];
-                              next[idx] = Number(e.target.value) || 0;
-                              updatePart({ rotation: next });
-                            }}
-                          />
+                      <div className="vr-studio__field">
+                        <span className="vr-studio__field-row">Non-Uniform Scale (W / H / D)</span>
+                        <div className="vr-studio__axis-grid">
+                          {(['SX', 'SY', 'SZ'] as const).map((axis, idx) => (
+                            <div key={axis} className="vr-studio__field">
+                              <span style={{ fontSize: '0.64rem', color: '#94a3b8' }}>{axis}</span>
+                              <input
+                                type="number"
+                                step={0.1}
+                                min={0.05}
+                                className="vr-studio__input"
+                                value={selectedPart.scale[idx]}
+                                onChange={(e) => {
+                                  const next: [number, number, number] = [...selectedPart.scale];
+                                  next[idx] = Math.max(0.05, Number(e.target.value) || 0.1);
+                                  updatePart({ scale: next });
+                                }}
+                              />
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                      </div>
+
+                      <div className="vr-studio__field">
+                        <span className="vr-studio__field-row">Rotation (X / Y / Z °)</span>
+                        <div className="vr-studio__axis-grid">
+                          {(['RX', 'RY', 'RZ'] as const).map((axis, idx) => (
+                            <div key={axis} className="vr-studio__field">
+                              <span style={{ fontSize: '0.64rem', color: '#94a3b8' }}>{axis}</span>
+                              <input
+                                type="number"
+                                step={15}
+                                className="vr-studio__input"
+                                value={selectedPart.rotation[idx]}
+                                onChange={(e) => {
+                                  const next: [number, number, number] = [...selectedPart.rotation];
+                                  next[idx] = Number(e.target.value) || 0;
+                                  updatePart({ rotation: next });
+                                }}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
 
                   <div className="vr-studio__field">
                     <span className="vr-studio__field-row">Color</span>
@@ -1030,23 +1154,23 @@ export function ModelMakerStudio({
                   </div>
 
                   <div className="vr-studio__field">
-                    <span className="vr-studio__field-row">Material Shader</span>
+                    <span className="vr-studio__field-row">{easyMode ? 'Look / Style' : 'Material Shader'}</span>
                     <select
                       className="vr-studio__select"
                       value={selectedPart.material}
                       onChange={(e) => updatePart({ material: e.target.value as VrMaterialStyle })}
                     >
-                      <option value="standard">Standard PBR</option>
-                      <option value="metallic">Metallic Chrome</option>
-                      <option value="neon">Neon Emissive</option>
-                      <option value="hologram">Hologram Wireframe</option>
-                      <option value="glass">Frosted Glass</option>
+                      <option value="standard">{easyMode ? 'Smooth Solid' : 'Standard PBR'}</option>
+                      <option value="metallic">{easyMode ? 'Shiny Metal' : 'Metallic Chrome'}</option>
+                      <option value="neon">{easyMode ? 'Neon Glow' : 'Neon Emissive'}</option>
+                      <option value="hologram">{easyMode ? 'Sci-Fi Hologram' : 'Hologram Wireframe'}</option>
+                      <option value="glass">{easyMode ? 'Clear Glass' : 'Frosted Glass'}</option>
                     </select>
                   </div>
 
                   <div className="vr-studio__field">
                     <div className="vr-studio__field-row">
-                      <span>Emissive Glow</span>
+                      <span>{easyMode ? 'Glow Brightness' : 'Emissive Glow'}</span>
                       <span>{selectedPart.emissiveIntensity.toFixed(1)}</span>
                     </div>
                     <input
