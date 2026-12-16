@@ -51,7 +51,7 @@ export function extractAttachmentsAndText(rawResponse: unknown): ParsedSubmissio
 
   for (const line of lines) {
     const match = line.trim().match(/^Attachment:\s*(\S+)$/i);
-    if (match && match[1].startsWith('/uploads/')) {
+    if (match && (match[1].startsWith('/api/lms/uploads/') || match[1].startsWith('/uploads/'))) {
       const url = match[1];
       attachments.push({
         url,

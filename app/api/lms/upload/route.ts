@@ -2,6 +2,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { requireApiAuth } from '@/lib/apiAuth';
+import {
+  getPrivateUploadsRoot,
+  resolvePrivateUploadPath,
+  validateUploadedFile
+} from '@/lib/uploadSecurity';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = new Set([
@@ -44,26 +49,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'File exceeds 10 MB limit.' }, { status: 413 });
   }
 
-  const ext = path.extname(file.name).toLowerCase();
-  if (!ALLOWED_EXTENSIONS.has(ext)) {
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const validation = validateUploadedFile(file.name, file.type, buffer, ALLOWED_EXTENSIONS);
+  if (!validation.valid) {
     return NextResponse.json(
-      { message: `Unsupported file type (${ext || 'unknown'}).` },
+      { message: validation.reason || 'Invalid uploaded file.' },
       { status: 400 }
     );
   }
 
   const safeFileName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-  const relativePath = `/uploads/${moduleId}/${safeFileName}`;
-  const targetDir = path.join(process.cwd(), 'public', 'uploads', moduleId);
-  const targetPath = path.join(targetDir, safeFileName);
+  const targetPath = resolvePrivateUploadPath([moduleId, safeFileName], getPrivateUploadsRoot());
+  if (!targetPath) {
+    return NextResponse.json({ message: 'Invalid upload destination.' }, { status: 400 });
+  }
+
+  const apiUrl = `/api/lms/uploads/${encodeURIComponent(moduleId)}/${encodeURIComponent(safeFileName)}`;
 
   try {
-    await fs.mkdir(targetDir, { recursive: true });
-    const buffer = Buffer.from(await file.arrayBuffer());
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
     await fs.writeFile(targetPath, buffer);
   } catch {
     return NextResponse.json({ message: 'Failed to store uploaded file.' }, { status: 500 });
   }
 
-  return NextResponse.json({ path: relativePath, publicUrl: relativePath }, { status: 201 });
+  return NextResponse.json({ path: apiUrl, publicUrl: apiUrl }, { status: 201 });
 }

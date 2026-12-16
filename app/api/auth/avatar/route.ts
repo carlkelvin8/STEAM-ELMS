@@ -3,8 +3,10 @@ import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { requireApiAuth } from '@/lib/apiAuth';
 import { getSqliteDb } from '@/lib/sqliteDb';
+import { validateUploadedFile } from '@/lib/uploadSecurity';
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const ALLOWED_AVATAR_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const ALLOWED_MIME: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -39,6 +41,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'Image must be 5 MB or smaller.' }, { status: 413 });
   }
 
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const validation = validateUploadedFile(
+    file.name || `avatar.${ext}`,
+    file.type,
+    buffer,
+    ALLOWED_AVATAR_EXTENSIONS
+  );
+  if (!validation.valid) {
+    return NextResponse.json(
+      { message: validation.reason || 'Invalid image file.' },
+      { status: 400 }
+    );
+  }
+
   const safeUserId = auth.user.id.replace(/[^a-zA-Z0-9_-]/g, '');
   const fileName = `${safeUserId}-${Date.now()}.${ext}`;
   const publicUrl = `/uploads/avatars/${fileName}`;
@@ -46,7 +62,6 @@ export async function POST(request: Request) {
   const targetPath = path.join(targetDir, fileName);
 
   await fs.mkdir(targetDir, { recursive: true });
-  const buffer = Buffer.from(await file.arrayBuffer());
   await fs.writeFile(targetPath, buffer);
 
   const db = getSqliteDb();
