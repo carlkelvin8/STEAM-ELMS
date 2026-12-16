@@ -406,7 +406,7 @@ export default function StudentProfilePage() {
           {error ? <div className="alert alert-danger mb-0">{error}</div> : null}
 
           {/* 2-COLUMN SETTINGS WORKSPACE */}
-          <div className="row g-4">
+          <div className="row g-4 align-items-stretch">
             {/* LEFT SIDEBAR: STEAM INTERESTS & QUICK LAUNCH */}
             <div className="col-lg-4 d-flex flex-column gap-4">
               <Card>
@@ -439,7 +439,7 @@ export default function StudentProfilePage() {
                 </div>
               </Card>
 
-              <Card>
+              <Card className="flex-grow-1 d-flex flex-column">
                 <CardHeader>
                   <CardTitle className="h6 mb-0 d-flex align-items-center gap-2">
                     <Glasses size={16} className="text-info" /> Creator Studio Shortcut
@@ -448,7 +448,7 @@ export default function StudentProfilePage() {
                     Jump back into your 3D School Campus VR world or sculpt a new 3D model.
                   </CardDescription>
                 </CardHeader>
-                <div className="card-body pt-0 d-grid gap-2">
+                <div className="card-body pt-0 d-flex flex-column justify-content-end gap-2 flex-grow-1">
                   <Link href="/dashboard/ar-labs" className="btn btn-primary btn-sm d-inline-flex align-items-center justify-content-center gap-2">
                     <Box size={15} /> Open AR/VR Studio
                   </Link>
@@ -460,8 +460,8 @@ export default function StudentProfilePage() {
             </div>
 
             {/* RIGHT MAIN: TABBED SETTINGS FORM */}
-            <div className="col-lg-8">
-              <Card>
+            <div className="col-lg-8 d-flex flex-column">
+              <Card className="h-100 d-flex flex-column">
                 <div className="card-header bg-transparent border-bottom px-4 pt-3 pb-0">
                   <div className="d-flex flex-wrap gap-2">
                     <button
