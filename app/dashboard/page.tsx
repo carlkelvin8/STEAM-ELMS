@@ -32,7 +32,7 @@ export default function DashboardPage() {
   }, [userId]);
 
   return (
-    <div className="container">
+    <div className="container pb-5 d-flex flex-column gap-4">
       <PageHeader
         icon={GraduationCap}
         tone="blue"

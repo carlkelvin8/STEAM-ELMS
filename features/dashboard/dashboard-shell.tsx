@@ -391,13 +391,13 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
   }, [role, userId]);
 
   return (
-    <section className="mb-5" id="overview">
-      <div className="row g-3 mb-3">
+    <section className="d-flex flex-column gap-4" id="overview">
+      <div className="row g-4 align-items-stretch">
         {overview.cards.map((card, index) => {
           const Icon = card.icon;
           return (
             <div key={card.title} className="col-md-6 col-xl-4">
-              <article className={`metric animate-fadeInUp animate-delay-${index + 1}`}>
+              <article className={`metric h-100 d-flex flex-column justify-content-between animate-fadeInUp animate-delay-${index + 1}`}>
                 <div className="d-flex align-items-center gap-2">
                   <span className={`sq sq--${card.tone}`}>
                     <Icon size={15} />
@@ -422,9 +422,9 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
         })}
       </div>
 
-      <div className="row g-3 mb-4">
+      <div className="row g-4 align-items-stretch">
         <div className="col-xl-8">
-          <Card className="h-100 overflow-hidden" id="courses">
+          <Card className="h-100 overflow-hidden d-flex flex-column" id="courses">
             <div className="section-bar">
               <div>
                 <h2>Recent activity</h2>
@@ -506,15 +506,15 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
         </div>
 
         <div className="col-xl-4">
-          <Card className="h-100" id="progress">
+          <Card className="h-100 d-flex flex-column" id="progress">
             <div className="section-bar pb-2">
               <div>
                 <h2>Summary</h2>
                 <p>Key indicators for your current focus areas.</p>
               </div>
             </div>
-            <div className="px-3 pb-3">
-              <ul className="prop-list">
+            <div className="px-4 pb-4 flex-grow-1 d-flex flex-column justify-content-between">
+              <ul className="prop-list mb-0">
                 {overview.summary.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -532,7 +532,7 @@ export function DashboardShell({ role, showPortal = true }: { role: DashboardRol
                   );
                 })}
               </ul>
-              <div className="d-flex align-items-center gap-2 small text-muted px-2 pt-3">
+              <div className="d-flex align-items-center gap-2 small text-muted pt-3 mt-3 border-top">
                 <CheckCircle2 size={14} style={{ color: 'var(--success)' }} /> Synced with local SQLite
               </div>
             </div>
