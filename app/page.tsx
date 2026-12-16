@@ -3,9 +3,7 @@ import {
   ArrowRight,
   Award,
   BookOpen,
-  Box,
   Building2,
-  ClipboardCheck,
   Glasses,
   GraduationCap,
   Plus,
@@ -13,7 +11,6 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { HeroPreview } from '@/components/hero-preview';
-import { LandingShowcaseSections } from '@/components/landing-sections';
 import { Reveal } from '@/components/reveal';
 import { ScrollProgress } from '@/components/scroll-progress';
 import { SiteFooter } from '@/components/site-footer';
@@ -25,38 +22,26 @@ const features = [
   {
     icon: Glasses,
     tone: '',
-    title: 'VR Studio MAX & 3D Maker',
-    description: 'Build 3D campus worlds with 43 live-previewed assets, cloud auto-save, .GLB export, and VR walkthroughs.'
-  },
-  {
-    icon: Box,
-    tone: 'icon-badge--cyan',
-    title: 'Interactive 3D AR Labs',
-    description: 'Explore Solar System orbits, Molecular Chemistry bonds, and 3D Polyhedra directly in the browser.'
+    title: 'VR Studio MAX & AR Labs',
+    description: 'Build 3D campus worlds with 43 assets, auto-save, and interactive AR science labs.'
   },
   {
     icon: BookOpen,
-    tone: 'icon-badge--green',
-    title: 'Course & Lesson Studio',
-    description: 'Compose modules, lessons, private file materials, student notes, bookmarks, and lesson discussions.'
-  },
-  {
-    icon: ClipboardCheck,
-    tone: 'icon-badge--amber',
-    title: 'Timed Quizzes & Grading Queue',
-    description: 'Auto-grade objective quizzes, review attached PDFs with rubric chips, and export gradebook CSVs.'
+    tone: 'icon-badge--cyan',
+    title: 'Courses & Auto-Graded Quizzes',
+    description: 'Deliver structured lessons, timed assessments, and instant rubric grading.'
   },
   {
     icon: Award,
-    tone: 'icon-badge--rose',
+    tone: 'icon-badge--green',
     title: 'QR Attendance & Certificates',
-    description: 'Run instant QR attendance check-ins, track study streaks and leaderboards, and issue QR-verified certificates.'
+    description: 'Check in via QR code, track study streaks, and issue verifiable certificates.'
   },
   {
     icon: ShieldCheck,
-    tone: '',
-    title: 'Hardened Security & RBAC',
-    description: 'Protected by secure HTTP-only sessions, login rate limiting, magic-byte upload checks, and activity audit logs.'
+    tone: 'icon-badge--amber',
+    title: 'Secure Role Workspaces',
+    description: 'Dedicated portals for students, instructors, and admins with protected file uploads.'
   }
 ];
 
@@ -64,98 +49,38 @@ const roles = [
   {
     icon: GraduationCap,
     title: 'Students',
-    description: 'A focused home for STEAM courses, quizzes, and 3D worlds.',
-    points: [
-      'VR Studio MAX (auto-save) & 3D AR Labs',
-      'Live enrollments, timed quizzes & QR check-in',
-      'Study streaks, leaderboard & QR certificates'
-    ]
+    description: 'Courses, quizzes, and 3D labs in one view.',
+    points: ['VR Studio & AR Labs', 'Enrollments & timed quizzes', 'QR check-in & certificates']
   },
   {
     icon: Presentation,
     title: 'Instructors',
-    description: 'Build, publish, monitor, and grade from one studio.',
-    points: [
-      'Course, module, lesson & assessment builder',
-      'Grading queue, rubric chips & CSV gradebook',
-      'QR attendance, at-risk alerts & VR Gallery grading'
-    ],
+    description: 'Create, grade, and track cohorts faster.',
+    points: ['Course & quiz builder', 'Grading queue & CSV export', 'QR attendance & alerts'],
     featured: true
   },
   {
     icon: Building2,
     title: 'Administrators',
-    description: 'Govern users, institutions, and analytics with confidence.',
-    points: [
-      'User & role management + bulk CSV import',
-      'Institution setup & content moderation',
-      'Live SQLite analytics, audit logs & reports'
-    ]
-  }
-];
-
-const workflow = [
-  {
-    step: 'Build',
-    title: 'Create courses & 3D worlds',
-    description: 'Compose STEAM lessons, timed assessments, and interactive 3D VR campus spaces.'
-  },
-  {
-    step: 'Engage',
-    title: 'Learn, check in & collaborate',
-    description: 'Students enroll, check in via QR code, take quizzes, and sculpt 3D projects with auto-save.'
-  },
-  {
-    step: 'Verify',
-    title: 'Grade & issue credentials',
-    description: 'Review submissions with rubric feedback, track at-risk alerts, and issue QR-verifiable certificates.'
-  }
-];
-
-const testimonials = [
-  {
-    quote: 'STEAM-CCW made our blended learning experience seamless and measurable.',
-    name: 'Dr. Elena Cruz',
-    role: 'Academic Director'
-  },
-  {
-    quote: 'Our instructors love the course editor and the analytics dashboards.',
-    name: 'Mr. Mark Silva',
-    role: 'Lead Instructor'
+    description: 'Manage users, institutions, and analytics.',
+    points: ['User roles & CSV import', 'Content moderation', 'Live analytics & audit logs']
   }
 ];
 
 const faqs = [
   {
-    question: 'What can learners build in VR Studio MAX and 3D Model Maker?',
-    answer:
-      'Students can design 3D campus worlds using 43 procedural assets with live 3D thumbnails, sculpt custom models, export .GLB files, walk through in VR mode, and auto-save directly to their account or publish to the Class VR Gallery.'
+    question: 'What can students build in VR Studio MAX?',
+    answer: 'Students can design 3D campus worlds with 43 assets, sculpt custom models, and auto-save directly to their account.'
   },
   {
-    question: 'How do instructors and admins get their accounts?',
-    answer:
-      'Public sign-up creates student accounts automatically. Administrators create or promote instructor and staff accounts securely from the Admin Console—including bulk CSV user import.'
+    question: 'How do instructors get accounts?',
+    answer: 'Public sign-up creates student accounts; administrators assign instructor and staff roles from the Admin Console.'
   },
   {
-    question: 'How are certificates and student submissions secured?',
-    answer:
-      'Completed courses unlock QR-coded certificates verifiable publicly at /verify. Uploaded course materials and assignment files are magic-byte validated and served through authenticated private endpoints.'
-  },
-  {
-    question: 'How do instructors track attendance and student progress?',
-    answer:
-      'Instructors can generate QR attendance sessions, grade submissions with rubric chips, export CSV gradebooks, and monitor at-risk learner alerts in real time.'
+    question: 'How are certificates verified?',
+    answer: 'Completed courses generate QR-coded certificates that anyone can verify publicly at /verify.'
   }
 ];
-
-function initials(name: string) {
-  return name
-    .replace(/^(Dr|Mr|Ms|Mrs)\.\s*/, '')
-    .split(' ')
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2);
-}
 
 export default function HomePage() {
   const stats = getLandingStats();
@@ -169,35 +94,31 @@ export default function HomePage() {
           <div className="hero__grid" />
           <div className="hero__glow hero__glow--a" />
           <div className="hero__glow hero__glow--b" />
-          <div className="hero__glow hero__glow--c" />
           <div className="container">
             <div className="animate-fadeInUp">
               <span className="pill">
                 <span className="pill__tag">NEW</span>
-                VR Studio MAX · 43 3D Assets, Auto-Save &amp; Live AR Labs
+                VR Studio MAX &amp; 3D STEAM Labs
               </span>
               <h1 className="hero__title">
-                One STEAM platform for <span className="text-gradient">3D VR labs, courses, and analytics.</span>
+                One STEAM platform for <span className="text-gradient">3D labs, courses, and analytics.</span>
               </h1>
               <p className="hero__lead">
-                Build interactive 3D VR campus worlds, deliver STEAM courses, run QR attendance and auto-graded quizzes, and issue verifiable certificates in one secure workspace.
+                Build 3D VR worlds, manage courses and quizzes, and track student progress in one workspace.
               </p>
               <div className="hero__actions">
                 <Link href="/register" className="btn btn-primary btn-lg">
                   Get started <ArrowRight size={18} />
                 </Link>
                 <Link href="/login" className="btn btn-outline-secondary btn-lg">
-                  Try demo / Sign in
-                </Link>
-                <Link href="#features" className="btn btn-link btn-lg">
-                  Explore features
+                  Sign in
                 </Link>
               </div>
               <div className="d-flex justify-content-center">
                 <ul className="check-list">
-                  <li>43-asset 3D VR Studio</li>
-                  <li>QR attendance &amp; auto-graded quizzes</li>
-                  <li>QR-verified certificates</li>
+                  <li>43-asset VR Studio</li>
+                  <li>Auto-graded quizzes</li>
+                  <li>QR certificates</li>
                 </ul>
               </div>
             </div>
@@ -206,13 +127,13 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Stats */}
+        {/* Live Stats */}
         <section className="stats-strip">
           <div className="container">
             <div className="row">
               {stats.map((stat, index) => (
                 <div key={stat.label} className="col-6 col-md-3">
-                  <Reveal delay={index * 0.06} variant="zoom-in" className="stat-block">
+                  <Reveal delay={index * 0.05} variant="zoom-in" className="stat-block">
                     <p className="stat-block__value text-gradient">{stat.value}</p>
                     <p className="stat-block__label">{stat.label}</p>
                   </Reveal>
@@ -222,20 +143,19 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Features */}
+        {/* Core Features */}
         <section id="features" className="section">
           <div className="container">
             <Reveal className="section-head">
-              <span className="eyebrow">What you get</span>
-              <h2>Everything to deliver modern e-learning with confidence.</h2>
-              <p>Built for institutions that need secure, scalable, and intuitive learning tools across students, instructors, and administrators.</p>
+              <span className="eyebrow">Platform</span>
+              <h2>Everything you need for modern STEAM learning.</h2>
             </Reveal>
             <div className="row g-4">
               {features.map((feature, index) => {
                 const Icon = feature.icon;
                 return (
-                  <div key={feature.title} className="col-md-6 col-lg-4">
-                    <Reveal delay={(index % 3) * 0.08} variant={index % 2 === 0 ? 'fade-up' : 'zoom-in'} className="h-100">
+                  <div key={feature.title} className="col-md-6">
+                    <Reveal delay={(index % 2) * 0.08} variant="fade-up" className="h-100">
                       <article className="feature">
                         <span className={`icon-badge ${feature.tone}`}>
                           <Icon size={20} />
@@ -251,23 +171,19 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Intense Animated STEAM Showcase Sections */}
-        <LandingShowcaseSections />
-
         {/* Roles */}
         <section id="roles" className="section pt-0">
           <div className="container">
             <Reveal className="section-head">
-              <span className="eyebrow">Built for every role</span>
-              <h2>A platform designed for the full learning lifecycle.</h2>
-              <p>From course creation to completion certificates, every experience is built to support student success and instructor efficiency.</p>
+              <span className="eyebrow">Workspaces</span>
+              <h2>Built for every role.</h2>
             </Reveal>
             <div className="row g-4">
               {roles.map((role, index) => {
                 const Icon = role.icon;
                 return (
                   <div key={role.title} className="col-lg-4">
-                    <Reveal delay={index * 0.08} variant={index === 0 ? 'slide-left' : index === 1 ? 'zoom-in' : 'slide-right'} className="h-100">
+                    <Reveal delay={index * 0.08} variant="fade-up" className="h-100">
                       <article className={`role-card ${role.featured ? 'role-card--featured' : ''}`}>
                         <div className="d-flex align-items-center gap-3">
                           <span className={`icon-badge ${role.featured ? 'icon-badge--solid' : ''}`}>
@@ -292,62 +208,12 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Workflow */}
-        <section id="workflow" className="section pt-0">
-          <div className="container">
-            <Reveal className="section-head">
-              <span className="eyebrow">Workflow</span>
-              <h2>Launch learning faster with guided workflows.</h2>
-            </Reveal>
-            <div className="row g-5 steps">
-              {workflow.map((step, index) => (
-                <div key={step.step} className="col-md-4">
-                  <Reveal delay={index * 0.1} className="step">
-                    <span className="step__num">{String(index + 1).padStart(2, '0')}</span>
-                    <span className="step__label">{step.step}</span>
-                    <h3>{step.title}</h3>
-                    <p>{step.description}</p>
-                  </Reveal>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Testimonials */}
-        <section className="section pt-0">
-          <div className="container">
-            <Reveal className="section-head">
-              <span className="eyebrow">Testimonials</span>
-              <h2>Trusted by educators and learning leaders.</h2>
-            </Reveal>
-            <div className="row g-4">
-              {testimonials.map((item, index) => (
-                <div key={item.name} className="col-md-6">
-                  <Reveal delay={index * 0.08} className="h-100">
-                    <figure className="quote-card m-0">
-                      <blockquote>&ldquo;{item.quote}&rdquo;</blockquote>
-                      <figcaption className="d-flex align-items-center gap-3">
-                        <span className="avatar">{initials(item.name)}</span>
-                        <span>
-                          <span className="d-block fw-semibold text-strong">{item.name}</span>
-                          <span className="small text-muted">{item.role}</span>
-                        </span>
-                      </figcaption>
-                    </figure>
-                  </Reveal>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
         {/* FAQ */}
         <section id="faq" className="section pt-0">
           <div className="container">
             <Reveal className="section-head">
               <span className="eyebrow">FAQ</span>
-              <h2>Answers to the most common questions</h2>
+              <h2>Quick answers</h2>
             </Reveal>
             <Reveal className="faq">
               {faqs.map((item, index) => (
@@ -367,11 +233,11 @@ export default function HomePage() {
         <section className="pb-2">
           <div className="container">
             <Reveal variant="zoom-in" className="cta">
-              <h2>Ready to modernize learning at your school?</h2>
-              <p>Set up courses, invite your instructors, and give every student a clear view of their progress.</p>
+              <h2>Ready to start learning?</h2>
+              <p>Create your student account or sign in to open your workspace.</p>
               <div className="d-flex flex-wrap justify-content-center gap-3">
                 <Link href="/register" className="btn btn-white btn-lg">
-                  Create your account <ArrowRight size={18} />
+                  Create account <ArrowRight size={18} />
                 </Link>
                 <Link href="/login" className="btn btn-ghost-white btn-lg">
                   Sign in

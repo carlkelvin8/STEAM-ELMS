@@ -17,7 +17,6 @@ function workspaceHrefForRole(role?: string) {
 const navLinks = [
   { href: '/#features', label: 'Features' },
   { href: '/#roles', label: 'Roles' },
-  { href: '/#workflow', label: 'How it works' },
   { href: '/#faq', label: 'FAQ' }
 ];
 

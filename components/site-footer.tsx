@@ -47,7 +47,6 @@ const FOOTER_COLUMNS: FooterColumn[] = [
     links: [
       { href: '/#features', label: 'Features' },
       { href: '/#roles', label: 'User Roles' },
-      { href: '/#workflow', label: 'How It Works' },
       { href: '/#faq', label: 'FAQ' },
     ],
   },
