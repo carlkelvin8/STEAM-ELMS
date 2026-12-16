@@ -1,5 +1,15 @@
 export const SESSION_COOKIE_NAME = 'sf_lms_session';
 
+export function getSessionCookieOptions(maxAge: number) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge
+  };
+}
+
 export interface SessionPayload {
   userId: string;
   email: string;
@@ -9,7 +19,7 @@ export interface SessionPayload {
   exp: number;
 }
 
-const DEFAULT_SECRET = 'saint-francis-lms-local-sqlite-dev-secret-key';
+const DEFAULT_SECRET = 'steam-ccw-lms-local-sqlite-dev-secret-key';
 
 function getSecret(): string {
   const secret = process.env.LOCAL_AUTH_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
