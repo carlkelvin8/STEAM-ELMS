@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { Skeleton, SkeletonRows } from '@/components/skeleton';
+import { AvatarCropDialog } from '@/components/ui/avatar-crop-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -90,6 +91,8 @@ export default function StudentProfilePage() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
   const [uploading, setUploading] = useState(false);
+  const [cropSourceUrl, setCropSourceUrl] = useState<string | null>(null);
+  const [cropFileName, setCropFileName] = useState<string>('avatar.png');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -148,16 +151,44 @@ export default function StudentProfilePage() {
     setMessage(`Switched workspace theme to ${nextTheme === 'dark' ? 'Dark' : 'Light'} mode.`);
   };
 
-  const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+  const closeCropDialog = () => {
+    if (cropSourceUrl) {
+      URL.revokeObjectURL(cropSourceUrl);
+    }
+    setCropSourceUrl(null);
+  };
+
+  const handleAvatarUpload = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
+
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      setError('Please choose a PNG, JPG, WEBP, or GIF image.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Image is too large. Please pick a photo under 10 MB.');
+      return;
+    }
+
+    setMessage(null);
+    setError(null);
+    if (cropSourceUrl) {
+      URL.revokeObjectURL(cropSourceUrl);
+    }
+    setCropFileName(file.name);
+    setCropSourceUrl(URL.createObjectURL(file));
+  };
+
+  const handleConfirmCroppedAvatar = async (croppedFile: File) => {
     setUploading(true);
     setMessage(null);
     setError(null);
 
     try {
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', croppedFile);
       const response = await fetch('/api/auth/avatar', {
         method: 'POST',
         body: formData
@@ -171,12 +202,12 @@ export default function StudentProfilePage() {
       window.dispatchEvent(
         new CustomEvent('sf-profile-updated', { detail: { avatarUrl: body.avatarUrl } })
       );
-      setMessage('Profile picture updated!');
+      closeCropDialog();
+      setMessage('Profile picture cropped & updated!');
     } catch {
       setError('Unable to upload profile picture.');
     } finally {
       setUploading(false);
-      event.target.value = '';
     }
   };
 
@@ -802,6 +833,14 @@ export default function StudentProfilePage() {
           </div>
         </div>
       )}
+      <AvatarCropDialog
+        open={Boolean(cropSourceUrl)}
+        imageSrc={cropSourceUrl}
+        fileName={cropFileName}
+        uploading={uploading}
+        onClose={closeCropDialog}
+        onConfirm={handleConfirmCroppedAvatar}
+      />
     </div>
   );
 }
