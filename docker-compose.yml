@@ -1,0 +1,23 @@
+services:
+  steam-ccw-lms:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: steam-ccw-lms
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      USE_SQLITE: "true"
+      SQLITE_DB_PATH: /data/steam-ccw.sqlite
+      PRIVATE_UPLOAD_DIR: /data/uploads
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+      LOCAL_AUTH_SECRET: ${LOCAL_AUTH_SECRET:?Set LOCAL_AUTH_SECRET in your environment or .env file}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-STEAM-CCW Learning Platform <onboarding@resend.dev>}
+    volumes:
+      - steam_ccw_data:/data
+
+volumes:
+  steam_ccw_data:

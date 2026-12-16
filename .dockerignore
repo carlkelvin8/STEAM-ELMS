@@ -1,0 +1,15 @@
+node_modules
+.next
+.next-e2e
+.next-build-check
+.git
+.env
+.env.local
+database/*.sqlite*
+storage/uploads
+public/uploads
+playwright-report
+test-results
+screenshot
+tsconfig.tsbuildinfo
+npm-debug.log*
