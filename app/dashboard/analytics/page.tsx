@@ -14,8 +14,10 @@ export default function StudentAnalyticsPage() {
         title="Learning Analytics"
         description="Review your study hours, weekly trends, and activity insights."
       />
-      <AnalyticsCharts />
-      <StudentPortal section="analytics" />
+      <div className="d-flex flex-column gap-4">
+        <AnalyticsCharts />
+        <StudentPortal section="analytics" />
+      </div>
     </div>
   );
 }
