@@ -1,5 +1,6 @@
 node_modules
 .next
+.next-e2e
 out
 build
 .env
@@ -10,5 +11,10 @@ yarn-debug.log*
 yarn-error.log*
 coverage
 database/local.sqlite*
+database/e2e-test.sqlite*
+storage/uploads
+public/uploads
+playwright-report
+test-results
 
 tsconfig.tsbuildinfo
