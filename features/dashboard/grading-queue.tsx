@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -44,14 +44,17 @@ export function GradingQueue({ userId }: { userId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'submitted' | 'graded' | 'returned'>('all');
   const [reviewAttempt, setReviewAttempt] = useState<EnrichedAttempt | null>(null);
+  const loadSeqRef = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const [assessmentList, attemptList] = await Promise.all([
         fetchAssessments(userId),
         fetchAttempts(undefined, undefined, { includeAnswers: true })
       ]);
+      if (seq !== loadSeqRef.current) return;
       const myAssessmentIds = new Set(assessmentList.map((a) => a.id));
       const relevantAttempts = attemptList.filter((att) => myAssessmentIds.has(att.assessment_id));
       setAssessments(assessmentList);
@@ -70,14 +73,20 @@ export function GradingQueue({ userId }: { userId: string }) {
       setScores(initialScores);
       setFeedbacks(initialFeedbacks);
     } catch {
+      if (seq !== loadSeqRef.current) return;
       setAttempts([]);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [userId]);
 
   useEffect(() => {
     load();
+    return () => {
+      loadSeqRef.current += 1;
+    };
   }, [load]);
 
   useEffect(() => {
