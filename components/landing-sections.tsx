@@ -37,19 +37,19 @@ type MarqueeModule = {
 };
 
 const MARQUEE_ROW_A: MarqueeModule[] = [
-  { id: 'solar-ar', label: '3D Solar System AR', tag: 'WebXR', icon: Orbit, tone: 'primary' },
-  { id: 'chem-lab', label: 'Molecular Chemistry Lab', tag: 'Interactive', icon: Atom, tone: 'accent' },
-  { id: 'geo-sandbox', label: '3D Geometry Sandbox', tag: 'Spatial', icon: Box, tone: 'teal' },
-  { id: 'qr-checkin', label: 'Attendance QR/Code Check-In', tag: 'Instant', icon: QrCode, tone: 'amber' },
-  { id: 'auto-quizzes', label: 'Auto-Graded Quizzes', tag: '0.3s Eval', icon: ClipboardCheck, tone: 'pink' }
+  { id: 'vr-studio', label: 'VR Studio MAX (43 3D Assets)', tag: 'Auto-Save', icon: Globe2, tone: 'primary' },
+  { id: 'solar-ar', label: '3D Solar System AR', tag: 'WebGL', icon: Orbit, tone: 'accent' },
+  { id: 'chem-lab', label: 'Molecular Chemistry Lab', tag: 'Interactive', icon: Atom, tone: 'teal' },
+  { id: 'qr-checkin', label: 'Attendance QR Check-In', tag: 'Instant', icon: QrCode, tone: 'amber' },
+  { id: 'auto-quizzes', label: 'Timed Auto-Graded Quizzes', tag: 'Rubrics', icon: ClipboardCheck, tone: 'pink' }
 ];
 
 const MARQUEE_ROW_B: MarqueeModule[] = [
-  { id: 'live-analytics', label: 'Live Analytics Charts', tag: 'Telemetry', icon: BarChart3, tone: 'accent' },
-  { id: 'ai-assistant', label: 'AI Study Assistant', tag: '24/7 Tutor', icon: Bot, tone: 'primary' },
-  { id: 'certificates', label: 'Verified Certificates', tag: 'Signed', icon: Award, tone: 'teal' },
-  { id: 'role-workspaces', label: 'Role-Based Workspaces', tag: 'RBAC', icon: Users, tone: 'pink' },
-  { id: 'stem-sync', label: 'Real-Time Cohort Sync', tag: 'Cloud', icon: Radio, tone: 'amber' }
+  { id: 'model-maker', label: '3D Model Maker & .GLB Export', tag: 'Sculpt', icon: Box, tone: 'accent' },
+  { id: 'live-analytics', label: 'Streaks, Leaderboard & Analytics', tag: 'Live DB', icon: BarChart3, tone: 'primary' },
+  { id: 'certificates', label: 'QR-Verified Certificates', tag: '/verify', icon: Award, tone: 'teal' },
+  { id: 'role-workspaces', label: '3 Role-Based Portals', tag: 'RBAC', icon: Users, tone: 'pink' },
+  { id: 'security', label: 'Rate-Limited Auth & Safe Uploads', tag: 'Hardened', icon: ShieldCheck, tone: 'amber' }
 ];
 
 type ArLabCard = {
@@ -72,7 +72,7 @@ const AR_LAB_CARDS: ArLabCard[] = [
     description:
       'Inspect planetary tilt, orbital velocity, and gravitational resonance in an interactive 3D space-time canvas.',
     badge: 'Astrophysics AR',
-    metrics: '8 Planets â€¢ Live Ephemeris',
+    metrics: '8 Planets • Live Ephemeris',
     revealClass: 'reveal-slide-left',
     delay: 0,
     visual: 'solar'
@@ -84,7 +84,7 @@ const AR_LAB_CARDS: ArLabCard[] = [
     description:
       'Rotate electron shells, inspect valence geometry, and trigger real-time molecular bonding simulations.',
     badge: 'Chemistry Studio',
-    metrics: '3D Valence â€¢ Bond Angles',
+    metrics: '3D Valence • Bond Angles',
     revealClass: 'reveal-zoom-in',
     delay: 0.1,
     visual: 'molecule'
@@ -96,7 +96,7 @@ const AR_LAB_CARDS: ArLabCard[] = [
     description:
       'Manipulate wireframe prisms, slice planes, and unfold nets to master solid geometry visually.',
     badge: 'Spatial Math',
-    metrics: 'Platonic Solids â€¢ 60 FPS',
+    metrics: 'Platonic Solids • 60 FPS',
     revealClass: 'reveal-slide-right',
     delay: 0.2,
     visual: 'polyhedra'
