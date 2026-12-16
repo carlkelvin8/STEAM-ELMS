@@ -1,19 +1,19 @@
-import { Box } from 'lucide-react';
+import { Glasses } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
-import { ArLabsExperience } from '@/features/ar/ar-labs-experience';
+import { ArVrHub } from '@/features/ar/ar-vr-hub';
 
-export const metadata = { title: 'Platform AR Labs' };
+export const metadata = { title: 'Platform AR/VR Studio' };
 
 export default function AdminArLabsPage() {
   return (
     <div className="container">
       <PageHeader
-        icon={Box}
+        icon={Glasses}
         tone="teal"
-        title="Platform AR Labs"
-        description="Preview and test the 3 Augmented Reality STEAM experiences enabled across the platform."
+        title="Platform AR / VR Studio"
+        description="Build, preview, and test immersive 3D Virtual Reality worlds and Augmented Reality STEAM labs across the platform."
       />
-      <ArLabsExperience />
+      <ArVrHub />
     </div>
   );
 }

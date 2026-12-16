@@ -65,7 +65,7 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/dashboard/attendance', label: 'Attendance', description: 'Check in and view attendance', icon: CalendarCheck },
     { href: '/dashboard/announcements', label: 'Announcements', description: 'Teacher broadcasts & updates', icon: Megaphone },
     { href: '/dashboard/calendar', label: 'Calendar', description: 'Weekly schedule & due dates', icon: Calendar },
-    { href: '/dashboard/ar-labs', label: 'AR Labs', description: 'Interactive 3D Augmented Reality STEAM labs', icon: Box, badge: 'AR' },
+    { href: '/dashboard/ar-labs', label: 'AR/VR Studio', description: 'Create 3D Virtual Reality worlds & explore AR STEAM labs', icon: Box, badge: 'VR' },
     { href: '/dashboard/certificates', label: 'Certificates', description: 'Earned course credentials', icon: Award },
     { href: '/dashboard/analytics', label: 'Analytics', description: 'Learning history and performance', icon: BarChart3 },
     { href: '/dashboard/profile', label: 'Profile', description: 'Account settings and bio', icon: UserCheck }
@@ -77,7 +77,7 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/instructor/attendance', label: 'Attendance', description: 'Roll call and check-in codes', icon: CalendarCheck },
     { href: '/instructor/announcements', label: 'Announcements', description: 'Broadcast updates to learners', icon: Megaphone },
     { href: '/instructor/calendar', label: 'Calendar', description: 'Weekly teaching schedule & due dates', icon: Calendar },
-    { href: '/instructor/ar-labs', label: 'AR Labs', description: 'Preview and assign AR STEAM labs', icon: Box, badge: 'AR' },
+    { href: '/instructor/ar-labs', label: 'AR/VR Studio', description: 'Build VR worlds and preview AR STEAM labs', icon: Box, badge: 'VR' },
     { href: '/instructor/reports', label: 'Reports', description: 'Student analytics and insights', icon: BarChart3 }
   ],
   administrator: [
@@ -86,7 +86,7 @@ const roleNavigation: Record<DashboardRole, NavItem[]> = {
     { href: '/admin/institutions', label: 'Institutions', description: 'Manage institutions and adoption', icon: Building2 },
     { href: '/admin/configuration', label: 'Configuration', description: 'System settings and platform controls', icon: Settings2 },
     { href: '/admin/moderation', label: 'Moderation', description: 'Review flagged content and workflows', icon: Flag },
-    { href: '/admin/ar-labs', label: 'AR Labs', description: 'Manage platform AR experiences', icon: Box, badge: 'AR' },
+    { href: '/admin/ar-labs', label: 'AR/VR Studio', description: 'Manage platform AR/VR studio experiences', icon: Box, badge: 'VR' },
     { href: '/admin/analytics', label: 'Analytics', description: 'Platform performance metrics', icon: BarChart3 },
     { href: '/admin/reports', label: 'Reports', description: 'Scheduled and generated reporting', icon: FileText },
     { href: '/admin/activity', label: 'Activity', description: 'Platform audit trail and sign-in logs', icon: Activity }
