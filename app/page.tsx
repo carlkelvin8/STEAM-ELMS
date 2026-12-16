@@ -16,13 +16,9 @@ import { LandingShowcaseSections } from '@/components/landing-sections';
 import { Reveal } from '@/components/reveal';
 import { ScrollProgress } from '@/components/scroll-progress';
 import { SiteFooter } from '@/components/site-footer';
+import { getLandingStats } from '@/lib/landingStats';
 
-const stats = [
-  { value: '1,248', label: 'Active learners' },
-  { value: '87%', label: 'Average completion rate' },
-  { value: '94%', label: 'Assessments auto-graded' },
-  { value: '3', label: 'Role-tailored workspaces' }
-];
+export const dynamic = 'force-dynamic';
 
 const features = [
   {
@@ -141,6 +137,8 @@ function initials(name: string) {
 }
 
 export default function HomePage() {
+  const stats = getLandingStats();
+
   return (
     <>
       <ScrollProgress />
@@ -164,8 +162,14 @@ export default function HomePage() {
                 Build courses, automate assessments, and track real-time outcomes in one secure workspace designed for schools and academies.
               </p>
               <div className="hero__actions">
-                <Link href="#features" className="btn btn-primary btn-lg">
-                  Explore features <ArrowRight size={18} />
+                <Link href="/register" className="btn btn-primary btn-lg">
+                  Get started <ArrowRight size={18} />
+                </Link>
+                <Link href="/login" className="btn btn-outline-secondary btn-lg">
+                  Try demo / Sign in
+                </Link>
+                <Link href="#features" className="btn btn-link btn-lg">
+                  Explore features
                 </Link>
               </div>
               <div className="d-flex justify-content-center">

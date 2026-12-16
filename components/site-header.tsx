@@ -3,9 +3,16 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, Menu, X } from 'lucide-react';
+import { ArrowRight, LayoutDashboard, Menu, X } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
+
+function workspaceHrefForRole(role?: string) {
+  if (role === 'administrator') return '/admin';
+  if (role === 'instructor') return '/instructor';
+  return '/dashboard';
+}
 
 const navLinks = [
   { href: '/#features', label: 'Features' },
@@ -19,8 +26,11 @@ const hiddenOn = ['/dashboard', '/admin', '/instructor', '/login', '/register', 
 
 export function SiteHeader() {
   const pathname = usePathname() ?? '/';
+  const { session } = useSupabaseAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const isAuthenticated = Boolean(session?.user);
+  const dashboardHref = workspaceHrefForRole(session?.user?.user_metadata?.role as string | undefined);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -52,12 +62,20 @@ export function SiteHeader() {
 
         <div className="d-flex align-items-center gap-2 ms-auto ms-lg-0">
           <ThemeToggle />
-          <Link href="/login" className="btn btn-link d-none d-sm-inline-flex">
-            Sign in
-          </Link>
-          <Link href="/register" className="btn btn-primary d-none d-sm-inline-flex">
-            Get started <ArrowRight size={16} />
-          </Link>
+          {isAuthenticated ? (
+            <Link href={dashboardHref} className="btn btn-primary d-none d-sm-inline-flex">
+              <LayoutDashboard size={16} /> Go to Dashboard <ArrowRight size={16} />
+            </Link>
+          ) : (
+            <>
+              <Link href="/login" className="btn btn-link d-none d-sm-inline-flex">
+                Sign in
+              </Link>
+              <Link href="/register" className="btn btn-primary d-none d-sm-inline-flex">
+                Get started <ArrowRight size={16} />
+              </Link>
+            </>
+          )}
           <button
             type="button"
             className="btn-icon d-lg-none"
@@ -80,12 +98,20 @@ export function SiteHeader() {
             ))}
           </nav>
           <div className="d-grid gap-2">
-            <Link href="/login" className="btn btn-outline-secondary">
-              Sign in
-            </Link>
-            <Link href="/register" className="btn btn-primary">
-              Get started <ArrowRight size={16} />
-            </Link>
+            {isAuthenticated ? (
+              <Link href={dashboardHref} className="btn btn-primary" onClick={() => setMenuOpen(false)}>
+                <LayoutDashboard size={16} /> Go to Dashboard <ArrowRight size={16} />
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className="btn btn-outline-secondary" onClick={() => setMenuOpen(false)}>
+                  Sign in
+                </Link>
+                <Link href="/register" className="btn btn-primary" onClick={() => setMenuOpen(false)}>
+                  Get started <ArrowRight size={16} />
+                </Link>
+              </>
+            )}
           </div>
         </div>
       ) : null}
