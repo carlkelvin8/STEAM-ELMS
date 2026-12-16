@@ -12,6 +12,7 @@ import { sendPasswordResetEmail } from '@/services/authService';
 export function ResetPasswordForm() {
   const router = useRouter();
   const [mode, setMode] = useState<'request' | 'recovery'>('request');
+  const [resetToken, setResetToken] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -23,7 +24,11 @@ export function ResetPasswordForm() {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash;
       const params = new URLSearchParams(window.location.search);
-      if (hash.includes('type=recovery') || params.get('type') === 'recovery') {
+      const tokenParam = params.get('token');
+      if (tokenParam) {
+        setResetToken(tokenParam);
+        setMode('recovery');
+      } else if (hash.includes('type=recovery') || params.get('type') === 'recovery') {
         setMode('recovery');
       }
     }
@@ -53,9 +58,21 @@ export function ResetPasswordForm() {
         if (newPassword !== confirmPassword) {
           throw new Error('Passwords do not match.');
         }
-        const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
-        if (updateError) {
-          throw updateError;
+        if (resetToken) {
+          const res = await fetch('/api/auth/reset-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: resetToken, password: newPassword })
+          });
+          const body = (await res.json().catch(() => null)) as { message?: string } | null;
+          if (!res.ok) {
+            throw new Error(body?.message || 'Unable to reset password.');
+          }
+        } else {
+          const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+          if (updateError) {
+            throw updateError;
+          }
         }
         setMessage('Password updated successfully. Redirecting to sign in…');
         setNewPassword('');

@@ -1,24 +1,52 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { parseJsonBody } from '@/lib/apiAuth';
+import { logActivity } from '@/lib/activityLogger';
+import {
+  consumePasswordResetToken,
+  createPasswordResetToken,
+  sendResetEmail
+} from '@/lib/passwordReset';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/sessionToken';
 import { getSqliteDb, hashPassword } from '@/lib/sqliteDb';
 
 export async function POST(request: Request) {
-  const parsed = await parseJsonBody<{ email?: string; password?: string }>(request);
+  const parsed = await parseJsonBody<{ email?: string; password?: string; token?: string }>(request);
   if (parsed.error) return parsed.error;
 
-  const { email, password } = parsed.data;
+  const { email, password, token: resetToken } = parsed.data;
 
+  // Flow 1: Complete password reset using single-use email token
+  if (resetToken && password) {
+    try {
+      const outcome = consumePasswordResetToken(resetToken, password);
+      if (!outcome.ok) {
+        return NextResponse.json({ message: outcome.reason }, { status: 400 });
+      }
+      logActivity({
+        userId: outcome.userId,
+        actorEmail: outcome.email,
+        action: 'password_reset_completed',
+        entityType: 'auth',
+        entityId: outcome.userId,
+        detail: 'Password reset completed via recovery token'
+      });
+      return NextResponse.json({ message: 'Password updated successfully.' });
+    } catch {
+      return NextResponse.json({ message: 'Unable to update password.' }, { status: 500 });
+    }
+  }
+
+  // Flow 2: Update password while already signed in
   if (password) {
     if (password.length < 8) {
       return NextResponse.json({ message: 'Password must be at least 8 characters long.' }, { status: 400 });
     }
     const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = await verifySessionToken(token);
+    const sessionToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    const session = await verifySessionToken(sessionToken);
     if (!session) {
-      return NextResponse.json({ message: 'Sign in first to update your password locally.' }, { status: 401 });
+      return NextResponse.json({ message: 'Sign in first or use a valid reset link to update your password.' }, { status: 401 });
     }
     try {
       const db = getSqliteDb();
@@ -35,11 +63,61 @@ export async function POST(request: Request) {
     }
   }
 
-  if (!email) {
-    return NextResponse.json({ message: 'Email is required.' }, { status: 400 });
+  // Flow 3: Request password reset email
+  const normalizedEmail = email?.trim().toLowerCase();
+  if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return NextResponse.json({ message: 'A valid email address is required.' }, { status: 400 });
   }
 
-  return NextResponse.json({
-    message: 'Local SQLite mode: password reset link logged. Use your existing credentials or update while signed in.'
-  });
+  const genericMessage = 'If an account exists for that email, a password reset link has been sent.';
+
+  try {
+    const db = getSqliteDb();
+    const userRow = db
+      .prepare(
+        `SELECT u.id, u.email, p.first_name
+         FROM app_users u
+         LEFT JOIN profiles p ON p.user_id = u.id
+         WHERE LOWER(u.email) = LOWER(?)`
+      )
+      .get(normalizedEmail) as { id: string; email: string; first_name?: string | null } | undefined;
+
+    if (!userRow) {
+      return NextResponse.json({ message: genericMessage });
+    }
+
+    const { token } = createPasswordResetToken(userRow.id);
+    const origin =
+      process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ||
+      new URL(request.url).origin;
+    const resetUrl = `${origin}/reset-password?type=recovery&token=${encodeURIComponent(token)}`;
+
+    const delivery = await sendResetEmail({
+      to: userRow.email,
+      resetUrl,
+      firstName: userRow.first_name ?? undefined
+    });
+
+    logActivity({
+      userId: userRow.id,
+      actorEmail: userRow.email,
+      action: 'password_reset_requested',
+      entityType: 'auth',
+      entityId: userRow.id,
+      detail: `Password reset link issued via ${delivery.provider}`
+    });
+
+    return NextResponse.json({
+      message: genericMessage,
+      ...(process.env.NODE_ENV !== 'production' && delivery.provider === 'console'
+        ? { devResetUrl: resetUrl }
+        : {})
+    });
+  } catch (err) {
+    console.error('Password reset request failed:', err);
+    return NextResponse.json(
+      { message: 'Unable to send password reset email right now. Please try again later.' },
+      { status: 500 }
+    );
+  }
 }
