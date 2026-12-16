@@ -285,11 +285,11 @@ export default function StudentProfilePage() {
       ) : (
         <div className="d-flex flex-column gap-4">
           {/* HERO PROFILE BANNER CARD */}
-          <Card className="overflow-hidden border-0 shadow-sm">
+          <Card className="overflow-hidden border shadow-sm">
             <div
               style={{
-                height: 118,
-                background: 'linear-gradient(135deg, #1d4ed8 0%, #0891b2 55%, #14b8a6 100%)',
+                height: 124,
+                background: 'linear-gradient(125deg, #1e3a8a 0%, #2563eb 48%, #0891b2 100%)',
                 position: 'relative'
               }}
             >
@@ -304,10 +304,13 @@ export default function StudentProfilePage() {
               />
             </div>
 
-            <div className="card-body pt-0 px-4 pb-4">
-              <div className="d-flex flex-wrap align-items-end justify-content-between gap-3" style={{ marginTop: -44 }}>
-                <div className="d-flex flex-wrap align-items-end gap-3">
-                  <div className="position-relative">
+            <div className="px-4 px-md-5 pt-3 pb-4">
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-4">
+                <div className="d-flex flex-wrap align-items-center gap-3">
+                  <div
+                    className="position-relative flex-shrink-0"
+                    style={{ marginTop: -56, zIndex: 2 }}
+                  >
                     <div
                       className="rounded-circle p-1 bg-body shadow"
                       style={{ display: 'inline-flex' }}
@@ -316,12 +319,12 @@ export default function StudentProfilePage() {
                         src={avatarUrl}
                         name={fullName}
                         alt={fullName}
-                        size={88}
-                        fontSize="1.55rem"
+                        size={96}
+                        fontSize="1.65rem"
                       />
                     </div>
                     <label
-                      className="btn btn-primary btn-sm rounded-circle position-absolute bottom-0 end-0 d-inline-flex align-items-center justify-content-center shadow"
+                      className="btn btn-primary btn-sm rounded-circle position-absolute bottom-0 end-0 d-inline-flex align-items-center justify-content-center shadow-sm border border-2 border-white"
                       style={{ width: 32, height: 32, padding: 0, cursor: 'pointer' }}
                       title="Upload new profile photo"
                     >
@@ -336,9 +339,9 @@ export default function StudentProfilePage() {
                     </label>
                   </div>
 
-                  <div className="pb-1">
+                  <div>
                     <div className="d-flex flex-wrap align-items-center gap-2">
-                      <h2 className="h4 fw-bold mb-0">{fullName}</h2>
+                      <h2 className="h4 fw-bold text-strong mb-0">{fullName}</h2>
                       <Badge variant="default" className="text-capitalize">
                         {role}
                       </Badge>
@@ -351,74 +354,86 @@ export default function StudentProfilePage() {
                   </div>
                 </div>
 
-                {/* Live Learner Stats */}
-                <div className="d-flex flex-wrap gap-2">
-                  <div className="px-3 py-2 rounded-3 border text-center" style={{ minWidth: 92 }}>
-                    <div className="fw-bold h5 mb-0">{stats.enrollments}</div>
-                    <div className="small text-muted" style={{ fontSize: '0.72rem' }}>
+                {/* Unified Segmented Learner Stats */}
+                <div className="d-inline-flex align-items-center rounded-4 border bg-body-tertiary px-2 py-2">
+                  <div className="px-3 text-center" style={{ minWidth: 84 }}>
+                    <div className="fw-bold h5 mb-0 text-strong tabular">{stats.enrollments}</div>
+                    <div className="text-muted" style={{ fontSize: '0.72rem', fontWeight: 500 }}>
                       Courses
                     </div>
                   </div>
-                  <div className="px-3 py-2 rounded-3 border text-center" style={{ minWidth: 92 }}>
-                    <div className="fw-bold h5 mb-0 text-primary">{stats.vrWorlds}</div>
-                    <div className="small text-muted" style={{ fontSize: '0.72rem' }}>
+                  <div className="vr opacity-25 my-1" />
+                  <div className="px-3 text-center" style={{ minWidth: 88 }}>
+                    <div className="fw-bold h5 mb-0 text-primary tabular">{stats.vrWorlds}</div>
+                    <div className="text-muted" style={{ fontSize: '0.72rem', fontWeight: 500 }}>
                       VR Worlds
                     </div>
                   </div>
-                  <div className="px-3 py-2 rounded-3 border text-center" style={{ minWidth: 92 }}>
-                    <div className="fw-bold h5 mb-0 text-info">{stats.customModels}</div>
-                    <div className="small text-muted" style={{ fontSize: '0.72rem' }}>
+                  <div className="vr opacity-25 my-1" />
+                  <div className="px-3 text-center" style={{ minWidth: 88 }}>
+                    <div className="fw-bold h5 mb-0 text-info tabular">{stats.customModels}</div>
+                    <div className="text-muted" style={{ fontSize: '0.72rem', fontWeight: 500 }}>
                       3D Models
                     </div>
                   </div>
                 </div>
               </div>
+            </div>
 
-              {/* Profile Completeness Bar */}
-              <div className="mt-4 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div className="d-flex align-items-center gap-2 small">
-                  <Sparkles size={15} className="text-primary" />
-                  <span className="fw-semibold">Profile completeness: {completeness}%</span>
-                  <span className="text-muted">
-                    {completeness === 100
-                      ? '— Awesome! Your learner profile is complete.'
-                      : '— Add a bio, photo, and STEAM interests to reach 100%.'}
-                  </span>
-                </div>
-                <div className="progress flex-grow-1" style={{ height: 7, maxWidth: 240 }}>
-                  <div
-                    className="progress-bar"
-                    style={{
-                      width: `${completeness}%`,
-                      background: 'linear-gradient(90deg, #2563eb, #06b6d4)'
-                    }}
-                  />
-                </div>
+            {/* Profile Completeness Footer Strip */}
+            <div className="bg-body-tertiary border-top px-4 px-md-5 py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+              <div className="d-flex align-items-center gap-2 small">
+                <Sparkles size={15} className="text-primary flex-shrink-0" />
+                <span className="fw-semibold text-strong">Profile completeness</span>
+                <Badge variant={completeness === 100 ? 'success' : 'default'}>
+                  {completeness}%
+                </Badge>
+                <span className="text-muted d-none d-sm-inline">
+                  {completeness === 100
+                    ? 'Your learner profile is complete!'
+                    : 'Add a bio, photo, and STEAM interests to reach 100%.'}
+                </span>
+              </div>
+              <div
+                className="progress rounded-pill flex-grow-1"
+                style={{ height: 8, minWidth: 160, maxWidth: 280 }}
+              >
+                <div
+                  className="progress-bar rounded-pill"
+                  style={{
+                    width: `${completeness}%`,
+                    background: 'linear-gradient(90deg, #2563eb, #06b6d4)',
+                    transition: 'width 0.3s ease'
+                  }}
+                />
               </div>
             </div>
           </Card>
 
           {message ? (
-            <div className="alert alert-success d-flex align-items-center gap-2 mb-0">
+            <div className="alert alert-success d-flex align-items-center gap-2 mb-0 rounded-3">
               <CheckCircle2 size={17} /> {message}
             </div>
           ) : null}
-          {error ? <div className="alert alert-danger mb-0">{error}</div> : null}
+          {error ? <div className="alert alert-danger mb-0 rounded-3">{error}</div> : null}
 
           {/* 2-COLUMN SETTINGS WORKSPACE */}
-          <div className="row g-4 align-items-stretch">
-            {/* LEFT SIDEBAR: STEAM INTERESTS & QUICK LAUNCH */}
+          <div className="row g-4 align-items-start">
+            {/* LEFT SIDEBAR: STEAM INTERESTS & CREATOR STUDIO */}
             <div className="col-lg-4 d-flex flex-column gap-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="h6 mb-0 d-flex align-items-center gap-2">
-                    <Sparkles size={16} className="text-primary" /> STEAM Interests
-                  </CardTitle>
-                  <CardDescription>
-                    Pick up to 8 areas you love. Saved with your profile.
+              <Card className="border shadow-sm">
+                <CardHeader className="px-4 pt-4 pb-3">
+                  <div className="d-flex align-items-center justify-content-between gap-2">
+                    <CardTitle className="h6 mb-0 d-flex align-items-center gap-2">
+                      <Sparkles size={16} className="text-primary" /> STEAM Interests
+                    </CardTitle>
+                    <Badge variant="secondary">{skills.length} / 8</Badge>
+                  </div>
+                  <CardDescription className="mt-1 mb-0">
+                    Pick up to 8 areas you love. Saved when you click Save changes.
                   </CardDescription>
                 </CardHeader>
-                <div className="card-body pt-0 d-flex flex-wrap gap-2">
+                <div className="card-body px-4 pt-0 pb-4 d-flex flex-wrap gap-2">
                   {STEAM_INTERESTS.map((interest) => {
                     const active = skills.includes(interest);
                     return (
@@ -426,10 +441,19 @@ export default function StudentProfilePage() {
                         key={interest}
                         type="button"
                         onClick={() => handleToggleSkill(interest)}
-                        className={`btn btn-sm rounded-pill d-inline-flex align-items-center gap-1 ${
-                          active ? 'btn-primary' : 'btn-outline-secondary'
-                        }`}
-                        style={{ fontSize: '0.76rem' }}
+                        className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-1 px-3 py-1"
+                        style={{
+                          fontSize: '0.78rem',
+                          fontWeight: active ? 600 : 500,
+                          background: active
+                            ? 'rgba(var(--primary-rgb), 0.12)'
+                            : 'var(--surface-2, #f8fafc)',
+                          color: active ? 'var(--primary)' : 'var(--text-muted, #64748b)',
+                          border: active
+                            ? '1px solid rgba(var(--primary-rgb), 0.35)'
+                            : '1px solid var(--border, #e2e8f0)',
+                          transition: 'all 0.15s ease'
+                        }}
                       >
                         {active && <Check size={12} />}
                         {interest}
@@ -439,37 +463,73 @@ export default function StudentProfilePage() {
                 </div>
               </Card>
 
-              <Card className="flex-grow-1 d-flex flex-column">
-                <CardHeader>
-                  <CardTitle className="h6 mb-0 d-flex align-items-center gap-2">
-                    <Glasses size={16} className="text-info" /> Creator Studio Shortcut
-                  </CardTitle>
-                  <CardDescription>
-                    Jump back into your 3D School Campus VR world or sculpt a new 3D model.
-                  </CardDescription>
-                </CardHeader>
-                <div className="card-body pt-0 d-flex flex-column justify-content-end gap-2 flex-grow-1">
-                  <Link href="/dashboard/ar-labs" className="btn btn-primary btn-sm d-inline-flex align-items-center justify-content-center gap-2">
+              <div
+                className="rounded-4 p-4 text-white shadow-sm d-flex flex-column gap-3 position-relative overflow-hidden"
+                style={{
+                  background: 'linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%)',
+                  border: '1px solid rgba(255,255,255,0.1)'
+                }}
+              >
+                <div className="d-flex align-items-center gap-3">
+                  <span
+                    className="rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      background: 'rgba(56, 189, 248, 0.18)',
+                      border: '1px solid rgba(56, 189, 248, 0.32)',
+                      color: '#38bdf8'
+                    }}
+                  >
+                    <Glasses size={20} />
+                  </span>
+                  <div>
+                    <div className="fw-bold" style={{ fontSize: '0.98rem' }}>
+                      AR/VR Creator Studio
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: 'rgba(226,232,240,0.8)' }}>
+                      {stats.vrWorlds} VR {stats.vrWorlds === 1 ? 'world' : 'worlds'} · {stats.customModels} 3D{' '}
+                      {stats.customModels === 1 ? 'model' : 'models'}
+                    </div>
+                  </div>
+                </div>
+
+                <p className="mb-0" style={{ fontSize: '0.84rem', lineHeight: 1.55, color: 'rgba(226,232,240,0.88)' }}>
+                  Jump back into your 3D Australian School Campus project or sculpt new custom 3D models.
+                </p>
+
+                <div className="d-flex flex-column gap-2 pt-1">
+                  <Link
+                    href="/dashboard/ar-labs"
+                    className="btn btn-light btn-sm fw-semibold d-inline-flex align-items-center justify-content-center gap-2 py-2 rounded-3"
+                  >
                     <Box size={15} /> Open AR/VR Studio
                   </Link>
-                  <Link href="/dashboard/enrollments" className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center gap-2">
+                  <Link
+                    href="/dashboard/enrollments"
+                    className="btn btn-sm d-inline-flex align-items-center justify-content-center gap-2 py-2 rounded-3 text-white"
+                    style={{
+                      background: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.16)'
+                    }}
+                  >
                     <BookOpen size={15} /> View My Courses
                   </Link>
                 </div>
-              </Card>
+              </div>
             </div>
 
             {/* RIGHT MAIN: TABBED SETTINGS FORM */}
-            <div className="col-lg-8 d-flex flex-column">
-              <Card className="h-100 d-flex flex-column">
-                <div className="card-header bg-transparent border-bottom px-4 pt-3 pb-0">
-                  <div className="d-flex flex-wrap gap-2">
+            <div className="col-lg-8">
+              <Card className="border shadow-sm overflow-hidden">
+                <div className="px-4 px-md-5 pt-4 pb-3 border-bottom">
+                  <div className="d-inline-flex flex-wrap gap-1 p-1 rounded-3 bg-body-tertiary border">
                     <button
                       type="button"
-                      className={`btn btn-sm border-0 rounded-top px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 ${
+                      className={`btn btn-sm rounded-2 px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 border-0 ${
                         activeTab === 'profile'
-                          ? 'text-primary border-bottom border-primary border-2'
-                          : 'text-muted'
+                          ? 'bg-body text-primary shadow-sm'
+                          : 'bg-transparent text-muted'
                       }`}
                       onClick={() => {
                         setActiveTab('profile');
@@ -481,10 +541,10 @@ export default function StudentProfilePage() {
                     </button>
                     <button
                       type="button"
-                      className={`btn btn-sm border-0 rounded-top px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 ${
+                      className={`btn btn-sm rounded-2 px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 border-0 ${
                         activeTab === 'security'
-                          ? 'text-primary border-bottom border-primary border-2'
-                          : 'text-muted'
+                          ? 'bg-body text-primary shadow-sm'
+                          : 'bg-transparent text-muted'
                       }`}
                       onClick={() => {
                         setActiveTab('security');
@@ -496,10 +556,10 @@ export default function StudentProfilePage() {
                     </button>
                     <button
                       type="button"
-                      className={`btn btn-sm border-0 rounded-top px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 ${
+                      className={`btn btn-sm rounded-2 px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 border-0 ${
                         activeTab === 'preferences'
-                          ? 'text-primary border-bottom border-primary border-2'
-                          : 'text-muted'
+                          ? 'bg-body text-primary shadow-sm'
+                          : 'bg-transparent text-muted'
                       }`}
                       onClick={() => {
                         setActiveTab('preferences');
@@ -513,15 +573,27 @@ export default function StudentProfilePage() {
                 </div>
 
                 {activeTab === 'profile' && (
-                  <form onSubmit={handleSave} className="card-body p-4 d-grid gap-3">
-                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 rounded-3 border">
-                      <div className="small">
-                        <div className="fw-semibold">Profile Picture</div>
-                        <div className="text-muted">PNG, JPG, WEBP, or GIF up to 5 MB.</div>
+                  <form onSubmit={handleSave} className="p-4 p-md-5 d-flex flex-column gap-4">
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 px-4 rounded-3 bg-body-tertiary border">
+                      <div className="d-flex align-items-center gap-3">
+                        <UserAvatar
+                          src={avatarUrl}
+                          name={fullName}
+                          alt={fullName}
+                          size={46}
+                          fontSize="0.95rem"
+                        />
+                        <div className="small">
+                          <div className="fw-semibold text-strong">Profile Picture</div>
+                          <div className="text-muted">PNG, JPG, WEBP, or GIF up to 5 MB.</div>
+                        </div>
                       </div>
-                      <div className="d-flex gap-2">
-                        <label className="btn btn-secondary btn-sm mb-0" style={{ cursor: 'pointer' }}>
-                          <Camera size={14} className="me-1" />
+                      <div className="d-flex align-items-center gap-2">
+                        <label
+                          className="btn btn-outline-primary btn-sm rounded-pill px-3 mb-0 d-inline-flex align-items-center gap-1 fw-semibold"
+                          style={{ cursor: 'pointer' }}
+                        >
+                          <Camera size={14} />
                           {uploading ? 'Uploading…' : 'Change photo'}
                           <input
                             type="file"
@@ -545,9 +617,9 @@ export default function StudentProfilePage() {
                       </div>
                     </div>
 
-                    <div className="row g-3">
+                    <div className="row g-4">
                       <div className="col-md-6">
-                        <label className="small fw-semibold d-block mb-1">First name</label>
+                        <label className="small fw-semibold text-strong d-block mb-2">First name</label>
                         <Input
                           value={firstName}
                           onChange={(e) => setFirstName(e.target.value)}
@@ -555,7 +627,7 @@ export default function StudentProfilePage() {
                         />
                       </div>
                       <div className="col-md-6">
-                        <label className="small fw-semibold d-block mb-1">Last name</label>
+                        <label className="small fw-semibold text-strong d-block mb-2">Last name</label>
                         <Input
                           value={lastName}
                           onChange={(e) => setLastName(e.target.value)}
@@ -564,13 +636,15 @@ export default function StudentProfilePage() {
                       </div>
                     </div>
 
-                    <div className="row g-3">
+                    <div className="row g-4">
                       <div className="col-md-6">
-                        <label className="small fw-semibold d-block mb-1">Email address</label>
+                        <label className="small fw-semibold text-strong d-block mb-2">
+                          Email address
+                        </label>
                         <Input value={email} disabled />
                       </div>
                       <div className="col-md-6">
-                        <label className="small fw-semibold d-block mb-1">Time zone</label>
+                        <label className="small fw-semibold text-strong d-block mb-2">Time zone</label>
                         <select
                           className="form-select"
                           value={timezone}
@@ -586,9 +660,9 @@ export default function StudentProfilePage() {
                     </div>
 
                     <div>
-                      <div className="d-flex justify-content-between align-items-center mb-1">
-                        <label className="small fw-semibold mb-0">Learner Bio</label>
-                        <span className="small text-muted">{biography.length} / 500</span>
+                      <div className="d-flex justify-content-between align-items-center mb-2">
+                        <label className="small fw-semibold text-strong mb-0">Learner Bio</label>
+                        <span className="small text-muted tabular">{biography.length} / 500</span>
                       </div>
                       <Textarea
                         rows={4}
@@ -599,7 +673,10 @@ export default function StudentProfilePage() {
                       />
                     </div>
 
-                    <div className="d-flex justify-content-end pt-2">
+                    <div className="pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+                      <span className="small text-muted">
+                        Includes your personal info, timezone, and selected STEAM interests.
+                      </span>
                       <Button type="submit" disabled={saving}>
                         {saving ? 'Saving…' : 'Save changes'}
                       </Button>
@@ -608,19 +685,19 @@ export default function StudentProfilePage() {
                 )}
 
                 {activeTab === 'security' && (
-                  <form onSubmit={handleSave} className="card-body p-4 d-grid gap-3">
-                    <div className="p-3 rounded-3 border d-flex align-items-start gap-3">
+                  <form onSubmit={handleSave} className="p-4 p-md-5 d-flex flex-column gap-4">
+                    <div className="p-3 px-4 rounded-3 bg-body-tertiary border d-flex align-items-start gap-3">
                       <ShieldCheck size={22} className="text-success flex-shrink-0 mt-1" />
                       <div className="small">
-                        <div className="fw-semibold">Account Security Active</div>
-                        <div className="text-muted">
+                        <div className="fw-semibold text-strong">Account Security Active</div>
+                        <div className="text-muted mt-1">
                           Your password is protected with salted scrypt hashing and signed HTTP-only session cookies.
                         </div>
                       </div>
                     </div>
 
                     <div>
-                      <label className="small fw-semibold d-block mb-1">New password</label>
+                      <label className="small fw-semibold text-strong d-block mb-2">New password</label>
                       <div className="position-relative">
                         <Input
                           type={showPassword ? 'text' : 'password'}
@@ -645,9 +722,9 @@ export default function StudentProfilePage() {
                               {pwStrength.label}
                             </span>
                           </div>
-                          <div className="progress" style={{ height: 6 }}>
+                          <div className="progress rounded-pill" style={{ height: 6 }}>
                             <div
-                              className="progress-bar"
+                              className="progress-bar rounded-pill"
                               style={{
                                 width: `${pwStrength.score}%`,
                                 backgroundColor: pwStrength.color
@@ -659,7 +736,9 @@ export default function StudentProfilePage() {
                     </div>
 
                     <div>
-                      <label className="small fw-semibold d-block mb-1">Confirm new password</label>
+                      <label className="small fw-semibold text-strong d-block mb-2">
+                        Confirm new password
+                      </label>
                       <Input
                         type={showPassword ? 'text' : 'password'}
                         value={confirmPassword}
@@ -668,7 +747,7 @@ export default function StudentProfilePage() {
                       />
                     </div>
 
-                    <div className="d-flex justify-content-end pt-2">
+                    <div className="pt-3 border-top d-flex justify-content-end">
                       <Button type="submit" disabled={saving}>
                         {saving ? 'Updating…' : 'Update password'}
                       </Button>
@@ -677,9 +756,9 @@ export default function StudentProfilePage() {
                 )}
 
                 {activeTab === 'preferences' && (
-                  <div className="card-body p-4 d-grid gap-4">
+                  <div className="p-4 p-md-5 d-flex flex-column gap-4">
                     <div>
-                      <div className="fw-semibold mb-1">Workspace Appearance</div>
+                      <div className="fw-semibold text-strong mb-1">Workspace Appearance</div>
                       <div className="small text-muted mb-3">
                         Choose how STEAM-CCW looks across your dashboard, courses, and lessons.
                       </div>
@@ -687,14 +766,14 @@ export default function StudentProfilePage() {
                         <div className="col-sm-6">
                           <button
                             type="button"
-                            className={`w-100 p-3 rounded-3 border text-start d-flex align-items-center gap-3 ${
-                              theme === 'light' ? 'border-primary bg-primary bg-opacity-10' : 'bg-transparent'
+                            className={`w-100 p-3 px-4 rounded-3 border text-start d-flex align-items-center gap-3 ${
+                              theme === 'light' ? 'border-primary bg-primary bg-opacity-10' : 'bg-body-tertiary'
                             }`}
                             onClick={() => handleApplyTheme('light')}
                           >
-                            <Sun size={22} className="text-warning" />
+                            <Sun size={22} className="text-warning flex-shrink-0" />
                             <div>
-                              <div className="fw-semibold">Light Mode</div>
+                              <div className="fw-semibold text-strong">Light Mode</div>
                               <div className="small text-muted">Bright, crisp classroom theme</div>
                             </div>
                           </button>
@@ -702,14 +781,14 @@ export default function StudentProfilePage() {
                         <div className="col-sm-6">
                           <button
                             type="button"
-                            className={`w-100 p-3 rounded-3 border text-start d-flex align-items-center gap-3 ${
-                              theme === 'dark' ? 'border-primary bg-primary bg-opacity-10' : 'bg-transparent'
+                            className={`w-100 p-3 px-4 rounded-3 border text-start d-flex align-items-center gap-3 ${
+                              theme === 'dark' ? 'border-primary bg-primary bg-opacity-10' : 'bg-body-tertiary'
                             }`}
                             onClick={() => handleApplyTheme('dark')}
                           >
-                            <Moon size={22} className="text-info" />
+                            <Moon size={22} className="text-info flex-shrink-0" />
                             <div>
-                              <div className="fw-semibold">Dark Mode</div>
+                              <div className="fw-semibold text-strong">Dark Mode</div>
                               <div className="small text-muted">Low-glare studio focus theme</div>
                             </div>
                           </button>
