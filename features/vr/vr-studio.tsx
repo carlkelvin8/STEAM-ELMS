@@ -45,6 +45,10 @@ import {
 } from 'lucide-react';
 import { vrAudio } from '@/features/vr/vr-audio';
 import {
+  loadCustom3DModels,
+  type Custom3DModel
+} from '@/features/vr/custom-model-types';
+import {
   buildAtmosphereParticles,
   buildEnvironmentGround,
   buildSelectionRing,
@@ -112,8 +116,15 @@ interface ActiveShockwave {
   duration: number;
 }
 
-export function VrCreatorStudio() {
+export function VrCreatorStudio({
+  incomingCustomModel,
+  onConsumedCustomModel
+}: {
+  incomingCustomModel?: Custom3DModel | null;
+  onConsumedCustomModel?: () => void;
+} = {}) {
   const [project, setProject] = useState<VrWorldProject>(() => cloneProject(VR_WORLD_TEMPLATES[0]));
+  const [customModels, setCustomModels] = useState<Custom3DModel[]>([]);
   const [history, setHistory] = useState<VrWorldProject[]>([]);
   const [future, setFuture] = useState<VrWorldProject[]>([]);
   const [savedWorlds, setSavedWorlds] = useState<VrWorldProject[]>([]);
@@ -231,8 +242,9 @@ export function VrCreatorStudio() {
     });
   }, []);
 
-  // Load saved worlds & detect WebXR
+  // Load saved worlds, custom 3D models & detect WebXR
   useEffect(() => {
+    setCustomModels(loadCustom3DModels());
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -303,6 +315,52 @@ export function VrCreatorStudio() {
       return f.slice(1);
     });
   }, [showToast]);
+
+  const spawnCustomModel = useCallback(
+    (model: Custom3DModel) => {
+      const id = makeId('custom');
+      const angle = Math.random() * Math.PI * 2;
+      const pos: [number, number, number] = [
+        Math.round(Math.cos(angle) * 3.6 * 2) / 2,
+        0.2,
+        Math.round(Math.sin(angle) * 3.6 * 2) / 2
+      ];
+      const newObj: VrSceneObject = {
+        id,
+        name: model.name,
+        kind: 'custom-model',
+        position: pos,
+        rotation: [0, 0, 0],
+        scale: 1,
+        color: model.parts[0]?.color || '#00f0ff',
+        material: 'standard',
+        emissiveIntensity: 0.6,
+        animation: 'none',
+        animationSpeed: 1,
+        interaction: 'info',
+        infoTitle: model.name,
+        infoBody: `Custom 3D model created with ${model.parts.length} sculpted parts in 3D Model Maker.`,
+        customParts: JSON.parse(JSON.stringify(model.parts))
+      };
+      commitProject((prev) => ({
+        ...prev,
+        objects: [...prev.objects, newObj]
+      }));
+      setSelectedId(id);
+      spawnShockwave(pos, newObj.color);
+      if (audioOnRef.current) vrAudio.playChime('place');
+      showToast(`Spawned custom 3D model: ${model.name}`);
+    },
+    [commitProject, showToast, spawnShockwave]
+  );
+
+  // Auto-spawn a model sent directly from the 3D Model Maker tab
+  useEffect(() => {
+    if (!incomingCustomModel) return;
+    setCustomModels(loadCustom3DModels());
+    spawnCustomModel(incomingCustomModel);
+    onConsumedCustomModel?.();
+  }, [incomingCustomModel, onConsumedCustomModel, spawnCustomModel]);
 
   const spawnAsset = useCallback(
     (asset: VrAssetCatalogItem, pos?: [number, number, number]) => {
@@ -1602,6 +1660,40 @@ export function VrCreatorStudio() {
                   ) : (
                     <div style={{ fontSize: '0.69rem', color: '#94a3b8' }}>
                       Click to spawn · <strong>Shift+Click</strong> to place directly on ground.
+                    </div>
+                  )}
+
+                  {customModels.length > 0 && (
+                    <div>
+                      <div className="vr-studio__section-label">
+                        My Custom 3D Models ({customModels.length})
+                      </div>
+                      <div className="vr-studio__asset-grid">
+                        {customModels.map((cm) => (
+                          <button
+                            key={cm.id}
+                            type="button"
+                            className="vr-studio__asset-card"
+                            style={{ borderColor: 'rgba(34, 211, 238, 0.45)' }}
+                            onClick={() => spawnCustomModel(cm)}
+                          >
+                            <div className="d-flex align-items-center justify-content-between w-100">
+                              <span
+                                className="vr-studio__asset-dot"
+                                style={{
+                                  backgroundColor: cm.parts[0]?.color || '#00f0ff',
+                                  color: cm.parts[0]?.color || '#00f0ff'
+                                }}
+                              />
+                              <Plus size={12} style={{ color: '#38bdf8' }} />
+                            </div>
+                            <span className="vr-studio__asset-name">{cm.name}</span>
+                            <span className="vr-studio__asset-desc">
+                              Custom · {cm.parts.length} parts
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 

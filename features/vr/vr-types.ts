@@ -39,7 +39,8 @@ export type VrObjectKind =
   | 'holo-beacon'
   | 'cyber-drone'
   | 'info-monolith'
-  | 'text-banner';
+  | 'text-banner'
+  | 'custom-model';
 
 export type VrMaterialStyle =
   | 'standard'
@@ -97,6 +98,29 @@ export interface VrSceneObject {
   bannerText?: string;
   synthNoteHz?: number;
   quiz?: VrQuizData;
+  customParts?: Array<{
+    id: string;
+    name: string;
+    shape:
+      | 'box'
+      | 'sphere'
+      | 'cylinder'
+      | 'cone'
+      | 'torus'
+      | 'pyramid'
+      | 'capsule'
+      | 'octahedron'
+      | 'hex-prism'
+      | 'ring'
+      | 'dome'
+      | 'panel';
+    position: Vec3Tuple;
+    rotation: Vec3Tuple;
+    scale: Vec3Tuple;
+    color: string;
+    material: VrMaterialStyle;
+    emissiveIntensity: number;
+  }>;
   locked?: boolean;
 }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildCustomPartMesh } from '@/features/vr/custom-model-builder';
 import {
   VR_ENVIRONMENTS,
   type VrEnvironmentId,
@@ -708,6 +709,14 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
       diamond.position.y = 1.75;
       diamond.userData.subSpin = 2.2;
       group.add(diamond);
+      break;
+    }
+
+    case 'custom-model': {
+      const parts = obj.customParts ?? [];
+      for (const part of parts) {
+        group.add(buildCustomPartMesh(part));
+      }
       break;
     }
   }
