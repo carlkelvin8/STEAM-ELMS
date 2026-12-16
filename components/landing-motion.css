@@ -1,0 +1,384 @@
+/* ==========================================================================
+   MAX-LEVEL LANDING KINETIC MOTION LAYER
+   GPU-accelerated choreography, cursor spotlights, 3D tilt, and aurora sheen
+   ========================================================================== */
+
+.kinetic-hero-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Living orbital rings behind the Hero headline */
+.kinetic-orbit {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--primary) 20%, transparent);
+  pointer-events: none;
+  z-index: -1;
+  transform: translate(-50%, -50%);
+}
+
+.kinetic-orbit--outer {
+  width: min(860px, 92vw);
+  height: min(860px, 92vw);
+  animation: kineticOrbitSpin 58s linear infinite;
+}
+
+.kinetic-orbit--inner {
+  width: min(560px, 68vw);
+  height: min(560px, 68vw);
+  border-style: solid;
+  border-color: color-mix(in srgb, #22d3ee 16%, transparent);
+  animation: kineticOrbitSpin 38s linear infinite reverse;
+}
+
+.kinetic-orbit__dot {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 999px;
+  background: var(--primary);
+  box-shadow: 0 0 14px 3px rgba(var(--primary-rgb), 0.7);
+}
+
+.kinetic-orbit--inner .kinetic-orbit__dot {
+  background: #22d3ee;
+  box-shadow: 0 0 14px 3px rgba(34, 211, 238, 0.75);
+}
+
+@keyframes kineticOrbitSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* Staggered blur-to-sharp hero choreography */
+.kinetic-stagger {
+  opacity: 0;
+  transform: translateY(22px);
+  filter: blur(8px);
+  animation: kineticBlurRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kinetic-stagger--1 {
+  animation-delay: 0.05s;
+}
+.kinetic-stagger--2 {
+  animation-delay: 0.14s;
+}
+.kinetic-stagger--3 {
+  animation-delay: 0.24s;
+}
+.kinetic-stagger--4 {
+  animation-delay: 0.34s;
+}
+.kinetic-stagger--5 {
+  animation-delay: 0.44s;
+}
+
+@keyframes kineticBlurRise {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* Shimmering hero pill & flowing gradient text */
+.kinetic-pill {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease;
+}
+
+.kinetic-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.32) 48%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  animation: kineticSheen 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.kinetic-pill:hover {
+  transform: translateY(-2px);
+}
+
+@keyframes kineticSheen {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(140%);
+  }
+}
+
+.kinetic-gradient-text {
+  background-size: 220% 220% !important;
+  animation: kineticGradientFlow 7s ease infinite;
+}
+
+@keyframes kineticGradientFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Specular hover sweep on Hero primary CTA */
+.kinetic-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s ease !important;
+}
+
+.kinetic-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 75%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+  transform: skewX(-20deg);
+  transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.kinetic-btn:hover {
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 14px 32px -8px rgba(var(--primary-rgb), 0.48);
+}
+
+.kinetic-btn:hover::after {
+  left: 145%;
+}
+
+.kinetic-btn svg {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kinetic-btn:hover svg {
+  transform: translateX(3px);
+}
+
+/* Interactive 3D Perspective Tilt Stage for HeroPreview */
+.kinetic-tilt-stage {
+  --tilt-rx: 0deg;
+  --tilt-ry: 0deg;
+  --spot-x: 50%;
+  --spot-y: 30%;
+  perspective: 1400px;
+}
+
+.kinetic-tilt-inner {
+  transform: rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry));
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.kinetic-tilt-stage.is-tilting .kinetic-tilt-inner {
+  transition: transform 0.12s ease-out;
+}
+
+.kinetic-tilt-stage .preview {
+  position: relative;
+  transition: box-shadow 0.35s ease;
+}
+
+.kinetic-tilt-stage .preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    460px circle at var(--spot-x) var(--spot-y),
+    rgba(255, 255, 255, 0.12),
+    transparent 62%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.kinetic-tilt-stage.is-tilting .preview::after {
+  opacity: 1;
+}
+
+/* Cursor-Tracking Spotlight Cards (Features & Roles) */
+.kinetic-spotlight {
+  --spot-x: -400px;
+  --spot-y: -400px;
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.kinetic-spotlight > .feature,
+.kinetic-spotlight > .role-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.35s ease;
+}
+
+.kinetic-spotlight > .feature::after,
+.kinetic-spotlight > .role-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    320px circle at var(--spot-x) var(--spot-y),
+    rgba(var(--primary-rgb), 0.14),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+}
+
+.kinetic-spotlight:hover > .feature::after,
+.kinetic-spotlight:hover > .role-card::after {
+  opacity: 1;
+}
+
+.kinetic-spotlight:hover > .feature,
+.kinetic-spotlight:hover > .role-card {
+  transform: translateY(-5px);
+  box-shadow: 0 22px 44px -18px rgba(var(--primary-rgb), 0.28);
+}
+
+.kinetic-spotlight > .feature .icon-badge,
+.kinetic-spotlight > .role-card .icon-badge {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease;
+}
+
+.kinetic-spotlight:hover > .feature .icon-badge,
+.kinetic-spotlight:hover > .role-card .icon-badge {
+  transform: scale(1.1) rotate(-4deg);
+}
+
+/* Animated Stats Strip hover pulse */
+.stat-block {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stat-block:hover {
+  transform: translateY(-3px);
+}
+
+/* FAQ smooth icon rotation & reveal */
+.faq details summary svg {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.faq details[open] summary svg {
+  transform: rotate(45deg);
+}
+
+.faq details[open] p {
+  animation: kineticFaqReveal 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes kineticFaqReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Living aurora shimmer on the Final CTA card */
+.cta--kinetic {
+  position: relative;
+  overflow: hidden;
+  background-size: 200% 200% !important;
+  animation: kineticGradientFlow 11s ease infinite;
+}
+
+.cta--kinetic::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(
+    circle at 30% 40%,
+    rgba(255, 255, 255, 0.16),
+    transparent 45%
+  );
+  animation: kineticCtaFloat 12s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes kineticCtaFloat {
+  from {
+    transform: translate(-8%, -4%) scale(1);
+  }
+  to {
+    transform: translate(10%, 6%) scale(1.12);
+  }
+}
+
+/* Full accessibility compliance for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .kinetic-hero-canvas,
+  .kinetic-orbit,
+  .kinetic-pill::after,
+  .kinetic-btn::after,
+  .cta--kinetic::after {
+    animation: none !important;
+    display: none;
+  }
+
+  .kinetic-stagger {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    animation: none;
+  }
+
+  .kinetic-gradient-text,
+  .cta--kinetic {
+    animation: none !important;
+  }
+
+  .kinetic-tilt-inner {
+    transform: none !important;
+  }
+}
