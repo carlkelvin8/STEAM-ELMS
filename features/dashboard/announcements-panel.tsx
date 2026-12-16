@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BellRing,
+  BookOpen,
   Check,
   CheckCircle2,
   Edit3,
@@ -368,8 +369,8 @@ export function AnnouncementsPanel({
         ) : null}
 
         {items.length > 0 ? (
-          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div className="position-relative flex-grow-1" style={{ maxWidth: 320 }}>
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 rounded-3 border bg-body-tertiary p-2 px-3">
+            <div className="position-relative flex-grow-1" style={{ maxWidth: 440, minWidth: 220 }}>
               <Search
                 size={14}
                 className="position-absolute top-50 start-0 translate-middle-y ms-3 text-muted pe-none"
@@ -414,127 +415,240 @@ export function AnnouncementsPanel({
               : 'No announcements match your current search or filter.'}
           </div>
         ) : (
-          <div className="d-flex flex-column gap-3 pt-1">
-            {filteredItems.map((item) => {
-              const pMeta = priorityMeta[item.priority ?? 'normal'];
-              const isRead = readIds.includes(item.id);
-              const manageable = canManageItem(item);
+          (() => {
+            const pinnedList = filteredItems.filter((it) => it.pinned);
+            const feedList = filteredItems.filter((it) => !it.pinned);
+            const getInitials = (name: string) =>
+              name
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0]?.toUpperCase() ?? '')
+                .join('') || 'ST';
 
-              return (
-                <article
-                  key={item.id}
-                  className="rounded-3 border p-4 d-flex flex-column gap-3 bg-body"
-                  style={{
-                    borderLeftWidth: item.pinned || item.priority !== 'normal' ? 4 : 1,
-                    borderLeftColor:
-                      item.priority === 'urgent'
-                        ? '#ef4444'
-                        : item.priority === 'important'
-                          ? '#f59e0b'
-                          : item.pinned
-                            ? '#2563eb'
-                            : undefined
-                  }}
-                >
-                  <div className="d-flex flex-column flex-sm-row align-items-start justify-content-between gap-3">
-                    <div className="min-w-0 flex-grow-1" style={{ overflowWrap: 'anywhere' }}>
-                      <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        {item.pinned ? (
-                          <Badge variant="default">
-                            <Pin size={11} className="me-1" /> Pinned
-                          </Badge>
-                        ) : null}
-                        {item.priority && item.priority !== 'normal' ? (
-                          <Badge variant={pMeta.badgeVariant}>
-                            {item.priority === 'urgent' ? (
-                              <AlertTriangle size={11} className="me-1" />
-                            ) : (
-                              <BellRing size={11} className="me-1" />
-                            )}
-                            {pMeta.label}
-                          </Badge>
-                        ) : null}
-                        {item.course_title ? (
-                          <Badge variant="secondary">{item.course_title}</Badge>
-                        ) : null}
-                        {canPost ? (
-                          <Badge variant="secondary">{audienceLabel[item.target_role]}</Badge>
-                        ) : null}
+            const renderActions = (item: AnnouncementItem, isRead: boolean, manageable: boolean) => (
+              <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                {!canPost ? (
+                  <button
+                    type="button"
+                    onClick={() => markAsRead(item.id)}
+                    aria-label={isRead ? `Read ${item.title}` : `Mark ${item.title} as read`}
+                    className={`btn btn-sm rounded-pill d-inline-flex align-items-center gap-1 px-3 ${
+                      isRead ? 'btn-outline-success' : 'btn-outline-secondary'
+                    }`}
+                    style={{ fontSize: '0.76rem', fontWeight: 600 }}
+                  >
+                    {isRead ? <CheckCircle2 size={13} /> : <Check size={13} />}
+                    {isRead ? 'Read' : 'Mark read'}
+                  </button>
+                ) : null}
+
+                {manageable ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={item.pinned ? `Unpin ${item.title}` : `Pin ${item.title}`}
+                      title={item.pinned ? 'Unpin' : 'Pin to top'}
+                      onClick={() => handleTogglePin(item)}
+                    >
+                      {item.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Edit ${item.title}`}
+                      title="Edit"
+                      onClick={() => openEdit(item)}
+                    >
+                      <Edit3 size={14} />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Delete ${item.title}`}
+                      title="Delete"
+                      onClick={() => setDeletingItem(item)}
+                    >
+                      <Trash2 size={14} className="text-danger" />
+                    </Button>
+                  </>
+                ) : null}
+              </div>
+            );
+
+            return (
+              <div className="d-flex flex-column gap-4 pt-1">
+                {/* FEATURED PINNED SPOTLIGHT GRID */}
+                {pinnedList.length > 0 && (
+                  <div className="d-flex flex-column gap-2">
+                    <div className="d-flex align-items-center gap-2 small fw-bold text-uppercase text-muted" style={{ letterSpacing: '0.06em', fontSize: '0.7rem' }}>
+                      <Pin size={12} className="text-primary" /> Pinned Highlights ({pinnedList.length})
+                    </div>
+                    <div className="row g-3 align-items-stretch">
+                      {pinnedList.map((item) => {
+                        const pMeta = priorityMeta[item.priority ?? 'normal'];
+                        const isRead = readIds.includes(item.id);
+                        const manageable = canManageItem(item);
+                        const accent =
+                          item.priority === 'urgent'
+                            ? 'linear-gradient(90deg, #ef4444, #f97316)'
+                            : item.priority === 'important'
+                              ? 'linear-gradient(90deg, #f59e0b, #eab308)'
+                              : 'linear-gradient(90deg, #2563eb, #06b6d4)';
+
+                        return (
+                          <div key={item.id} className={pinnedList.length === 1 ? 'col-12' : 'col-lg-6'}>
+                            <article className="h-100 rounded-4 border overflow-hidden d-flex flex-column bg-body shadow-sm">
+                              <div style={{ height: 4, background: accent }} />
+                              <div className="p-4 d-flex flex-column gap-3 flex-grow-1">
+                                <div className="d-flex align-items-start justify-content-between gap-2">
+                                  <div className="d-flex flex-wrap align-items-center gap-2">
+                                    {item.priority && item.priority !== 'normal' ? (
+                                      <Badge variant={pMeta.badgeVariant}>
+                                        {item.priority === 'urgent' ? (
+                                          <AlertTriangle size={12} />
+                                        ) : (
+                                          <BellRing size={12} />
+                                        )}
+                                        {pMeta.label}
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="default">
+                                        <Pin size={12} /> Pinned
+                                      </Badge>
+                                    )}
+                                    {item.course_title ? (
+                                      <Badge variant="secondary">
+                                        <BookOpen size={12} className="opacity-75" />
+                                        {item.course_title}
+                                      </Badge>
+                                    ) : null}
+                                  </div>
+                                  {renderActions(item, isRead, manageable)}
+                                </div>
+
+                                <div style={{ overflowWrap: 'anywhere' }}>
+                                  <h3 className="h5 fw-bold text-strong mb-2" style={{ lineHeight: 1.35 }}>
+                                    {item.title}
+                                  </h3>
+                                  <p className="text-muted mb-0" style={{ whiteSpace: 'pre-line', fontSize: '0.9rem', lineHeight: 1.68 }}>
+                                    {item.body}
+                                  </p>
+                                </div>
+
+                                <div className="mt-auto pt-3 border-top d-flex align-items-center justify-content-between gap-2">
+                                  <div className="d-flex align-items-center gap-2 min-w-0">
+                                    <span
+                                      className="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                                      style={{
+                                        width: 30,
+                                        height: 30,
+                                        fontSize: '0.72rem',
+                                        background: 'rgba(37, 99, 235, 0.14)',
+                                        color: '#2563eb'
+                                      }}
+                                    >
+                                      {getInitials(item.author_name)}
+                                    </span>
+                                    <span className="small fw-semibold text-strong text-truncate">
+                                      {item.author_name}
+                                    </span>
+                                  </div>
+                                  <span className="small text-muted tabular flex-shrink-0" style={{ fontSize: '0.76rem' }}>
+                                    {formatDateTime(item.created_at)}
+                                  </span>
+                                </div>
+                              </div>
+                            </article>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* EDITORIAL DIVIDED FEED FOR REGULAR UPDATES */}
+                {feedList.length > 0 && (
+                  <div className="d-flex flex-column gap-2">
+                    {pinnedList.length > 0 && (
+                      <div className="small fw-bold text-uppercase text-muted" style={{ letterSpacing: '0.06em', fontSize: '0.7rem' }}>
+                        Recent Updates ({feedList.length})
                       </div>
-                      <h3 className="h6 fw-bold text-strong mb-2">{item.title}</h3>
-                      <p className="small text-muted mb-0" style={{ whiteSpace: 'pre-line', lineHeight: 1.6 }}>
-                        {item.body}
-                      </p>
-                    </div>
+                    )}
+                    <div className="rounded-4 border overflow-hidden bg-body">
+                      {feedList.map((item, idx) => {
+                        const pMeta = priorityMeta[item.priority ?? 'normal'];
+                        const isRead = readIds.includes(item.id);
+                        const manageable = canManageItem(item);
 
-                    <div className="d-flex align-items-center gap-1 flex-shrink-0">
-                      {!canPost ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={isRead ? 'ghost' : 'secondary'}
-                          onClick={() => markAsRead(item.id)}
-                          aria-label={isRead ? `Read ${item.title}` : `Mark ${item.title} as read`}
-                        >
-                          {isRead ? (
-                            <>
-                              <CheckCircle2 size={14} className="text-success me-1" /> Read
-                            </>
-                          ) : (
-                            <>
-                              <Check size={14} className="me-1" /> Mark read
-                            </>
-                          )}
-                        </Button>
-                      ) : null}
+                        return (
+                          <article
+                            key={item.id}
+                            className={`p-4 d-flex gap-3 align-items-start ${idx > 0 ? 'border-top' : ''}`}
+                          >
+                            <span
+                              className="rounded-circle d-none d-sm-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0 mt-1"
+                              style={{
+                                width: 38,
+                                height: 38,
+                                fontSize: '0.78rem',
+                                background:
+                                  item.priority === 'important'
+                                    ? 'rgba(245, 158, 11, 0.16)'
+                                    : 'rgba(14, 165, 233, 0.14)',
+                                color: item.priority === 'important' ? '#d97706' : '#0284c7'
+                              }}
+                            >
+                              {getInitials(item.author_name)}
+                            </span>
 
-                      {manageable ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={item.pinned ? `Unpin ${item.title}` : `Pin ${item.title}`}
-                            title={item.pinned ? 'Unpin' : 'Pin to top'}
-                            onClick={() => handleTogglePin(item)}
-                          >
-                            {item.pinned ? <PinOff size={14} /> : <Pin size={14} />}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Edit ${item.title}`}
-                            title="Edit"
-                            onClick={() => openEdit(item)}
-                          >
-                            <Edit3 size={14} />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Delete ${item.title}`}
-                            title="Delete"
-                            onClick={() => setDeletingItem(item)}
-                          >
-                            <Trash2 size={14} className="text-danger" />
-                          </Button>
-                        </>
-                      ) : null}
+                            <div className="min-w-0 flex-grow-1" style={{ overflowWrap: 'anywhere' }}>
+                              <div className="d-flex flex-column flex-sm-row align-items-start justify-content-between gap-2 mb-2">
+                                <div className="d-flex flex-wrap align-items-center gap-2">
+                                  <span className="small fw-semibold text-strong">{item.author_name}</span>
+                                  <span className="text-muted small">·</span>
+                                  <span className="small text-muted tabular">{formatDateTime(item.created_at)}</span>
+                                  {item.priority && item.priority !== 'normal' ? (
+                                    <Badge variant={pMeta.badgeVariant}>
+                                      {item.priority === 'urgent' ? (
+                                        <AlertTriangle size={12} />
+                                      ) : (
+                                        <BellRing size={12} />
+                                      )}
+                                      {pMeta.label}
+                                    </Badge>
+                                  ) : null}
+                                  {item.course_title ? (
+                                    <Badge variant="secondary">
+                                      <BookOpen size={12} className="opacity-75" />
+                                      {item.course_title}
+                                    </Badge>
+                                  ) : null}
+                                  {canPost ? (
+                                    <Badge variant="secondary">{audienceLabel[item.target_role]}</Badge>
+                                  ) : null}
+                                </div>
+                                {renderActions(item, isRead, manageable)}
+                              </div>
+
+                              <h3 className="h6 fw-bold text-strong mb-2">{item.title}</h3>
+                              <p className="small text-muted mb-0" style={{ whiteSpace: 'pre-line', lineHeight: 1.65 }}>
+                                {item.body}
+                              </p>
+                            </div>
+                          </article>
+                        );
+                      })}
                     </div>
                   </div>
-
-                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1 border-top small text-muted">
-                    <span>
-                      Posted by <strong className="text-strong">{item.author_name}</strong>
-                    </span>
-                    <span className="tabular">{formatDateTime(item.created_at)}</span>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                )}
+              </div>
+            );
+          })()
         )}
       </div>
 
