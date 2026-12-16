@@ -616,9 +616,20 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
 
       {section === 'all' || section === 'assessments' ? <AttemptHistory userId={userId} /> : null}
 
-      {section === 'all' || section === 'analytics' ? <StudyStreakCard history={history} /> : null}
+      {section === 'analytics' ? (
+        <div className="row g-4 align-items-stretch mt-1">
+          <div className="col-lg-7 d-flex flex-column">
+            <StudyStreakCard history={history} className="h-100 mb-0" />
+          </div>
+          <div className="col-lg-5 d-flex flex-column">
+            <LeaderboardCard currentUserId={userId} className="h-100 mt-0" />
+          </div>
+        </div>
+      ) : null}
 
-      {section === 'all' || section === 'certificates' || section === 'analytics' ? (
+      {section === 'all' ? <StudyStreakCard history={history} /> : null}
+
+      {section === 'all' || section === 'certificates' ? (
         <div className="row g-4">
           {section === 'all' || section === 'certificates' ? (
             <div className={section === 'all' ? 'col-lg-7' : 'col-12'}>
@@ -677,8 +688,8 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
             </div>
           ) : null}
 
-          {section === 'all' || section === 'analytics' ? (
-            <div className={section === 'all' ? 'col-lg-5' : 'col-12'}>
+          {section === 'all' ? (
+            <div className="col-lg-5">
               <Card className="h-100" id="analytics">
                 <CardHeader>
                   <CardTitle>Learning history</CardTitle>
@@ -693,7 +704,7 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
         </div>
       ) : null}
 
-      {section === 'all' || section === 'analytics' ? <LeaderboardCard currentUserId={userId} /> : null}
+      {section === 'all' ? <LeaderboardCard currentUserId={userId} /> : null}
 
       <Dialog
         open={Boolean(activeAssessment)}
