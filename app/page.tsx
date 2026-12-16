@@ -105,7 +105,7 @@ const workflow = [
 
 const testimonials = [
   {
-    quote: 'Saint Francis LMS made our blended learning experience seamless and measurable.',
+    quote: 'STEAM-CCW made our blended learning experience seamless and measurable.',
     name: 'Dr. Elena Cruz',
     role: 'Academic Director'
   },

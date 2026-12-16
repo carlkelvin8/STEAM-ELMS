@@ -59,7 +59,7 @@ export default function VerifyCertificatePage() {
     <div className="container pb-5" style={{ maxWidth: 640, paddingTop: '6.5rem' }}>
       <div className="mb-4 d-flex justify-content-between align-items-center">
         <Link href="/" className="text-decoration-none small fw-semibold">
-          ← Back to Saint Francis LMS
+          ← Back to STEAM-CCW
         </Link>
         <Badge variant="secondary">Public Verification</Badge>
       </div>
@@ -71,7 +71,7 @@ export default function VerifyCertificatePage() {
             <h1 className="h4 fw-bold mb-0">Verify Certificate</h1>
           </div>
           <CardDescription>
-            Enter a Saint Francis LMS verification code (e.g. SF-LMS-XXXXXXXX) to confirm authenticity.
+            Enter a STEAM-CCW verification code (e.g. SF-LMS-XXXXXXXX) to confirm authenticity.
           </CardDescription>
         </CardHeader>
         <div className="card-body pt-0">

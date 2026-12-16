@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Saint Francis LMS — STEAM Learning & Analytics',
-    short_name: 'Saint Francis LMS',
+    name: 'STEAM-CCW — STEAM Learning & 3D AR/VR Platform',
+    short_name: 'STEAM-CCW',
     description: 'A secure, scalable STEAM Learning Management & Analytics Platform.',
     start_url: '/dashboard',
     scope: '/',

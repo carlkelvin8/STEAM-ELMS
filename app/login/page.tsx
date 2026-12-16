@@ -11,7 +11,7 @@ export default function LoginPage() {
       description="Sign in to access your student, instructor, or administrator workspace."
       footer={
         <>
-          New to Saint Francis LMS?{' '}
+          New to STEAM-CCW?{' '}
           <Link href="/register" className="fw-semibold text-primary text-decoration-none">
             Create an account
           </Link>

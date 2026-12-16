@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Saint Francis LMS — STEAM Learning & Analytics Platform';
+export const alt = 'STEAM-CCW — STEAM Learning, Analytics & 3D AR/VR Platform';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -54,7 +54,7 @@ export default function OpenGraphImage() {
               Academic STEAM Platform
             </div>
             <div style={{ fontSize: '56px', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.08 }}>
-              Saint Francis LMS
+              STEAM-CCW
             </div>
           </div>
         </div>
@@ -107,7 +107,7 @@ export default function OpenGraphImage() {
           }}
         >
           <span>Installable PWA · Offline-Ready Local SQLite</span>
-          <span style={{ color: '#818cf8', fontWeight: 700 }}>saintfrancis.edu</span>
+          <span style={{ color: '#818cf8', fontWeight: 700 }}>steam-ccw.edu.au</span>
         </div>
       </div>
     ),

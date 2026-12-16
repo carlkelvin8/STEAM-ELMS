@@ -11,26 +11,26 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-displa
 
 export const metadata: Metadata = {
   title: {
-    default: 'Saint Francis LMS',
-    template: '%s · Saint Francis LMS'
+    default: 'STEAM-CCW Learning Platform',
+    template: '%s · STEAM-CCW'
   },
-  description: 'A secure, scalable Learning Management & Analytics Platform.',
-  metadataBase: new URL('http://localhost:3000'),
+  description: 'A secure, scalable STEAM Learning Management, Analytics & 3D AR/VR Studio Platform.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   appleWebApp: {
     capable: true,
-    title: 'Saint Francis LMS',
+    title: 'STEAM-CCW',
     statusBarStyle: 'default'
   },
   openGraph: {
-    title: 'Saint Francis LMS',
-    description: 'A secure, scalable STEAM Learning Management & Analytics Platform.',
-    siteName: 'Saint Francis LMS',
+    title: 'STEAM-CCW Learning Platform',
+    description: 'A secure, scalable STEAM Learning Management, Analytics & 3D AR/VR Studio Platform.',
+    siteName: 'STEAM-CCW',
     type: 'website'
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Saint Francis LMS',
-    description: 'A secure, scalable STEAM Learning Management & Analytics Platform.'
+    title: 'STEAM-CCW Learning Platform',
+    description: 'A secure, scalable STEAM Learning Management, Analytics & 3D AR/VR Studio Platform.'
   }
 };
 
