@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import {
   ArrowRight,
+  Award,
   BookOpen,
+  Box,
   Building2,
   ClipboardCheck,
-  Flame,
+  Glasses,
   GraduationCap,
-  LineChart,
   Plus,
   Presentation,
   ShieldCheck
@@ -22,40 +23,40 @@ export const dynamic = 'force-dynamic';
 
 const features = [
   {
-    icon: BookOpen,
+    icon: Glasses,
     tone: '',
-    title: 'Course builder',
-    description: 'Design lessons, modules, and learning paths with an intuitive course composer.'
+    title: 'VR Studio MAX & 3D Maker',
+    description: 'Build 3D campus worlds with 43 live-previewed assets, cloud auto-save, .GLB export, and VR walkthroughs.'
   },
   {
-    icon: LineChart,
+    icon: Box,
     tone: 'icon-badge--cyan',
-    title: 'Performance analytics',
-    description: 'Measure engagement, completion, and instructor effectiveness in real time.'
+    title: 'Interactive 3D AR Labs',
+    description: 'Explore Solar System orbits, Molecular Chemistry bonds, and 3D Polyhedra directly in the browser.'
+  },
+  {
+    icon: BookOpen,
+    tone: 'icon-badge--green',
+    title: 'Course & Lesson Studio',
+    description: 'Compose modules, lessons, private file materials, student notes, bookmarks, and lesson discussions.'
   },
   {
     icon: ClipboardCheck,
-    tone: 'icon-badge--green',
-    title: 'Assessment workflow',
-    description: 'Create quizzes, assignments, and automated grading workflows for every learner.'
-  },
-  {
-    icon: Flame,
     tone: 'icon-badge--amber',
-    title: 'Student engagement',
-    description: 'Help learners stay motivated with personalized tracking and milestone nudges.'
+    title: 'Timed Quizzes & Grading Queue',
+    description: 'Auto-grade objective quizzes, review attached PDFs with rubric chips, and export gradebook CSVs.'
   },
   {
-    icon: Presentation,
+    icon: Award,
     tone: 'icon-badge--rose',
-    title: 'Instructor productivity',
-    description: 'Save time using reusable content, templates, and performance dashboards.'
+    title: 'QR Attendance & Certificates',
+    description: 'Run instant QR attendance check-ins, track study streaks and leaderboards, and issue QR-verified certificates.'
   },
   {
     icon: ShieldCheck,
     tone: '',
-    title: 'Administrative control',
-    description: 'Secure access, role management, and platform-wide audit logs for trust and governance.'
+    title: 'Hardened Security & RBAC',
+    description: 'Protected by secure HTTP-only sessions, login rate limiting, magic-byte upload checks, and activity audit logs.'
   }
 ];
 
@@ -63,39 +64,51 @@ const roles = [
   {
     icon: GraduationCap,
     title: 'Students',
-    description: 'A focused home for everything they are learning.',
-    points: ['Enrollments with live progress', 'Lesson queue and due dates', 'Certificates and learning history']
+    description: 'A focused home for STEAM courses, quizzes, and 3D worlds.',
+    points: [
+      'VR Studio MAX (auto-save) & 3D AR Labs',
+      'Live enrollments, timed quizzes & QR check-in',
+      'Study streaks, leaderboard & QR certificates'
+    ]
   },
   {
     icon: Presentation,
     title: 'Instructors',
-    description: 'Build, publish, and grade from one workspace.',
-    points: ['Course, module, and lesson builder', 'Assessment builder with auto-grading', 'Learner engagement reports'],
+    description: 'Build, publish, monitor, and grade from one studio.',
+    points: [
+      'Course, module, lesson & assessment builder',
+      'Grading queue, rubric chips & CSV gradebook',
+      'QR attendance, at-risk alerts & VR Gallery grading'
+    ],
     featured: true
   },
   {
     icon: Building2,
     title: 'Administrators',
-    description: 'Run the whole platform with confidence.',
-    points: ['User and role management', 'Institutions and configuration', 'Moderation and scheduled reports']
+    description: 'Govern users, institutions, and analytics with confidence.',
+    points: [
+      'User & role management + bulk CSV import',
+      'Institution setup & content moderation',
+      'Live SQLite analytics, audit logs & reports'
+    ]
   }
 ];
 
 const workflow = [
   {
-    step: 'Plan',
-    title: 'Structure courses',
-    description: 'Build curriculum with categories, modules, lessons, and resources.'
+    step: 'Build',
+    title: 'Create courses & 3D worlds',
+    description: 'Compose STEAM lessons, timed assessments, and interactive 3D VR campus spaces.'
   },
   {
-    step: 'Launch',
-    title: 'Enroll learners',
-    description: 'Invite students, assign instructors, and manage cohort access securely.'
+    step: 'Engage',
+    title: 'Learn, check in & collaborate',
+    description: 'Students enroll, check in via QR code, take quizzes, and sculpt 3D projects with auto-save.'
   },
   {
-    step: 'Analyze',
-    title: 'Track outcomes',
-    description: 'Use analytics and progress signals to improve learning pathways continuously.'
+    step: 'Verify',
+    title: 'Grade & issue credentials',
+    description: 'Review submissions with rubric feedback, track at-risk alerts, and issue QR-verifiable certificates.'
   }
 ];
 
@@ -114,16 +127,24 @@ const testimonials = [
 
 const faqs = [
   {
-    question: 'Can I manage multiple institutions in one account?',
-    answer: 'Yes. The platform supports institution-level separation with role-aware access control.'
+    question: 'What can learners build in VR Studio MAX and 3D Model Maker?',
+    answer:
+      'Students can design 3D campus worlds using 43 procedural assets with live 3D thumbnails, sculpt custom models, export .GLB files, walk through in VR mode, and auto-save directly to their account or publish to the Class VR Gallery.'
   },
   {
-    question: 'Is Supabase Auth compatible with student login flows?',
-    answer: 'Absolutely. It supports email/password, magic links, password reset, and secure sessions.'
+    question: 'How do instructors and admins get their accounts?',
+    answer:
+      'Public sign-up creates student accounts automatically. Administrators create or promote instructor and staff accounts securely from the Admin Console—including bulk CSV user import.'
   },
   {
-    question: 'How do I monitor student progress?',
-    answer: 'Use the dashboard to track enrollments, lesson completion, assessment results, and event analytics.'
+    question: 'How are certificates and student submissions secured?',
+    answer:
+      'Completed courses unlock QR-coded certificates verifiable publicly at /verify. Uploaded course materials and assignment files are magic-byte validated and served through authenticated private endpoints.'
+  },
+  {
+    question: 'How do instructors track attendance and student progress?',
+    answer:
+      'Instructors can generate QR attendance sessions, grade submissions with rubric chips, export CSV gradebooks, and monitor at-risk learner alerts in real time.'
   }
 ];
 
@@ -153,13 +174,13 @@ export default function HomePage() {
             <div className="animate-fadeInUp">
               <span className="pill">
                 <span className="pill__tag">NEW</span>
-                Role-based dashboards for every learner
+                VR Studio MAX · 43 3D Assets, Auto-Save &amp; Live AR Labs
               </span>
               <h1 className="hero__title">
-                One learning platform for <span className="text-gradient">students, instructors, and admins.</span>
+                One STEAM platform for <span className="text-gradient">3D VR labs, courses, and analytics.</span>
               </h1>
               <p className="hero__lead">
-                Build courses, automate assessments, and track real-time outcomes in one secure workspace designed for schools and academies.
+                Build interactive 3D VR campus worlds, deliver STEAM courses, run QR attendance and auto-graded quizzes, and issue verifiable certificates in one secure workspace.
               </p>
               <div className="hero__actions">
                 <Link href="/register" className="btn btn-primary btn-lg">
@@ -174,9 +195,9 @@ export default function HomePage() {
               </div>
               <div className="d-flex justify-content-center">
                 <ul className="check-list">
-                  <li>Role-based access</li>
-                  <li>Secure Supabase auth</li>
-                  <li>Real-time analytics</li>
+                  <li>43-asset 3D VR Studio</li>
+                  <li>QR attendance &amp; auto-graded quizzes</li>
+                  <li>QR-verified certificates</li>
                 </ul>
               </div>
             </div>
