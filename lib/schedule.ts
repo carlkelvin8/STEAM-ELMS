@@ -1,4 +1,4 @@
-export type ScheduleEventKind = 'assessment' | 'attendance' | 'announcement';
+export type ScheduleEventKind = 'assessment' | 'attendance' | 'announcement' | 'reminder';
 
 export type ScheduleEvent = {
   id: string;
@@ -7,8 +7,9 @@ export type ScheduleEvent = {
   subtitle: string;
   dateKey: string; // YYYY-MM-DD
   badge: string;
-  tone: 'indigo' | 'teal' | 'amber' | 'rose';
-  href: string;
+  tone: 'indigo' | 'teal' | 'amber' | 'rose' | 'cyan';
+  href?: string;
+  time?: string;
 };
 
 export function toDateKey(date: Date): string {
@@ -27,6 +28,19 @@ export function getWeekDays(weekOffset = 0, baseDate = new Date()): Date[] {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(start);
     d.setDate(start.getDate() + i);
+    return d;
+  });
+}
+
+export function getMonthGridDays(year: number, monthIndex: number): Date[] {
+  const firstOfMonth = new Date(year, monthIndex, 1);
+  const firstDay = firstOfMonth.getDay(); // 0=Sun..6=Sat
+  const offsetToMonday = firstDay === 0 ? -6 : 1 - firstDay;
+  const gridStart = new Date(year, monthIndex, 1 + offsetToMonday);
+
+  return Array.from({ length: 42 }, (_, i) => {
+    const d = new Date(gridStart);
+    d.setDate(gridStart.getDate() + i);
     return d;
   });
 }
