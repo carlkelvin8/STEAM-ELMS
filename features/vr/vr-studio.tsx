@@ -170,6 +170,10 @@ export function VrCreatorStudio({
   const [audioOn, setAudioOn] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [webglLost, setWebglLost] = useState(false);
+  const [isDragOverCanvas, setIsDragOverCanvas] = useState(false);
+  const [viewportCursor, setViewportCursor] = useState<'grab' | 'grabbing' | 'pointer' | 'crosshair'>('grab');
+  const lastHoverCheckRef = useRef(0);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'local'>('idle');
   const hydratedRef = useRef(false);
   const userEditedRef = useRef(false);
@@ -779,6 +783,10 @@ export function VrCreatorStudio({
 
   const deleteSelected = useCallback(() => {
     if (!selectedId) return;
+    if (selectedObject?.locked) {
+      showToast(`"${selectedObject.name}" is locked — unlock it first to delete.`);
+      return;
+    }
     const targetName = selectedObject?.name ?? 'object';
     commitProject((prev) => ({
       ...prev,
@@ -786,7 +794,33 @@ export function VrCreatorStudio({
     }));
     setSelectedId(null);
     showToast(`Removed ${targetName}`);
-  }, [commitProject, selectedId, selectedObject?.name, showToast]);
+  }, [commitProject, selectedId, selectedObject?.locked, selectedObject?.name, showToast]);
+
+  const dropSelectedToGround = useCallback(() => {
+    if (!selectedObject || selectedObject.locked) {
+      if (selectedObject?.locked) showToast(`"${selectedObject.name}" is locked.`);
+      return;
+    }
+    const mesh = objectsRootRef.current?.getObjectByName(selectedObject.id);
+    let nextY = 0;
+    if (mesh) {
+      mesh.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(mesh);
+      if (!box.isEmpty()) {
+        nextY = Number((selectedObject.position[1] - box.min.y).toFixed(2));
+      }
+    }
+    const nextPos: [number, number, number] = [
+      selectedObject.position[0],
+      Math.max(0, nextY),
+      selectedObject.position[2]
+    ];
+    commitProject((prev) => ({
+      ...prev,
+      objects: prev.objects.map((o) => (o.id === selectedObject.id ? { ...o, position: nextPos } : o))
+    }));
+    showToast(`Grounded ${selectedObject.name}`);
+  }, [commitProject, selectedObject, showToast]);
 
   const focusSelected = useCallback(() => {
     if (!selectedObject) return;
@@ -950,6 +984,16 @@ export function VrCreatorStudio({
 
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
+
+    const onContextLost = (ev: Event) => {
+      ev.preventDefault();
+      setWebglLost(true);
+    };
+    const onContextRestored = () => {
+      setWebglLost(false);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
 
     const envRoot = new THREE.Group();
     envRoot.name = '__env__';
@@ -1261,6 +1305,8 @@ export function VrCreatorStudio({
     return () => {
       renderer.setAnimationLoop(null);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       transformControls.dispose();
       composer.dispose();
       iblTarget.dispose();
@@ -1289,8 +1335,9 @@ export function VrCreatorStudio({
     tc.setScaleSnap(snapToGrid ? 0.1 : null);
 
     if (viewMode === 'editor' && selectedId) {
+      const selectedData = project.objects.find((o) => o.id === selectedId);
       const targetObj = objectsRoot.getObjectByName(selectedId);
-      if (targetObj) {
+      if (targetObj && !selectedData?.locked) {
         tc.attach(targetObj);
       } else {
         tc.detach();
@@ -1406,7 +1453,33 @@ export function VrCreatorStudio({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.active || gizmoDraggingRef.current) return;
+    if (!dragRef.current.active || gizmoDraggingRef.current) {
+      // Lightweight hover cursor feedback in editor mode
+      if (viewMode === 'editor' && !gizmoDraggingRef.current) {
+        if (placingAsset) {
+          setViewportCursor('crosshair');
+          return;
+        }
+        const now = performance.now();
+        if (now - lastHoverCheckRef.current > 70) {
+          lastHoverCheckRef.current = now;
+          const host = canvasHostRef.current;
+          const camera = cameraRef.current;
+          const objectsRoot = objectsRootRef.current;
+          if (host && camera && objectsRoot) {
+            const rect = host.getBoundingClientRect();
+            const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            const rc = new THREE.Raycaster();
+            rc.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+            const hits = rc.intersectObjects(objectsRoot.children, true);
+            setViewportCursor(hits.length > 0 ? 'pointer' : 'grab');
+          }
+        }
+      }
+      return;
+    }
+    setViewportCursor('grabbing');
     const dx = e.clientX - dragRef.current.lastX;
     const dy = e.clientY - dragRef.current.lastY;
     if (Math.abs(dx) + Math.abs(dy) > 3) dragRef.current.moved = true;
@@ -1434,6 +1507,7 @@ export function VrCreatorStudio({
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const wasClick = !dragRef.current.moved && !gizmoDraggingRef.current;
     dragRef.current.active = false;
+    setViewportCursor(placingAsset ? 'crosshair' : 'grab');
     if (!wasClick || viewMode === 'cinematic') return;
 
     const host = canvasHostRef.current;
@@ -1524,6 +1598,91 @@ export function VrCreatorStudio({
       }
     } else if (viewMode === 'editor') {
       setSelectedId(null);
+    }
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (viewMode !== 'editor') return;
+    const host = canvasHostRef.current;
+    const camera = cameraRef.current;
+    const objectsRoot = objectsRootRef.current;
+    if (!host || !camera || !objectsRoot) return;
+
+    const rect = host.getBoundingClientRect();
+    const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+    const hits = raycaster.intersectObjects(objectsRoot.children, true);
+    if (hits.length === 0) return;
+
+    let node: THREE.Object3D | null = hits[0].object;
+    while (node && !node.userData?.vrObjectId) {
+      node = node.parent;
+    }
+    const hitId = node?.userData?.vrObjectId as string | undefined;
+    const hitObj = project.objects.find((o) => o.id === hitId);
+    if (!hitObj) return;
+
+    setSelectedId(hitObj.id);
+    orbitRef.current.target.set(hitObj.position[0], hitObj.position[1], hitObj.position[2]);
+    orbitRef.current.distance = Math.max(6, hitObj.scale * 5.2);
+    showToast(`Focused on ${hitObj.name}`);
+  };
+
+  const handleViewportDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (viewMode !== 'editor') return;
+    if (
+      e.dataTransfer.types.includes('application/x-vr-asset-kind') ||
+      e.dataTransfer.types.includes('application/x-vr-custom-id')
+    ) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      if (!isDragOverCanvas) setIsDragOverCanvas(true);
+    }
+  };
+
+  const handleViewportDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragOverCanvas(false);
+    if (viewMode !== 'editor') return;
+
+    const assetKind = e.dataTransfer.getData('application/x-vr-asset-kind');
+    const customId = e.dataTransfer.getData('application/x-vr-custom-id');
+    if (!assetKind && !customId) return;
+
+    let dropPos: [number, number, number] | undefined;
+    const host = canvasHostRef.current;
+    const camera = cameraRef.current;
+    const envRoot = envRootRef.current;
+    if (host && camera && envRoot) {
+      const rect = host.getBoundingClientRect();
+      const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+      const ground = envRoot.getObjectByName('__ground__');
+      if (ground) {
+        const hits = raycaster.intersectObject(ground, false);
+        if (hits.length > 0) {
+          const p = hits[0].point;
+          const x = snapToGrid ? Math.round(p.x * 2) / 2 : Number(p.x.toFixed(2));
+          const z = snapToGrid ? Math.round(p.z * 2) / 2 : Number(p.z.toFixed(2));
+          dropPos = [x, 0, z];
+        }
+      }
+    }
+
+    if (assetKind) {
+      const asset = VR_ASSET_CATALOG.find((a) => a.kind === assetKind);
+      if (asset) {
+        spawnAsset(asset, dropPos ? [dropPos[0], asset.defaultY, dropPos[2]] : undefined);
+      }
+    } else if (customId) {
+      const custom = customModels.find((m) => m.id === customId);
+      if (custom) {
+        spawnCustomModel(custom);
+      }
     }
   };
 
@@ -1647,7 +1806,7 @@ export function VrCreatorStudio({
   };
   handleSaveWorldRef.current = handleSaveWorld;
 
-  const handleDeleteSavedWorld = (id: string) => {
+  const handleDeleteSavedWorld = async (id: string) => {
     const nextList = savedWorlds.filter((w) => w.id !== id);
     setSavedWorlds(nextList);
     try {
@@ -1655,6 +1814,14 @@ export function VrCreatorStudio({
     } catch {
       // ignore
     }
+    if (!id.startsWith('tpl-')) {
+      try {
+        await fetch(`/api/lms/vr-worlds?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      } catch {
+        // ignore network errors
+      }
+    }
+    showToast('Deleted saved VR world');
   };
 
   const handleExportJson = () => {
@@ -2247,6 +2414,11 @@ export function VrCreatorStudio({
                             type="button"
                             className="vr-studio__asset-card"
                             style={{ borderColor: 'rgba(34, 211, 238, 0.45)' }}
+                            draggable
+                            onDragStart={(ev) => {
+                              ev.dataTransfer.setData('application/x-vr-custom-id', cm.id);
+                              ev.dataTransfer.effectAllowed = 'copy';
+                            }}
                             onClick={() => spawnCustomModel(cm)}
                           >
                             <div
@@ -2293,6 +2465,11 @@ export function VrCreatorStudio({
                               key={asset.kind}
                               type="button"
                               className="vr-studio__asset-card"
+                              draggable
+                              onDragStart={(ev) => {
+                                ev.dataTransfer.setData('application/x-vr-asset-kind', asset.kind);
+                                ev.dataTransfer.effectAllowed = 'copy';
+                              }}
                               onClick={(ev) => {
                                 if (ev.shiftKey) {
                                   setPlacingAsset(asset);
@@ -2727,13 +2904,53 @@ export function VrCreatorStudio({
         {/* CENTER 3D VIEWPORT */}
         <div
           className="vr-studio__viewport"
+          style={{
+            cursor: viewMode === 'editor' ? viewportCursor : undefined,
+            outline: isDragOverCanvas ? '2px dashed #38bdf8' : undefined,
+            outlineOffset: isDragOverCanvas ? '-4px' : undefined
+          }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onDoubleClick={handleDoubleClick}
+          onDragOver={handleViewportDragOver}
+          onDragLeave={() => setIsDragOverCanvas(false)}
+          onDrop={handleViewportDrop}
           onWheel={handleWheel}
           onContextMenu={(e) => e.preventDefault()}
         >
           <div ref={canvasHostRef} className="vr-studio__canvas-host" />
+
+          {webglLost ? (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 25,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.75rem',
+                background: 'rgba(2, 6, 23, 0.88)',
+                color: '#f8fafc',
+                textAlign: 'center',
+                padding: '1.5rem'
+              }}
+            >
+              <strong>3D Graphics Context Paused</strong>
+              <span style={{ fontSize: '0.82rem', color: '#94a3b8', maxWidth: 340 }}>
+                Your browser paused WebGL graphics (e.g. after sleep or GPU reset). Your VR world edits are safely auto-saved.
+              </span>
+              <button
+                type="button"
+                className="vr-studio__icon-btn vr-studio__icon-btn--accent"
+                onClick={() => window.location.reload()}
+              >
+                <RotateCcw size={14} /> Reload 3D Viewport
+              </button>
+            </div>
+          ) : null}
 
           {/* TOP HUD */}
           <div className="vr-studio__hud-top">
@@ -3090,6 +3307,14 @@ export function VrCreatorStudio({
                           → Right
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        className="vr-studio__nudge-btn w-100 mt-1"
+                        onClick={dropSelectedToGround}
+                        title="Snap object flush onto the ground plane (Y = 0)"
+                      >
+                        ⬇ Drop to Ground
+                      </button>
                     </div>
                   ) : (
                     <div className="vr-studio__field">
