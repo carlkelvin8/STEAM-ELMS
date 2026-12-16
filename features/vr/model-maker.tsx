@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   Box,
   Camera,
@@ -351,6 +352,12 @@ export function ModelMakerStudio({
     renderer.toneMappingExposure = 1.15;
     rendererRef.current = renderer;
 
+    // Real PBR Image-Based Lighting (IBL) reflections for glass, metal & studio materials
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = envTarget.texture;
+    pmrem.dispose();
+
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
 
@@ -450,6 +457,7 @@ export function ModelMakerStudio({
       renderer.setAnimationLoop(null);
       ro.disconnect();
       tc.dispose();
+      envTarget.dispose();
       disposeObject3D(scene);
       renderer.dispose();
     };

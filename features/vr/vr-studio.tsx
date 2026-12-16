@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -170,6 +171,7 @@ export function VrCreatorStudio({
   const studioRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const glbInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
 
@@ -683,9 +685,15 @@ export function VrCreatorStudio({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.08;
     renderer.xr.enabled = true;
     rendererRef.current = renderer;
+
+    // Real PBR Image-Based Lighting (IBL) so glass, steel, concrete, brick & timber look photorealistic
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const iblTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = iblTarget.texture;
+    pmrem.dispose();
 
     // Post-processing UnrealBloom pipeline
     const composer = new EffectComposer(renderer);
@@ -1018,6 +1026,7 @@ export function VrCreatorStudio({
       resizeObserver.disconnect();
       transformControls.dispose();
       composer.dispose();
+      iblTarget.dispose();
       disposeObject3D(scene);
       renderer.dispose();
     };
@@ -1070,7 +1079,7 @@ export function VrCreatorStudio({
     scene.fog = new THREE.FogExp2(preset.fogColor, project.lighting.fogDensity);
     scene.background = new THREE.Color(preset.skyTop);
 
-    envRoot.add(buildSkyDome(project.environment));
+    envRoot.add(buildSkyDome(project.environment, project.lighting));
     envRoot.add(buildEnvironmentGround(project.environment, project.lighting));
 
     const particles = buildAtmosphereParticles(
@@ -1079,7 +1088,11 @@ export function VrCreatorStudio({
       project.lighting.weather
     );
     particlesRef.current = particles;
-    envRoot.add(particles);
+    if (project.environment !== 'aus-campus' && project.environment !== 'aus-sunset') {
+      envRoot.add(particles);
+    } else if (project.lighting.weather !== 'clear') {
+      envRoot.add(particles);
+    }
 
     const hemi = new THREE.HemisphereLight(
       preset.ambientColor,
@@ -1088,24 +1101,25 @@ export function VrCreatorStudio({
     );
     envRoot.add(hemi);
 
-    // Dynamic Time-of-Day directional Sun position
+    // Dynamic Time-of-Day directional Sun position with crisp 2048x2048 ArchViz shadows
     const elevRad = THREE.MathUtils.degToRad(project.lighting.sunElevation);
     const azimRad = THREE.MathUtils.degToRad(project.lighting.sunAzimuth);
-    const sunDist = 36;
+    const sunDist = 42;
     const sun = new THREE.DirectionalLight(preset.sunColor, project.lighting.sunIntensity);
     sun.position.set(
       Math.cos(elevRad) * Math.sin(azimRad) * sunDist,
-      Math.max(4, Math.sin(elevRad) * sunDist),
+      Math.max(5, Math.sin(elevRad) * sunDist),
       Math.cos(elevRad) * Math.cos(azimRad) * sunDist
     );
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
     sun.shadow.camera.near = 2;
-    sun.shadow.camera.far = 95;
-    sun.shadow.camera.left = -30;
-    sun.shadow.camera.right = 30;
-    sun.shadow.camera.top = 30;
-    sun.shadow.camera.bottom = -30;
+    sun.shadow.camera.far = 115;
+    sun.shadow.camera.left = -38;
+    sun.shadow.camera.right = 38;
+    sun.shadow.camera.top = 38;
+    sun.shadow.camera.bottom = -38;
     envRoot.add(sun);
 
     if (project.lighting.bloomGlow) {
@@ -1398,6 +1412,45 @@ export function VrCreatorStudio({
     showToast('Exported .vrworld.json');
   };
 
+  const handleImportGlb = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      showToast('Please choose a .GLB/.GLTF file smaller than 15 MB');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result);
+      const id = makeId('glb');
+      const cleanName = file.name.replace(/\.(glb|gltf)$/i, '').slice(0, 40) || 'Imported 3D Model';
+      const newObj: VrSceneObject = {
+        id,
+        name: cleanName,
+        kind: 'glb-model',
+        position: [0, 0, 4],
+        rotation: [0, 0, 0],
+        scale: 1,
+        color: '#38bdf8',
+        material: 'standard',
+        emissiveIntensity: 0,
+        animation: 'none',
+        animationSpeed: 1,
+        interaction: 'info',
+        infoTitle: cleanName,
+        infoBody: 'Imported high-detail 3D model (.GLB/.GLTF).',
+        glbDataUrl: dataUrl
+      };
+      commitProject((prev) => ({ ...prev, objects: [...prev.objects, newObj] }));
+      setSelectedId(id);
+      setQuestDone((q) => ({ ...q, added: true }));
+      showToast(`Imported 3D model: ${cleanName}`);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1546,6 +1599,7 @@ export function VrCreatorStudio({
   }, [assetSearch]);
 
   const categories: Array<VrAssetCatalogItem['category']> = [
+    'Campus Architecture',
     'STEAM & Robotics',
     'Sci-Fi & Nature',
     'Architecture',
@@ -1565,6 +1619,13 @@ export function VrCreatorStudio({
         accept=".json,.vrworld.json"
         style={{ display: 'none' }}
         onChange={handleImportJson}
+      />
+      <input
+        ref={glbInputRef}
+        type="file"
+        accept=".glb,.gltf"
+        style={{ display: 'none' }}
+        onChange={handleImportGlb}
       />
 
       {/* TOP STUDIO COMMAND BAR */}
@@ -1751,23 +1812,60 @@ export function VrCreatorStudio({
         </div>
       </div>
 
-      {/* Friendly 3-Step Starter Quest Bar for Students */}
+      {/* Guided 5-Step School Campus Final Project Stepper */}
       {showGuide && !isImmersive && (
         <div className="vr-studio__mission-bar">
           <div className="vr-studio__mission-steps">
-            <strong style={{ color: '#7dd3fc' }}>🚀 Quick Start:</strong>
-            <span className={`vr-studio__mission-pill ${questDone.added ? 'is-done' : ''}`}>
-              {questDone.added ? '✅' : '1.'} Click any 3D object on the left
-            </span>
-            <span className={`vr-studio__mission-pill ${questDone.styled ? 'is-done' : ''}`}>
-              {questDone.styled ? '✅' : '2.'} Pick a color or glow style
-            </span>
-            <span className={`vr-studio__mission-pill ${questDone.played ? 'is-done' : ''}`}>
-              {questDone.played ? '✅' : '3.'} Hit &ldquo;Play &amp; Walk Inside&rdquo;!
-            </span>
-            {questDone.added && questDone.styled && questDone.played && (
-              <span className="vr-studio__mission-pill is-done">🎉 VR Builder Unlocked!</span>
-            )}
+            <strong style={{ color: '#7dd3fc' }}>🏫 Campus Project Steps:</strong>
+            <button
+              type="button"
+              className={`vr-studio__mission-pill ${project.environment.startsWith('aus-') ? 'is-done' : ''}`}
+              style={{ cursor: 'pointer' }}
+              onClick={() => setLeftTab('world')}
+            >
+              1. Pick Campus Sky
+            </button>
+            <button
+              type="button"
+              className={`vr-studio__mission-pill ${project.objects.some((o) => o.kind === 'campus-building' || o.kind === 'glass-atrium') ? 'is-done' : ''}`}
+              style={{ cursor: 'pointer' }}
+              onClick={() => {
+                setLeftTab('objects');
+                setAssetSearch('');
+              }}
+            >
+              2. Place Buildings
+            </button>
+            <button
+              type="button"
+              className={`vr-studio__mission-pill ${project.objects.some((o) => o.kind === 'campus-tree' || o.kind === 'campus-fountain' || o.kind === 'sports-court') ? 'is-done' : ''}`}
+              style={{ cursor: 'pointer' }}
+              onClick={() => {
+                setLeftTab('objects');
+                setAssetSearch('');
+              }}
+            >
+              3. Courtyard &amp; Nature
+            </button>
+            <button
+              type="button"
+              className={`vr-studio__mission-pill ${questDone.styled || project.objects.some((o) => o.interaction === 'info' || o.interaction === 'quiz') ? 'is-done' : ''}`}
+              style={{ cursor: 'pointer' }}
+              onClick={() => glbInputRef.current?.click()}
+            >
+              4. Import 3D / Tour Pins
+            </button>
+            <button
+              type="button"
+              className={`vr-studio__mission-pill ${questDone.played ? 'is-done' : ''}`}
+              style={{ cursor: 'pointer' }}
+              onClick={() => {
+                setViewMode('walkthrough');
+                setQuestDone((q) => ({ ...q, played: true }));
+              }}
+            >
+              5. Walk, Record &amp; Publish!
+            </button>
           </div>
           <button
             type="button"
@@ -1791,7 +1889,7 @@ export function VrCreatorStudio({
                 className={`vr-studio__dock-tab ${leftTab === 'objects' ? 'is-active' : ''}`}
                 onClick={() => setLeftTab('objects')}
               >
-                24 Assets
+                36 Assets
               </button>
               <button
                 type="button"
@@ -1812,25 +1910,35 @@ export function VrCreatorStudio({
             <div className="vr-studio__dock-scroll">
               {leftTab === 'objects' && (
                 <>
-                  <div className="position-relative">
-                    <Search
-                      size={13}
-                      style={{
-                        position: 'absolute',
-                        left: 10,
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        color: '#64748b'
-                      }}
-                    />
-                    <input
-                      type="text"
-                      className="vr-studio__input"
-                      style={{ paddingLeft: 30 }}
-                      placeholder="Search 24 3D models..."
-                      value={assetSearch}
-                      onChange={(e) => setAssetSearch(e.target.value)}
-                    />
+                  <div className="d-flex gap-2">
+                    <div className="position-relative flex-grow-1">
+                      <Search
+                        size={13}
+                        style={{
+                          position: 'absolute',
+                          left: 10,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          color: '#64748b'
+                        }}
+                      />
+                      <input
+                        type="text"
+                        className="vr-studio__input"
+                        style={{ paddingLeft: 30 }}
+                        placeholder="Search 36 models..."
+                        value={assetSearch}
+                        onChange={(e) => setAssetSearch(e.target.value)}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="vr-studio__icon-btn"
+                      onClick={() => glbInputRef.current?.click()}
+                      title="Import external .GLB or .GLTF 3D model"
+                    >
+                      <Upload size={13} /> .GLB
+                    </button>
                   </div>
 
                   {placingAsset ? (
@@ -1968,11 +2076,31 @@ export function VrCreatorStudio({
                   <div>
                     <div className="vr-studio__section-label">1-Click World Moods</div>
                     <div className="vr-studio__mood-grid">
-                      <button type="button" className="vr-studio__nudge-btn" onClick={() => applyQuickMood('day')}>
-                        ☀️ Bright Day
+                      <button
+                        type="button"
+                        className="vr-studio__nudge-btn"
+                        onClick={() => {
+                          switchEnvironment('aus-campus');
+                          setProject((p) => ({
+                            ...p,
+                            lighting: { ...p.lighting, sunElevation: 44, bloomGlow: false, weather: 'clear' }
+                          }));
+                        }}
+                      >
+                        🇦🇺 AU Daylight
                       </button>
-                      <button type="button" className="vr-studio__nudge-btn" onClick={() => applyQuickMood('sunset')}>
-                        🌅 Sunset
+                      <button
+                        type="button"
+                        className="vr-studio__nudge-btn"
+                        onClick={() => {
+                          switchEnvironment('aus-sunset');
+                          setProject((p) => ({
+                            ...p,
+                            lighting: { ...p.lighting, sunElevation: 12, bloomGlow: true, bloomStrength: 0.45, weather: 'clear' }
+                          }));
+                        }}
+                      >
+                        🌅 Golden Hour
                       </button>
                       <button type="button" className="vr-studio__nudge-btn" onClick={() => applyQuickMood('night')}>
                         🌙 Cyber Night
@@ -2627,15 +2755,17 @@ export function VrCreatorStudio({
                     />
                   </div>
 
-                  {selectedObject.kind === 'text-banner' && (
+                  {(selectedObject.kind === 'text-banner' || selectedObject.kind === 'campus-gate') && (
                     <div className="vr-studio__field">
-                      <span className="vr-studio__field-row">3D Hologram Text</span>
+                      <span className="vr-studio__field-row">
+                        {selectedObject.kind === 'campus-gate' ? 'School Entrance Sign Text' : '3D Hologram Text'}
+                      </span>
                       <input
                         type="text"
                         className="vr-studio__input"
                         value={selectedObject.bannerText ?? ''}
                         onChange={(e) => updateSelected({ bannerText: e.target.value })}
-                        placeholder="STEAM-CCW VR"
+                        placeholder="STEAM-CCW CAMPUS"
                       />
                     </div>
                   )}
