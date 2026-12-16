@@ -757,3 +757,100 @@
   border-color: #f87171;
   color: #fee2e2;
 }
+
+/* Kid / Teen-Friendly Easy Mode UI */
+.vr-studio__play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: none;
+  border-radius: 11px;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #022c22;
+  background: linear-gradient(135deg, #34d399, #22d3ee);
+  box-shadow: 0 6px 18px rgba(52, 211, 153, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.vr-studio__play-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(52, 211, 153, 0.5);
+}
+
+.vr-studio__mission-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem 1rem;
+  background: linear-gradient(90deg, rgba(14, 116, 144, 0.25), rgba(37, 99, 235, 0.22));
+  border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+  font-size: 0.78rem;
+}
+
+.vr-studio__mission-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.vr-studio__mission-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.26rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+  font-weight: 600;
+  font-size: 0.74rem;
+}
+
+.vr-studio__mission-pill.is-done {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #a7f3d0;
+}
+
+.vr-studio__nudge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+}
+
+.vr-studio__nudge-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.44rem 0.3rem;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  color: #f1f5f9;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.vr-studio__nudge-btn:hover {
+  background: rgba(37, 99, 235, 0.35);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.vr-studio__nudge-btn:active {
+  transform: scale(0.96);
+}
+
+.vr-studio__mood-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.4rem;
+}
