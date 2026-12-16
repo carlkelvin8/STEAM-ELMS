@@ -48,7 +48,7 @@ export function KeyboardShortcutsModal() {
         open={open}
         onOpenChange={setOpen}
         title="Keyboard shortcuts"
-        description="Navigate Saint Francis LMS faster with workspace shortcuts."
+        description="Navigate STEAM-CCW faster with workspace shortcuts."
       >
         <div className="d-grid gap-2">
           {SHORTCUTS.map((item) => (

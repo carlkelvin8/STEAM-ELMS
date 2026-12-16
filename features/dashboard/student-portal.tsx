@@ -817,7 +817,7 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
             <div className="cert-printable rounded-4 border p-4 text-center bg-body position-relative">
               <div className="d-flex justify-content-between align-items-center mb-3">
                 <span className="small fw-bold text-uppercase text-primary" style={{ letterSpacing: '0.08em' }}>
-                  Saint Francis STEAM Academy
+                  STEAM-CCW Academy
                 </span>
                 <Badge variant="success">Verified Credential</Badge>
               </div>

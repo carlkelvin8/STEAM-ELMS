@@ -132,7 +132,7 @@ type NotificationItem = {
 const fallbackNotifications: NotificationItem[] = [
   {
     title: 'Workspace ready',
-    message: 'Your Saint Francis LMS workspace is synced with local SQLite.',
+    message: 'Your STEAM-CCW workspace is synced with local SQLite.',
     time: 'Just now',
     icon: Sparkles,
     color: 'teal'
@@ -520,7 +520,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
               <div className="ws-status-pill d-none d-xxl-inline-flex" title="Local SQLite workspace synced">
                 <span className="ws-status-dot" aria-hidden="true" />
-                <span>Saint Francis Academy</span>
+                <span>STEAM-CCW Academy</span>
               </div>
             </div>
 

@@ -785,7 +785,7 @@ export function AdminPortal({ section = 'all' }: { section?: AdminSection }) {
             <Input
               value={newInstitution.name}
               onChange={(e) => setNewInstitution({ ...newInstitution, name: e.target.value })}
-              placeholder="e.g. Saint Francis North Campus"
+              placeholder="e.g. STEAM-CCW North Campus"
             />
           </label>
           <label className="small text-muted">
