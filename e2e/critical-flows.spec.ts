@@ -137,7 +137,7 @@ test.describe('Auth & RBAC Guards', () => {
     await expect(page.getByRole('link', { name: /go home/i })).toBeVisible();
   });
 
-  test('renders live 3D model thumbnails in VR Studio asset browser', async ({ page }) => {
+  test('renders live 3D model thumbnails and auto-saves VR Studio edits across reloads', async ({ page }) => {
     await loginAs(page, 'admin@saintfrancis.edu', 'Password123!', /\/admin/);
     await page.goto('/admin/ar-labs');
     await expect(page.getByText('43 Assets')).toBeVisible();
@@ -148,6 +148,23 @@ test.describe('Auth & RBAC Guards', () => {
 
     const renderedCount = await page.locator('.vr-studio__asset-thumb-img').count();
     expect(renderedCount).toBeGreaterThanOrEqual(4);
+
+    // Edit world name and verify auto-save persists across full page reload
+    const worldTitleInput = page.getByLabel('VR World Name');
+    await expect(worldTitleInput).toBeVisible();
+    const customTitle = 'E2E Saved Campus World';
+
+    const saveResponsePromise = page.waitForResponse(
+      (res) => res.url().includes('/api/lms/vr-worlds') && res.request().method() === 'POST' && res.ok(),
+      { timeout: 15_000 }
+    );
+    await worldTitleInput.fill(customTitle);
+    await saveResponsePromise;
+
+    await expect(page.getByRole('button', { name: /saved/i })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByLabel('VR World Name')).toHaveValue(customTitle, { timeout: 15_000 });
   });
 });
 
