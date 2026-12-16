@@ -1,5 +1,9 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { buildCampusArchitectureModel, type CampusAssetKind } from '@/features/vr/campus-models';
 import { buildCustomPartMesh } from '@/features/vr/custom-model-builder';
+import { createArchMaterial } from '@/features/vr/pbr-textures';
 import {
   VR_ENVIRONMENTS,
   type VrEnvironmentId,
@@ -719,6 +723,60 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
       }
       break;
     }
+
+    case 'glb-model': {
+      if (obj.glbDataUrl) {
+        const loader = new GLTFLoader();
+        loader.load(
+          obj.glbDataUrl,
+          (gltf) => {
+            const loaded = gltf.scene;
+            const box = new THREE.Box3().setFromObject(loaded);
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const normScale = 3.2 / maxDim;
+            loaded.scale.setScalar(normScale);
+            box.setFromObject(loaded);
+            loaded.position.y -= box.min.y;
+            loaded.traverse((n) => {
+              if (n instanceof THREE.Mesh) {
+                n.castShadow = true;
+                n.receiveShadow = true;
+              }
+            });
+            group.add(loaded);
+          },
+          undefined,
+          () => {
+            // Fallback placeholder if invalid GLB
+            const fallback = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), mainMat);
+            fallback.position.y = 0.75;
+            group.add(fallback);
+          }
+        );
+      }
+      break;
+    }
+
+    case 'campus-building':
+    case 'glass-atrium':
+    case 'campus-pergola':
+    case 'campus-amphitheater':
+    case 'campus-gate':
+    case 'campus-fountain':
+    case 'sports-court':
+    case 'campus-tree':
+    case 'campus-bench':
+    case 'campus-lamp':
+    case 'solar-canopy':
+    case 'courtyard-plaza': {
+      const arch = buildCampusArchitectureModel(obj.kind as CampusAssetKind, {
+        accentHex: obj.color,
+        labelText: obj.bannerText || obj.name
+      });
+      group.add(arch);
+      break;
+    }
   }
 
   // Optional dynamic local PointLight emitter for glowing objects
@@ -739,7 +797,27 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
   return group;
 }
 
-export function buildSkyDome(envId: VrEnvironmentId): THREE.Mesh {
+export function buildSkyDome(envId: VrEnvironmentId, lighting?: VrWorldLighting): THREE.Object3D {
+  // Real physically-based Rayleigh/Mie atmospheric Sky shader for photorealistic Australian Campus environments!
+  if (envId === 'aus-campus' || envId === 'aus-sunset') {
+    const sky = new Sky();
+    sky.scale.setScalar(300);
+    const uniforms = sky.material.uniforms;
+    const isSunset = envId === 'aus-sunset';
+    uniforms['turbidity'].value = isSunset ? 8.5 : 3.2;
+    uniforms['rayleigh'].value = isSunset ? 3.2 : 1.45;
+    uniforms['mieCoefficient'].value = isSunset ? 0.008 : 0.004;
+    uniforms['mieDirectionalG'].value = 0.82;
+
+    const elev = lighting?.sunElevation ?? (isSunset ? 10 : 42);
+    const azim = lighting?.sunAzimuth ?? 52;
+    const phi = THREE.MathUtils.degToRad(90 - (isSunset ? Math.min(elev, 16) : elev));
+    const theta = THREE.MathUtils.degToRad(azim);
+    const sunVec = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
+    uniforms['sunPosition'].value.copy(sunVec);
+    return sky;
+  }
+
   const preset = VR_ENVIRONMENTS[envId];
   const geo = new THREE.SphereGeometry(135, 32, 24);
   const mat = new THREE.ShaderMaterial({
@@ -808,11 +886,14 @@ export function buildEnvironmentGround(
     groundGeo.computeVertexNormals();
   }
 
-  const groundMat = new THREE.MeshStandardMaterial({
-    color: preset.groundColor,
-    roughness: envId === 'cyber-neon' || envId === 'holo-lab' ? 0.28 : 0.86,
-    metalness: envId === 'cyber-neon' || envId === 'volcanic-forge' ? 0.45 : 0.1
-  });
+  const groundMat =
+    envId === 'aus-campus' || envId === 'aus-sunset'
+      ? createArchMaterial('grass', { repeatX: 28, repeatY: 28 })
+      : new THREE.MeshStandardMaterial({
+          color: preset.groundColor,
+          roughness: envId === 'cyber-neon' || envId === 'holo-lab' ? 0.28 : 0.86,
+          metalness: envId === 'cyber-neon' || envId === 'volcanic-forge' ? 0.45 : 0.1
+        });
 
   const groundMesh = new THREE.Mesh(groundGeo, groundMat);
   groundMesh.receiveShadow = true;
