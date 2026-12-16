@@ -4,6 +4,7 @@ import {
   type VrEnvironmentId,
   type VrMaterialStyle,
   type VrSceneObject,
+  type VrWeatherMode,
   type VrWorldLighting
 } from '@/features/vr/vr-types';
 
@@ -18,8 +19,8 @@ export function createVrMaterial(
     case 'metallic':
       return new THREE.MeshStandardMaterial({
         color,
-        metalness: 0.88,
-        roughness: 0.18,
+        metalness: 0.9,
+        roughness: 0.16,
         emissive: color,
         emissiveIntensity: Math.max(0.08, emissiveIntensity * 0.25)
       });
@@ -27,17 +28,17 @@ export function createVrMaterial(
       return new THREE.MeshStandardMaterial({
         color,
         metalness: 0.2,
-        roughness: 0.2,
+        roughness: 0.18,
         emissive: color,
-        emissiveIntensity: Math.max(0.65, emissiveIntensity)
+        emissiveIntensity: Math.max(0.75, emissiveIntensity)
       });
     case 'hologram':
       return new THREE.MeshStandardMaterial({
         color,
         emissive: color,
-        emissiveIntensity: Math.max(0.9, emissiveIntensity),
+        emissiveIntensity: Math.max(1.0, emissiveIntensity),
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.58,
         wireframe: true
       });
     case 'glass':
@@ -64,7 +65,7 @@ export function createVrMaterial(
   }
 }
 
-function createAccentGlowMaterial(colorHex: string, intensity = 1.6): THREE.MeshStandardMaterial {
+function createAccentGlowMaterial(colorHex: string, intensity = 1.7): THREE.MeshStandardMaterial {
   const color = new THREE.Color(colorHex);
   return new THREE.MeshStandardMaterial({
     color,
@@ -73,6 +74,45 @@ function createAccentGlowMaterial(colorHex: string, intensity = 1.6): THREE.Mesh
     roughness: 0.2,
     metalness: 0.2
   });
+}
+
+function createHoloBannerTexture(text: string, colorHex: string): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Translucent dark cyber frame
+  ctx.fillStyle = 'rgba(4, 10, 24, 0.82)';
+  ctx.strokeStyle = colorHex;
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.roundRect(16, 16, canvas.width - 32, canvas.height - 32, 28);
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle scanlines
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+  for (let y = 24; y < canvas.height - 24; y += 12) {
+    ctx.fillRect(24, y, canvas.width - 48, 3);
+  }
+
+  // Glowing text
+  ctx.font = '800 72px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = colorHex;
+  ctx.shadowBlur = 24;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText((text || 'STEAM-CCW VR').slice(0, 24), canvas.width / 2, canvas.height / 2);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
 }
 
 export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
@@ -90,10 +130,10 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
   const mainMat = createVrMaterial(obj.color, obj.material, obj.emissiveIntensity);
   const darkMetal = new THREE.MeshStandardMaterial({
     color: '#0f172a',
-    metalness: 0.85,
-    roughness: 0.25
+    metalness: 0.88,
+    roughness: 0.22
   });
-  const glowMat = createAccentGlowMaterial(obj.color, Math.max(1.2, obj.emissiveIntensity));
+  const glowMat = createAccentGlowMaterial(obj.color, Math.max(1.3, obj.emissiveIntensity));
 
   switch (obj.kind) {
     case 'cube': {
@@ -156,6 +196,48 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
       break;
     }
 
+    case 'staircase': {
+      for (let i = 0; i < 6; i++) {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.28, 0.55), darkMetal);
+        step.position.set(0, 0.14 + i * 0.36, -i * 0.52);
+        step.castShadow = true;
+        step.receiveShadow = true;
+        group.add(step);
+
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.05, 0.05), glowMat);
+        strip.position.set(0, 0.28 + i * 0.36, -i * 0.52 + 0.26);
+        group.add(strip);
+      }
+      break;
+    }
+
+    case 'laser-bridge': {
+      const deck = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 0.12, 6.4),
+        new THREE.MeshPhysicalMaterial({
+          color: obj.color,
+          emissive: obj.color,
+          emissiveIntensity: Math.max(0.8, obj.emissiveIntensity * 0.7),
+          transparent: true,
+          opacity: 0.45,
+          roughness: 0.1
+        })
+      );
+      deck.receiveShadow = true;
+      group.add(deck);
+
+      [-1.08, 1.08].forEach((rx) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 6.45), glowMat);
+        rail.position.set(rx, 0.06, 0);
+        group.add(rail);
+
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 6.45), glowMat);
+        topBeam.position.set(rx, 0.85, 0);
+        group.add(topBeam);
+      });
+      break;
+    }
+
     case 'torus-portal': {
       const outer = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.24, 20, 48), darkMetal);
       outer.castShadow = true;
@@ -169,11 +251,11 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
         new THREE.MeshBasicMaterial({
           color: obj.color,
           transparent: true,
-          opacity: 0.24,
+          opacity: 0.26,
           side: THREE.DoubleSide
         })
       );
-      vortex.userData.subSpin = 1.4;
+      vortex.userData.subSpin = 1.6;
       group.add(vortex);
       break;
     }
@@ -194,7 +276,6 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
           opacity: 0.35
         })
       );
-      // Clip bottom half visually by scaling/offsetting or keep geodesic ring
       frame.scale.set(1, 0.52, 1);
       frame.position.y = 1.18;
       group.add(frame);
@@ -247,14 +328,14 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
       ringTilts.forEach(([rx, ry, rz], idx) => {
         const orbitHolder = new THREE.Group();
         orbitHolder.rotation.set(rx, ry, rz);
-        orbitHolder.userData.subSpin = 1.1 + idx * 0.35;
+        orbitHolder.userData.subSpin = 1.15 + idx * 0.38;
 
         const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.035, 12, 64), mainMat);
         orbitHolder.add(ring);
 
         const electron = new THREE.Mesh(
           new THREE.SphereGeometry(0.14, 16, 16),
-          createAccentGlowMaterial('#ffffff', 2.2)
+          createAccentGlowMaterial('#ffffff', 2.4)
         );
         electron.position.set(1.55, 0, 0);
         orbitHolder.add(electron);
@@ -264,7 +345,7 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
     }
 
     case 'dna-helix': {
-      const secondaryMat = createAccentGlowMaterial('#38bdf8', Math.max(1.1, obj.emissiveIntensity));
+      const secondaryMat = createAccentGlowMaterial('#38bdf8', Math.max(1.2, obj.emissiveIntensity));
       const rungMat = new THREE.MeshStandardMaterial({
         color: '#e2e8f0',
         emissive: obj.color,
@@ -278,15 +359,13 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
         const r = 0.72;
         const x1 = Math.cos(t) * r;
         const z1 = Math.sin(t) * r;
-        const x2 = -x1;
-        const z2 = -z1;
 
         const nodeA = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 14), mainMat);
         nodeA.position.set(x1, y, z1);
         group.add(nodeA);
 
         const nodeB = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 14), secondaryMat);
-        nodeB.position.set(x2, y, z2);
+        nodeB.position.set(-x1, y, -z1);
         group.add(nodeB);
 
         const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, r * 2, 8), rungMat);
@@ -295,6 +374,178 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
         rung.rotation.y = -t;
         group.add(rung);
       }
+      break;
+    }
+
+    case 'solar-orrery': {
+      const sun = new THREE.Mesh(
+        new THREE.SphereGeometry(0.58, 24, 24),
+        createAccentGlowMaterial('#f59e0b', 2.4)
+      );
+      group.add(sun);
+
+      const planets: Array<[number, number, string, number]> = [
+        [1.1, 0.14, '#38bdf8', 2.2],
+        [1.65, 0.19, '#10b981', 1.45],
+        [2.25, 0.24, '#ec4899', 0.95]
+      ];
+      planets.forEach(([radius, pSize, pColor, speed]) => {
+        const track = new THREE.Mesh(
+          new THREE.TorusGeometry(radius, 0.02, 8, 56),
+          new THREE.MeshBasicMaterial({ color: obj.color, transparent: true, opacity: 0.45 })
+        );
+        track.rotation.x = Math.PI / 2;
+        group.add(track);
+
+        const holder = new THREE.Group();
+        holder.userData.subSpin = speed;
+        const planet = new THREE.Mesh(
+          new THREE.SphereGeometry(pSize, 18, 18),
+          createAccentGlowMaterial(pColor, 1.3)
+        );
+        planet.position.set(radius, 0, 0);
+        holder.add(planet);
+        group.add(holder);
+      });
+      break;
+    }
+
+    case 'robot-arm': {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.95, 0.45, 10), darkMetal);
+      base.position.y = 0.22;
+      base.castShadow = true;
+      group.add(base);
+
+      const turret = new THREE.Group();
+      turret.position.y = 0.45;
+      turret.userData.subSpin = 0.65;
+
+      const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.65, 0.32), mainMat);
+      lowerArm.position.set(0, 0.82, 0);
+      lowerArm.rotation.z = -0.22;
+      lowerArm.castShadow = true;
+      turret.add(lowerArm);
+
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), glowMat);
+      elbow.position.set(0.2, 1.62, 0);
+      turret.add(elbow);
+
+      const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.45, 0.24), mainMat);
+      upperArm.position.set(0.7, 2.05, 0);
+      upperArm.rotation.z = -1.05;
+      turret.add(upperArm);
+
+      const claw = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 10, 20, Math.PI * 1.4), glowMat);
+      claw.position.set(1.35, 2.38, 0);
+      claw.rotation.z = -0.4;
+      turret.add(claw);
+
+      group.add(turret);
+      break;
+    }
+
+    case 'rocket-ship': {
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 2.5, 20), mainMat);
+      hull.castShadow = true;
+      group.add(hull);
+
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.05, 20), glowMat);
+      nose.position.y = 1.77;
+      group.add(nose);
+
+      const windowMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 16, 16),
+        createAccentGlowMaterial('#38bdf8', 2.0)
+      );
+      windowMesh.position.set(0, 0.45, 0.42);
+      group.add(windowMesh);
+
+      for (let i = 0; i < 4; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.55), darkMetal);
+        const a = (i / 4) * Math.PI * 2;
+        fin.position.set(Math.sin(a) * 0.62, -0.95, Math.cos(a) * 0.62);
+        fin.rotation.y = a;
+        group.add(fin);
+      }
+
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.38, 1.15, 16),
+        createAccentGlowMaterial('#f97316', 2.6)
+      );
+      flame.rotation.x = Math.PI;
+      flame.position.y = -1.78;
+      group.add(flame);
+      break;
+    }
+
+    case 'wind-turbine': {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 4.4, 12), mainMat);
+      pole.position.y = 2.2;
+      pole.castShadow = true;
+      group.add(pole);
+
+      const nacelle = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.72), darkMetal);
+      nacelle.position.set(0, 4.45, 0);
+      group.add(nacelle);
+
+      const hub = new THREE.Group();
+      hub.position.set(0, 4.45, 0.42);
+      hub.userData.subSpinZ = 2.6;
+
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14), glowMat);
+      hub.add(cap);
+
+      for (let i = 0; i < 3; i++) {
+        const bladeHolder = new THREE.Group();
+        bladeHolder.rotation.z = (i / 3) * Math.PI * 2;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.75, 0.04), mainMat);
+        blade.position.y = 0.92;
+        bladeHolder.add(blade);
+        hub.add(bladeHolder);
+      }
+      group.add(hub);
+      break;
+    }
+
+    case 'tesla-coil': {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.5, 8), darkMetal);
+      base.position.y = 0.25;
+      group.add(base);
+
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 3.2, 14), darkMetal);
+      core.position.y = 2.0;
+      core.castShadow = true;
+      group.add(core);
+
+      for (let i = 0; i < 6; i++) {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.45 - i * 0.02, 0.045, 10, 24), glowMat);
+        coil.rotation.x = Math.PI / 2;
+        coil.position.y = 0.9 + i * 0.42;
+        group.add(coil);
+      }
+
+      const toroid = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.16, 16, 36), mainMat);
+      toroid.rotation.x = Math.PI / 2;
+      toroid.position.y = 3.72;
+      group.add(toroid);
+
+      const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), glowMat);
+      spark.position.y = 4.25;
+      spark.userData.subSpin = 3.2;
+      group.add(spark);
+      break;
+    }
+
+    case 'text-banner': {
+      const tex = createHoloBannerTexture(obj.bannerText || obj.name, obj.color);
+      const planeMat = new THREE.MeshBasicMaterial({
+        map: tex ?? undefined,
+        color: tex ? '#ffffff' : obj.color,
+        transparent: true,
+        side: THREE.DoubleSide
+      });
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), planeMat);
+      group.add(sign);
       break;
     }
 
@@ -461,6 +712,13 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
     }
   }
 
+  // Optional dynamic local PointLight emitter for glowing objects
+  if (obj.castLight) {
+    const light = new THREE.PointLight(obj.color, 2.6, 16, 1.6);
+    light.position.set(0, 0.5, 0);
+    group.add(light);
+  }
+
   group.position.set(obj.position[0], obj.position[1], obj.position[2]);
   group.rotation.set(
     THREE.MathUtils.degToRad(obj.rotation[0]),
@@ -474,7 +732,7 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
 
 export function buildSkyDome(envId: VrEnvironmentId): THREE.Mesh {
   const preset = VR_ENVIRONMENTS[envId];
-  const geo = new THREE.SphereGeometry(120, 32, 24);
+  const geo = new THREE.SphereGeometry(135, 32, 24);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -498,9 +756,9 @@ export function buildSkyDome(envId: VrEnvironmentId): THREE.Mesh {
       varying vec3 vWorldPos;
       void main() {
         float h = normalize(vWorldPos).y;
-        float t = clamp(pow(max(h, 0.0), 0.65), 0.0, 1.0);
+        float t = clamp(pow(max(h, 0.0), 0.62), 0.0, 1.0);
         vec3 col = mix(bottomColor, topColor, t);
-        float horizonGlow = exp(-abs(h) * 8.0) * 0.22;
+        float horizonGlow = exp(-abs(h) * 7.5) * 0.28;
         col += accentColor * horizonGlow;
         gl_FragColor = vec4(col, 1.0);
       }
@@ -516,21 +774,26 @@ export function buildEnvironmentGround(
   const preset = VR_ENVIRONMENTS[envId];
   const group = new THREE.Group();
 
-  const groundGeo = new THREE.PlaneGeometry(160, 160, 48, 48);
+  const groundGeo = new THREE.PlaneGeometry(170, 170, 52, 52);
   groundGeo.rotateX(-Math.PI / 2);
 
-  // Add subtle procedural terrain undulations for natural environments
-  if (envId === 'mars-outpost' || envId === 'alpine-aurora' || envId === 'ocean-abyss') {
+  if (
+    envId === 'mars-outpost' ||
+    envId === 'alpine-aurora' ||
+    envId === 'ocean-abyss' ||
+    envId === 'volcanic-forge' ||
+    envId === 'cyber-temple'
+  ) {
     const pos = groundGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const dist = Math.hypot(x, z);
-      // Keep central building plaza flat (radius < 12)
-      const mask = THREE.MathUtils.smoothstep(dist, 11, 28);
+      const mask = THREE.MathUtils.smoothstep(dist, 12, 30);
+      const amp = envId === 'volcanic-forge' || envId === 'alpine-aurora' ? 4.4 : 3.2;
       const wave =
-        Math.sin(x * 0.09) * Math.cos(z * 0.09) * 3.2 +
-        Math.sin(x * 0.22 + z * 0.17) * 1.1;
+        Math.sin(x * 0.085) * Math.cos(z * 0.085) * amp +
+        Math.sin(x * 0.21 + z * 0.16) * 1.15;
       pos.setY(i, wave * mask);
     }
     groundGeo.computeVertexNormals();
@@ -538,8 +801,8 @@ export function buildEnvironmentGround(
 
   const groundMat = new THREE.MeshStandardMaterial({
     color: preset.groundColor,
-    roughness: envId === 'cyber-neon' || envId === 'holo-lab' ? 0.32 : 0.88,
-    metalness: envId === 'cyber-neon' ? 0.45 : 0.08
+    roughness: envId === 'cyber-neon' || envId === 'holo-lab' ? 0.28 : 0.86,
+    metalness: envId === 'cyber-neon' || envId === 'volcanic-forge' ? 0.45 : 0.1
   });
 
   const groundMesh = new THREE.Mesh(groundGeo, groundMat);
@@ -548,11 +811,11 @@ export function buildEnvironmentGround(
   group.add(groundMesh);
 
   if (lighting.showGrid) {
-    const grid = new THREE.GridHelper(120, 60, preset.accentColor, preset.gridColor);
+    const grid = new THREE.GridHelper(130, 65, preset.accentColor, preset.gridColor);
     grid.position.y = 0.02;
     const gridMat = grid.material as THREE.Material;
     gridMat.transparent = true;
-    gridMat.opacity = envId === 'holo-lab' ? 0.22 : 0.38;
+    gridMat.opacity = envId === 'holo-lab' ? 0.22 : 0.4;
     group.add(grid);
   }
 
@@ -561,45 +824,67 @@ export function buildEnvironmentGround(
 
 export function buildAtmosphereParticles(
   envId: VrEnvironmentId,
-  count: number
+  count: number,
+  weather: VrWeatherMode
 ): THREE.Points {
   const preset = VR_ENVIRONMENTS[envId];
-  const safeCount = Math.max(50, Math.min(2000, Math.floor(count)));
+  const safeCount = Math.max(80, Math.min(2000, Math.floor(count)));
   const positions = new Float32Array(safeCount * 3);
 
   for (let i = 0; i < safeCount; i++) {
-    const radius = 6 + Math.random() * 68;
+    const radius = 3 + Math.random() * 68;
     const theta = Math.random() * Math.PI * 2;
     positions[i * 3] = Math.cos(theta) * radius;
-    positions[i * 3 + 1] = 0.5 + Math.random() * (envId === 'deep-space' ? 42 : 24);
+    positions[i * 3 + 1] = 0.5 + Math.random() * (envId === 'deep-space' ? 45 : 28);
     positions[i * 3 + 2] = Math.sin(theta) * radius;
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
+  const color =
+    weather === 'snowstorm'
+      ? '#f8fafc'
+      : weather === 'embers'
+        ? '#fb923c'
+        : weather === 'neon-rain'
+          ? '#22d3ee'
+          : weather === 'meteors'
+            ? '#c7d2fe'
+            : preset.particleColor;
+
+  const size =
+    weather === 'snowstorm'
+      ? 0.24
+      : weather === 'embers'
+        ? 0.22
+        : weather === 'meteors'
+          ? 0.34
+          : 0.2;
+
   const mat = new THREE.PointsMaterial({
-    color: preset.particleColor,
-    size: envId === 'deep-space' ? 0.28 : 0.2,
+    color,
+    size,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.84,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
 
   const points = new THREE.Points(geo, mat);
   points.name = '__particles__';
+  points.userData = { weather };
   return points;
 }
 
 export function buildSelectionRing(): THREE.Mesh {
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(1.35, 1.55, 40),
+    new THREE.RingGeometry(1.35, 1.56, 44),
     new THREE.MeshBasicMaterial({
       color: '#00f0ff',
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.9
+      opacity: 0.92
     })
   );
   ring.rotation.x = -Math.PI / 2;
@@ -607,12 +892,35 @@ export function buildSelectionRing(): THREE.Mesh {
   return ring;
 }
 
+export function buildShockwaveRing(colorHex: string): THREE.Mesh {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.4, 0.72, 40),
+    new THREE.MeshBasicMaterial({
+      color: colorHex,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.95
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  return ring;
+}
+
 export function disposeObject3D(root: THREE.Object3D) {
   root.traverse((node) => {
-    if (node instanceof THREE.Mesh || node instanceof THREE.LineSegments || node instanceof THREE.Points) {
+    if (
+      node instanceof THREE.Mesh ||
+      node instanceof THREE.LineSegments ||
+      node instanceof THREE.Points
+    ) {
       node.geometry?.dispose();
       const mats = Array.isArray(node.material) ? node.material : [node.material];
-      mats.forEach((m) => m?.dispose());
+      mats.forEach((m) => {
+        if (m && 'map' in m && m.map instanceof THREE.Texture) {
+          m.map.dispose();
+        }
+        m?.dispose();
+      });
     }
   });
 }
