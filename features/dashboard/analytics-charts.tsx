@@ -5,8 +5,8 @@ import {
   Area,
   Bar,
   CartesianGrid,
+  Cell,
   ComposedChart,
-  Line,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -185,10 +185,10 @@ function CourseMasteryChart({ courses }: { courses: StudentCourseSummary[] }) {
 }
 
 /**
- * Real Recharts ComposedChart (Combo Bars + Trend / Area) with mouse-tracking tooltips & KPI strip.
+ * Clean Recharts Study Velocity chart (Bars / Area) with peak highlighting, subtle average benchmark & unified KPI strip.
  */
 function StudyVelocityChart({ points }: { points: LearningHistoryPoint[] }) {
-  const [chartType, setChartType] = useState<'combo' | 'area'>('combo');
+  const [chartType, setChartType] = useState<'bars' | 'area'>('bars');
 
   const data = useMemo(() => {
     const raw = points.length > 0 ? points : [{ label: 'Current', value: 0 }];
@@ -212,21 +212,22 @@ function StudyVelocityChart({ points }: { points: LearningHistoryPoint[] }) {
 
   return (
     <div className="d-flex flex-column gap-3" style={{ userSelect: 'none' }}>
-      {/* Editorial KPI Header + View Switch */}
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 border-bottom">
+      {/* Editorial KPI Header + Subtle Segmented Switch */}
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 border-bottom">
         <div className="d-flex align-items-baseline gap-2">
-          <span className="fw-bold tabular" style={{ fontSize: '2rem', lineHeight: 1 }}>
+          <span className="fw-bold text-strong tabular" style={{ fontSize: '2rem', lineHeight: 1 }}>
             {totalHours}h
           </span>
           <span className="small text-muted">logged</span>
           {deltaPct !== 0 && (
             <span
-              className="badge rounded-pill d-inline-flex align-items-center gap-1"
+              className="rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1"
               style={{
-                background: deltaPct > 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(244, 63, 94, 0.14)',
-                color: deltaPct > 0 ? '#059669' : '#e11d48',
-                fontWeight: 700,
-                fontSize: '0.7rem'
+                background: deltaPct > 0 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(244, 63, 94, 0.12)',
+                color: deltaPct > 0 ? '#059669' : '#dc2626',
+                fontWeight: 600,
+                fontSize: '0.72rem',
+                lineHeight: 1
               }}
             >
               <ArrowUpRight size={11} /> {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`}
@@ -234,19 +235,27 @@ function StudyVelocityChart({ points }: { points: LearningHistoryPoint[] }) {
           )}
         </div>
 
-        <div className="btn-group btn-group-sm" role="group" aria-label="Chart style">
+        <div
+          className="d-inline-flex p-1 rounded-pill bg-body-tertiary border"
+          role="group"
+          aria-label="Chart style"
+        >
           <button
             type="button"
-            className={`btn ${chartType === 'combo' ? 'btn-primary' : 'btn-outline-secondary'}`}
-            style={{ fontSize: '0.72rem', padding: '0.22rem 0.65rem' }}
-            onClick={() => setChartType('combo')}
+            className={`btn btn-sm rounded-pill border-0 px-3 py-1 fw-semibold ${
+              chartType === 'bars' ? 'bg-body text-strong shadow-sm' : 'bg-transparent text-muted'
+            }`}
+            style={{ fontSize: '0.73rem', lineHeight: 1.25 }}
+            onClick={() => setChartType('bars')}
           >
-            Combo
+            Bars
           </button>
           <button
             type="button"
-            className={`btn ${chartType === 'area' ? 'btn-primary' : 'btn-outline-secondary'}`}
-            style={{ fontSize: '0.72rem', padding: '0.22rem 0.65rem' }}
+            className={`btn btn-sm rounded-pill border-0 px-3 py-1 fw-semibold ${
+              chartType === 'area' ? 'bg-body text-strong shadow-sm' : 'bg-transparent text-muted'
+            }`}
+            style={{ fontSize: '0.73rem', lineHeight: 1.25 }}
             onClick={() => setChartType('area')}
           >
             Area
@@ -254,28 +263,28 @@ function StudyVelocityChart({ points }: { points: LearningHistoryPoint[] }) {
         </div>
       </div>
 
-      {/* Real Full-Width Responsive Recharts Canvas */}
-      <div style={{ width: '100%', height: 215 }}>
+      {/* Full-Width Responsive Recharts Canvas */}
+      <div style={{ width: '100%', height: 220 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 10, right: 12, left: -18, bottom: 2 }}>
+          <ComposedChart
+            data={data}
+            barCategoryGap="6%"
+            margin={{ top: 12, right: 12, left: -18, bottom: 2 }}
+          >
             <defs>
-              <linearGradient id="rechartsBarGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2563eb" stopOpacity={0.95} />
-                <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.78} />
-              </linearGradient>
               <linearGradient id="rechartsAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0ea5e9" stopOpacity={0.34} />
-                <stop offset="100%" stopColor="#2563eb" stopOpacity={0.02} />
+                <stop offset="0%" stopColor="#2563eb" stopOpacity={0.22} />
+                <stop offset="100%" stopColor="#2563eb" stopOpacity={0.01} />
               </linearGradient>
             </defs>
 
-            <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--border)" />
+            <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--border)" strokeOpacity={0.65} />
             <XAxis
               dataKey="name"
               axisLine={false}
               tickLine={false}
-              tick={{ fill: 'var(--muted)', fontSize: 11, fontWeight: 500 }}
-              dy={6}
+              tick={{ fill: 'var(--muted)', fontSize: 11.5, fontWeight: 500 }}
+              dy={8}
             />
             <YAxis
               axisLine={false}
@@ -286,80 +295,68 @@ function StudyVelocityChart({ points }: { points: LearningHistoryPoint[] }) {
             />
             <Tooltip
               content={<VelocityTooltip />}
-              cursor={{ fill: 'rgba(37, 99, 235, 0.06)', stroke: '#38bdf8', strokeDasharray: '3 3' }}
+              cursor={{ fill: 'rgba(37, 99, 235, 0.05)', stroke: 'rgba(37, 99, 235, 0.25)', strokeDasharray: '3 3' }}
             />
             <ReferenceLine
               y={avgHours}
-              stroke="#14b8a6"
-              strokeDasharray="5 4"
-              strokeWidth={1.5}
+              stroke="#94a3b8"
+              strokeDasharray="4 4"
+              strokeWidth={1.25}
               label={{
                 value: `Avg ${avgHours.toFixed(1)}h`,
                 position: 'insideTopRight',
-                fill: '#0d9488',
+                fill: '#64748b',
                 fontSize: 10.5,
-                fontWeight: 700
+                fontWeight: 600
               }}
             />
 
-            {chartType === 'combo' ? (
-              <>
-                <Bar
-                  dataKey="hours"
-                  barSize={34}
-                  radius={[8, 8, 3, 3]}
-                  fill="url(#rechartsBarGrad)"
-                  animationDuration={550}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="hours"
-                  stroke="#0f172a"
-                  strokeOpacity={0.28}
-                  strokeWidth={2}
-                  dot={{ r: 4, fill: '#ffffff', stroke: '#06b6d4', strokeWidth: 2.5 }}
-                  activeDot={{ r: 6, fill: '#06b6d4', stroke: '#ffffff', strokeWidth: 2 }}
-                  animationDuration={650}
-                />
-              </>
+            {chartType === 'bars' ? (
+              <Bar dataKey="hours" radius={[10, 10, 3, 3]} animationDuration={500}>
+                {data.map((entry, idx) => {
+                  const isHighlighted = idx === data.length - 1 || entry.hours === peakPoint.hours;
+                  return (
+                    <Cell
+                      key={entry.name}
+                      fill={isHighlighted ? '#2563eb' : 'rgba(37, 99, 235, 0.24)'}
+                    />
+                  );
+                })}
+              </Bar>
             ) : (
               <Area
                 type="monotone"
                 dataKey="hours"
-                stroke="#0ea5e9"
-                strokeWidth={2.8}
+                stroke="#2563eb"
+                strokeWidth={2.4}
                 fill="url(#rechartsAreaGrad)"
-                dot={{ r: 4.5, fill: '#ffffff', stroke: '#2563eb', strokeWidth: 2.5 }}
-                activeDot={{ r: 6.5, fill: '#06b6d4', stroke: '#ffffff', strokeWidth: 2 }}
-                animationDuration={600}
+                dot={{ r: 4, fill: '#ffffff', stroke: '#2563eb', strokeWidth: 2.2 }}
+                activeDot={{ r: 6, fill: '#2563eb', stroke: '#ffffff', strokeWidth: 2 }}
+                animationDuration={550}
               />
             )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
 
-      {/* Crisp 3-Stat Footer Strip */}
-      <div className="row g-2 pt-1">
-        <div className="col-4">
-          <div className="rounded-3 border px-2 py-2 text-center">
-            <div className="text-muted" style={{ fontSize: '0.68rem' }}>Peak Week</div>
-            <div className="fw-bold small tabular text-strong">
-              {peakPoint.hours}h <span className="text-muted fw-normal">({peakPoint.name})</span>
-            </div>
+      {/* Unified Subtle Footer Strip */}
+      <div className="rounded-3 bg-body-tertiary border px-3 py-2 d-flex align-items-center justify-content-between text-center">
+        <div className="flex-grow-1 px-2">
+          <div className="text-muted" style={{ fontSize: '0.7rem', fontWeight: 500 }}>Peak Week</div>
+          <div className="fw-bold small tabular text-strong mt-1">
+            {peakPoint.hours}h <span className="text-muted fw-normal">({peakPoint.name})</span>
           </div>
         </div>
-        <div className="col-4">
-          <div className="rounded-3 border px-2 py-2 text-center">
-            <div className="text-muted" style={{ fontSize: '0.68rem' }}>Weekly Avg</div>
-            <div className="fw-bold small tabular text-primary">{avgHours.toFixed(1)} hrs</div>
-          </div>
+        <div className="vr opacity-25 my-1" />
+        <div className="flex-grow-1 px-2">
+          <div className="text-muted" style={{ fontSize: '0.7rem', fontWeight: 500 }}>Weekly Avg</div>
+          <div className="fw-bold small tabular text-strong mt-1">{avgHours.toFixed(1)} hrs</div>
         </div>
-        <div className="col-4">
-          <div className="rounded-3 border px-2 py-2 text-center">
-            <div className="text-muted" style={{ fontSize: '0.68rem' }}>10h Goal</div>
-            <div className="fw-bold small tabular text-success">
-              {Math.min(100, Math.round((lastVal / 10) * 100))}%
-            </div>
+        <div className="vr opacity-25 my-1" />
+        <div className="flex-grow-1 px-2">
+          <div className="text-muted" style={{ fontSize: '0.7rem', fontWeight: 500 }}>10h Goal</div>
+          <div className="fw-bold small tabular text-success mt-1">
+            {Math.min(100, Math.round((lastVal / 10) * 100))}%
           </div>
         </div>
       </div>
