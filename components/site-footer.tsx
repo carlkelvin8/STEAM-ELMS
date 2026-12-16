@@ -54,7 +54,7 @@ const FOOTER_COLUMNS: FooterColumn[] = [
   {
     title: 'STEAM Labs',
     links: [
-      { href: '/dashboard/ar-labs', label: '3D AR Labs', badge: 'Live' },
+      { href: '/dashboard/ar-labs', label: 'AR / VR Studio', badge: 'MAX' },
       { href: '/dashboard/lessons', label: 'Interactive Lessons' },
       { href: '/dashboard/assessments', label: 'Assessments' },
       { href: '/dashboard/certificates', label: 'Certificates' },
@@ -104,9 +104,9 @@ const ROLE_LAUNCHERS = [
 const CAMPUS_UPDATES: CampusUpdate[] = [
   {
     id: 'ar-engine',
-    tag: 'STEAM 3D',
-    title: 'WebXR & 3D AR Lab Engine v2.4 active across all cohorts',
-    detail: 'Explore interactive molecular, robotics, and physics simulations directly in browser.',
+    tag: 'VR Studio MAX',
+    title: '43-Asset 3D Campus VR Studio with Live Thumbnails & Cloud Auto-Save',
+    detail: 'Build, walk through, and publish interactive 3D VR worlds and AR labs directly in the browser.',
     href: '/dashboard/ar-labs',
   },
   {
