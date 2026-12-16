@@ -10,6 +10,7 @@ import {
   CameraOff,
   Copy,
   Download,
+  Eye,
   FlipHorizontal2,
   FolderOpen,
   Glasses,
@@ -39,7 +40,13 @@ import {
 } from '@/features/vr/custom-model-types';
 import { disposeObject3D } from '@/features/vr/vr-scene-builder';
 import type { VrGizmoMode, VrMaterialStyle } from '@/features/vr/vr-types';
+import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import '@/features/vr/vr-studio.css';
+
+function getModelDraftKey(userId?: string | null): string {
+  const safeId = userId?.replace(/[^a-zA-Z0-9_-]/g, '');
+  return safeId ? `steam-ccw-3d-maker-draft-v1:${safeId}` : 'steam-ccw-3d-maker-draft-v1:guest';
+}
 
 const SWATCHES = [
   '#00f0ff',
@@ -69,6 +76,12 @@ export function ModelMakerStudio({
 }: {
   onSendToVr?: (model: Custom3DModel) => void;
 }) {
+  const { session } = useSupabaseAuth();
+  const activeUserIdRef = useRef<string | null>(session?.user?.id ?? null);
+  if (session?.user?.id) {
+    activeUserIdRef.current = session.user.id;
+  }
+
   const [model, setModel] = useState<Custom3DModel>(() => cloneModel(MODEL_BLUEPRINTS[0]));
   const [history, setHistory] = useState<Custom3DModel[]>([]);
   const [savedModels, setSavedModels] = useState<Custom3DModel[]>([]);
@@ -84,6 +97,13 @@ export function ModelMakerStudio({
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [arError, setArError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [webglLost, setWebglLost] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const hydratedRef = useRef(false);
+  const lastDraftSigRef = useRef('');
+  const pendingDraftFlushRef = useRef(false);
+  const latestModelRef = useRef<Custom3DModel>(model);
+  latestModelRef.current = model;
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -110,6 +130,12 @@ export function ModelMakerStudio({
     distance: 6.8,
     target: new THREE.Vector3(0, 1.35, 0)
   });
+  const orbitGoalRef = useRef<{
+    yaw?: number;
+    pitch?: number;
+    distance?: number;
+    target?: THREE.Vector3;
+  } | null>(null);
 
   const dragRef = useRef({ active: false, moved: false, lastX: 0, lastY: 0 });
 
@@ -122,12 +148,34 @@ export function ModelMakerStudio({
   }, [toast]);
 
   useEffect(() => {
+    let active = true;
+    const userId = session?.user?.id ?? null;
+    activeUserIdRef.current = userId;
+
+    // Restore per-user active 3D model draft
+    try {
+      const rawDraft = localStorage.getItem(getModelDraftKey(userId));
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft) as Custom3DModel;
+        if (parsed && typeof parsed.name === 'string' && Array.isArray(parsed.parts) && parsed.parts.length > 0) {
+          const restored = cloneModel(parsed);
+          lastDraftSigRef.current = JSON.stringify(restored);
+          setModel(restored);
+          setSelectedPartId(restored.parts[0]?.id ?? null);
+          setSaveStatus('saved');
+        }
+      }
+    } catch {
+      // ignore corrupted draft
+    }
+    hydratedRef.current = true;
+
     const local = loadCustom3DModels();
     setSavedModels(local);
     fetch('/api/lms/3d-models', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { models?: Custom3DModel[] } | null) => {
-        if (!data?.models) return;
+        if (!active || !data?.models) return;
         const merged = [
           ...data.models,
           ...local.filter((lm) => !data.models!.some((cm) => cm.id === lm.id))
@@ -135,6 +183,58 @@ export function ModelMakerStudio({
         setSavedModels(merged);
       })
       .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [session?.user?.id]);
+
+  // Auto-save active 3D model draft per user (350ms debounce) + flush on tab exit
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    const sig = JSON.stringify(model);
+    if (!lastDraftSigRef.current) {
+      lastDraftSigRef.current = sig;
+      return;
+    }
+    if (sig === lastDraftSigRef.current) return;
+
+    pendingDraftFlushRef.current = true;
+    setSaveStatus('saving');
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(getModelDraftKey(activeUserIdRef.current), sig);
+      } catch {
+        // ignore quota errors
+      }
+      lastDraftSigRef.current = sig;
+      pendingDraftFlushRef.current = false;
+      setSaveStatus('saved');
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [model]);
+
+  useEffect(() => {
+    const flushDraft = () => {
+      if (!hydratedRef.current || !pendingDraftFlushRef.current) return;
+      pendingDraftFlushRef.current = false;
+      try {
+        localStorage.setItem(
+          getModelDraftKey(activeUserIdRef.current),
+          JSON.stringify(latestModelRef.current)
+        );
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('pagehide', flushDraft);
+    window.addEventListener('beforeunload', flushDraft);
+    return () => {
+      flushDraft();
+      window.removeEventListener('pagehide', flushDraft);
+      window.removeEventListener('beforeunload', flushDraft);
+    };
   }, []);
 
   // Optional live AR camera stream
@@ -361,6 +461,16 @@ export function ModelMakerStudio({
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
 
+    const onContextLost = (ev: Event) => {
+      ev.preventDefault();
+      setWebglLost(true);
+    };
+    const onContextRestored = () => {
+      setWebglLost(false);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
+
     // Studio 3-point lighting
     const hemi = new THREE.HemisphereLight('#e0f2fe', '#0f172a', 1.1);
     scene.add(hemi);
@@ -442,6 +552,33 @@ export function ModelMakerStudio({
       }
 
       const orb = orbitRef.current;
+      const goal = orbitGoalRef.current;
+      if (goal) {
+        const alpha = 1 - Math.exp(-8.5 * dt);
+        let done = true;
+        if (goal.yaw !== undefined) {
+          orb.yaw += (goal.yaw - orb.yaw) * alpha;
+          if (Math.abs(goal.yaw - orb.yaw) > 0.005) done = false;
+          else orb.yaw = goal.yaw;
+        }
+        if (goal.pitch !== undefined) {
+          orb.pitch += (goal.pitch - orb.pitch) * alpha;
+          if (Math.abs(goal.pitch - orb.pitch) > 0.005) done = false;
+          else orb.pitch = goal.pitch;
+        }
+        if (goal.distance !== undefined) {
+          orb.distance += (goal.distance - orb.distance) * alpha;
+          if (Math.abs(goal.distance - orb.distance) > 0.05) done = false;
+          else orb.distance = goal.distance;
+        }
+        if (goal.target) {
+          orb.target.lerp(goal.target, alpha);
+          if (orb.target.distanceTo(goal.target) > 0.03) done = false;
+          else orb.target.copy(goal.target);
+        }
+        if (done) orbitGoalRef.current = null;
+      }
+
       const x = orb.target.x + orb.distance * Math.sin(orb.yaw) * Math.cos(orb.pitch);
       const y = orb.target.y + orb.distance * Math.sin(orb.pitch);
       const z = orb.target.z + orb.distance * Math.cos(orb.yaw) * Math.cos(orb.pitch);
@@ -456,6 +593,8 @@ export function ModelMakerStudio({
     return () => {
       renderer.setAnimationLoop(null);
       ro.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       tc.dispose();
       envTarget.dispose();
       disposeObject3D(scene);
@@ -513,6 +652,7 @@ export function ModelMakerStudio({
     if (Math.abs(dx) + Math.abs(dy) > 3) dragRef.current.moved = true;
     dragRef.current.lastX = e.clientX;
     dragRef.current.lastY = e.clientY;
+    orbitGoalRef.current = null;
     orbitRef.current.yaw -= dx * 0.007;
     orbitRef.current.pitch = THREE.MathUtils.clamp(orbitRef.current.pitch + dy * 0.006, 0.05, 1.45);
   };
@@ -541,7 +681,34 @@ export function ModelMakerStudio({
     }
   };
 
+  const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (arCameraOn) return;
+    const host = canvasHostRef.current;
+    const camera = cameraRef.current;
+    const root = modelRootRef.current;
+    if (!host || !camera || !root) return;
+
+    const rect = host.getBoundingClientRect();
+    const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+    const hits = ray.intersectObjects(root.children, false);
+    if (hits.length === 0) return;
+
+    const pid = hits[0].object.userData?.partId as string | undefined;
+    const part = model.parts.find((p) => p.id === pid);
+    if (!part) return;
+    setSelectedPartId(part.id);
+    orbitGoalRef.current = {
+      target: new THREE.Vector3(part.position[0], part.position[1], part.position[2]),
+      distance: 4.5
+    };
+    showToast(`Focused on ${part.name}`);
+  };
+
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    orbitGoalRef.current = null;
     orbitRef.current.distance = THREE.MathUtils.clamp(
       orbitRef.current.distance + e.deltaY * 0.008,
       2.2,
@@ -697,8 +864,12 @@ export function ModelMakerStudio({
           >
             <Undo2 size={14} />
           </button>
-          <button type="button" className="vr-studio__icon-btn" onClick={handleSaveModel}>
-            <Save size={14} /> Save
+          <button
+            type="button"
+            className={`vr-studio__icon-btn ${saveStatus === 'saved' ? 'is-on' : ''}`}
+            onClick={handleSaveModel}
+          >
+            <Save size={14} /> {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? 'Saved' : 'Save'}
           </button>
           <button type="button" className="vr-studio__icon-btn" onClick={handleExportGlb}>
             <Download size={14} /> .GLB
@@ -927,7 +1098,43 @@ export function ModelMakerStudio({
               }}
             />
           )}
-          <div ref={canvasHostRef} className="vr-studio__canvas-host" style={{ zIndex: 2 }} />
+          <div
+            ref={canvasHostRef}
+            className="vr-studio__canvas-host"
+            style={{ zIndex: 2 }}
+            onDoubleClick={handleDoubleClick}
+          />
+
+          {webglLost ? (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 25,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.75rem',
+                background: 'rgba(2, 6, 23, 0.88)',
+                color: '#f8fafc',
+                textAlign: 'center',
+                padding: '1.5rem'
+              }}
+            >
+              <strong>3D Sculptor Graphics Paused</strong>
+              <span style={{ fontSize: '0.82rem', color: '#94a3b8', maxWidth: 340 }}>
+                Your browser paused WebGL graphics. Your 3D model draft is safely auto-saved.
+              </span>
+              <button
+                type="button"
+                className="vr-studio__icon-btn vr-studio__icon-btn--accent"
+                onClick={() => window.location.reload()}
+              >
+                <RotateCcw size={14} /> Reload 3D Viewport
+              </button>
+            </div>
+          ) : null}
 
           {/* Top HUD */}
           <div className="vr-studio__hud-top">
@@ -948,7 +1155,24 @@ export function ModelMakerStudio({
                 className="vr-studio__hud-pill"
                 style={{ cursor: 'pointer' }}
                 onClick={() => {
-                  orbitRef.current = {
+                  orbitGoalRef.current = {
+                    yaw: 0,
+                    pitch: 1.48,
+                    distance: 8.5,
+                    target: new THREE.Vector3(0, 0.6, 0)
+                  };
+                  showToast('Top-Down View');
+                }}
+                title="Switch to Top-Down View"
+              >
+                <Eye size={13} /> Top-Down
+              </button>
+              <button
+                type="button"
+                className="vr-studio__hud-pill"
+                style={{ cursor: 'pointer' }}
+                onClick={() => {
+                  orbitGoalRef.current = {
                     yaw: 0.55,
                     pitch: 0.34,
                     distance: 6.8,
