@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
 import BootstrapClient from '@/components/bootstrap-client';
+import { PwaRegister } from '@/components/pwa-register';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import { SiteHeader } from '@/components/site-header';
 
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <SiteHeader />
         {children}
         <BootstrapClient />
+        <PwaRegister />
       </body>
     </html>
   );

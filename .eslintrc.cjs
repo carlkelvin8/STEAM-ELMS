@@ -14,7 +14,7 @@ module.exports = {
     'prettier'
   ],
   plugins: ['@typescript-eslint', 'react'],
-  ignorePatterns: ['next-env.d.ts', '.next/**', 'node_modules/**'],
+  ignorePatterns: ['next-env.d.ts', '.next/**', '.next-e2e/**', 'node_modules/**', 'public/sw.js'],
   rules: {
     'react/react-in-jsx-scope': 'off',
     'react/prop-types': 'off',
