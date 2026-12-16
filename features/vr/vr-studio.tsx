@@ -23,6 +23,7 @@ import {
   Globe,
   Grid,
   Layers,
+  Lock,
   Maximize2,
   Minimize2,
   Move,
@@ -37,6 +38,7 @@ import {
   Trash2,
   Trophy,
   Undo2,
+  Unlock,
   Upload,
   Video,
   Volume2,
@@ -248,6 +250,12 @@ export function VrCreatorStudio({
     distance: 16.5,
     target: new THREE.Vector3(0, 1.8, 0)
   });
+  const orbitGoalRef = useRef<{
+    yaw?: number;
+    pitch?: number;
+    distance?: number;
+    target?: THREE.Vector3;
+  } | null>(null);
 
   const fpRef = useRef({
     pos: new THREE.Vector3(0, 1.75, 11.8),
@@ -824,12 +832,14 @@ export function VrCreatorStudio({
 
   const focusSelected = useCallback(() => {
     if (!selectedObject) return;
-    orbitRef.current.target.set(
-      selectedObject.position[0],
-      selectedObject.position[1],
-      selectedObject.position[2]
-    );
-    orbitRef.current.distance = Math.max(6, selectedObject.scale * 5.2);
+    orbitGoalRef.current = {
+      target: new THREE.Vector3(
+        selectedObject.position[0],
+        selectedObject.position[1],
+        selectedObject.position[2]
+      ),
+      distance: Math.max(6, selectedObject.scale * 5.2)
+    };
   }, [selectedObject]);
 
   // Keyboard shortcuts + WASD/Fly movement
@@ -1223,6 +1233,32 @@ export function VrCreatorStudio({
       const mode = viewModeRef.current;
       if (mode === 'editor') {
         const orb = orbitRef.current;
+        const goal = orbitGoalRef.current;
+        if (goal) {
+          const alpha = 1 - Math.exp(-8.5 * dt);
+          let done = true;
+          if (goal.yaw !== undefined) {
+            orb.yaw += (goal.yaw - orb.yaw) * alpha;
+            if (Math.abs(goal.yaw - orb.yaw) > 0.005) done = false;
+            else orb.yaw = goal.yaw;
+          }
+          if (goal.pitch !== undefined) {
+            orb.pitch += (goal.pitch - orb.pitch) * alpha;
+            if (Math.abs(goal.pitch - orb.pitch) > 0.005) done = false;
+            else orb.pitch = goal.pitch;
+          }
+          if (goal.distance !== undefined) {
+            orb.distance += (goal.distance - orb.distance) * alpha;
+            if (Math.abs(goal.distance - orb.distance) > 0.05) done = false;
+            else orb.distance = goal.distance;
+          }
+          if (goal.target) {
+            orb.target.lerp(goal.target, alpha);
+            if (orb.target.distanceTo(goal.target) > 0.04) done = false;
+            else orb.target.copy(goal.target);
+          }
+          if (done) orbitGoalRef.current = null;
+        }
         const x = orb.target.x + orb.distance * Math.sin(orb.yaw) * Math.cos(orb.pitch);
         const y = orb.target.y + orb.distance * Math.sin(orb.pitch);
         const z = orb.target.z + orb.distance * Math.cos(orb.yaw) * Math.cos(orb.pitch);
@@ -1480,6 +1516,7 @@ export function VrCreatorStudio({
       return;
     }
     setViewportCursor('grabbing');
+    orbitGoalRef.current = null;
     const dx = e.clientX - dragRef.current.lastX;
     const dy = e.clientY - dragRef.current.lastY;
     if (Math.abs(dx) + Math.abs(dy) > 3) dragRef.current.moved = true;
@@ -1625,8 +1662,10 @@ export function VrCreatorStudio({
     if (!hitObj) return;
 
     setSelectedId(hitObj.id);
-    orbitRef.current.target.set(hitObj.position[0], hitObj.position[1], hitObj.position[2]);
-    orbitRef.current.distance = Math.max(6, hitObj.scale * 5.2);
+    orbitGoalRef.current = {
+      target: new THREE.Vector3(hitObj.position[0], hitObj.position[1], hitObj.position[2]),
+      distance: Math.max(6, hitObj.scale * 5.2)
+    };
     showToast(`Focused on ${hitObj.name}`);
   };
 
@@ -1688,6 +1727,7 @@ export function VrCreatorStudio({
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (viewMode !== 'editor') return;
+    orbitGoalRef.current = null;
     orbitRef.current.distance = THREE.MathUtils.clamp(
       orbitRef.current.distance + e.deltaY * 0.012,
       4.5,
@@ -1976,7 +2016,7 @@ export function VrCreatorStudio({
   };
 
   const resetCamera = () => {
-    orbitRef.current = {
+    orbitGoalRef.current = {
       yaw: 0.42,
       pitch: 0.36,
       distance: 16.5,
@@ -1989,6 +2029,16 @@ export function VrCreatorStudio({
       velY: 0,
       onGround: true
     };
+  };
+
+  const setTopDownBlueprintView = () => {
+    orbitGoalRef.current = {
+      yaw: 0,
+      pitch: 1.48,
+      distance: 28,
+      target: new THREE.Vector3(0, 0, 0)
+    };
+    showToast('Top-Down Blueprint View');
   };
 
   const setVirtualKey = (key: string, down: boolean) => {
@@ -2958,6 +3008,9 @@ export function VrCreatorStudio({
               <span className="vr-studio__hud-pill">
                 <Compass size={13} /> {hudStats.heading}° · {hudStats.fps} FPS
               </span>
+              <span className="vr-studio__hud-pill">
+                <Layers size={13} /> {project.objects.length} objects
+              </span>
               {totalQuizzes > 0 && (
                 <span className="vr-studio__hud-pill" style={{ borderColor: 'rgba(52,211,153,0.5)', color: '#6ee7b7' }}>
                   <Trophy size={13} /> VR Quests: {solvedQuizzes.length}/{totalQuizzes}
@@ -2995,14 +3048,25 @@ export function VrCreatorStudio({
 
             <div className="d-flex gap-2">
               {viewMode === 'editor' && (
-                <button
-                  type="button"
-                  className="vr-studio__hud-pill"
-                  style={{ cursor: 'pointer', opacity: snapToGrid ? 1 : 0.65 }}
-                  onClick={() => setSnapToGrid((s) => !s)}
-                >
-                  <Grid size={13} /> Snap: {snapToGrid ? 'ON' : 'OFF'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="vr-studio__hud-pill"
+                    style={{ cursor: 'pointer', opacity: snapToGrid ? 1 : 0.65 }}
+                    onClick={() => setSnapToGrid((s) => !s)}
+                  >
+                    <Grid size={13} /> Snap: {snapToGrid ? 'ON' : 'OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    className="vr-studio__hud-pill"
+                    style={{ cursor: 'pointer' }}
+                    onClick={setTopDownBlueprintView}
+                    title="Switch to Top-Down Blueprint View for easy layout alignment"
+                  >
+                    <Eye size={13} /> Top-Down
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -3235,6 +3299,23 @@ export function VrCreatorStudio({
                     <div className="d-flex gap-1">
                       <button
                         type="button"
+                        className={`vr-studio__icon-btn ${selectedObject.locked ? 'is-on' : ''}`}
+                        style={{
+                          padding: '0.25rem 0.45rem',
+                          color: selectedObject.locked ? '#fde047' : undefined,
+                          borderColor: selectedObject.locked ? 'rgba(250, 204, 21, 0.55)' : undefined
+                        }}
+                        onClick={() => {
+                          const nextLocked = !selectedObject.locked;
+                          updateSelected({ locked: nextLocked });
+                          showToast(nextLocked ? `Locked ${selectedObject.name}` : `Unlocked ${selectedObject.name}`);
+                        }}
+                        title={selectedObject.locked ? 'Unlock object' : 'Lock object in place'}
+                      >
+                        {selectedObject.locked ? <Lock size={12} /> : <Unlock size={12} />}
+                      </button>
+                      <button
+                        type="button"
                         className="vr-studio__icon-btn"
                         style={{ padding: '0.25rem 0.45rem' }}
                         onClick={duplicateSelected}
@@ -3307,14 +3388,31 @@ export function VrCreatorStudio({
                           → Right
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        className="vr-studio__nudge-btn w-100 mt-1"
-                        onClick={dropSelectedToGround}
-                        title="Snap object flush onto the ground plane (Y = 0)"
-                      >
-                        ⬇ Drop to Ground
-                      </button>
+                      <div className="d-flex gap-1 mt-1">
+                        <button
+                          type="button"
+                          className="vr-studio__nudge-btn flex-grow-1"
+                          onClick={dropSelectedToGround}
+                          title="Snap object flush onto the ground plane (Y = 0)"
+                        >
+                          ⬇ Drop to Ground
+                        </button>
+                        <button
+                          type="button"
+                          className="vr-studio__nudge-btn"
+                          onClick={() => {
+                            if (selectedObject.locked) {
+                              showToast(`"${selectedObject.name}" is locked.`);
+                              return;
+                            }
+                            updateSelected({ rotation: [0, 0, 0], scale: 1 });
+                            showToast(`Reset rotation & scale on ${selectedObject.name}`);
+                          }}
+                          title="Reset rotation to 0° and scale to 1.0x"
+                        >
+                          ↺ 0° / 1x
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="vr-studio__field">
