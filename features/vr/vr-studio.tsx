@@ -46,6 +46,7 @@ import {
   X
 } from 'lucide-react';
 import { vrAudio } from '@/features/vr/vr-audio';
+import { renderVrAssetThumbnailsBatch } from '@/features/vr/vr-asset-thumbnails';
 import {
   loadCustom3DModels,
   type Custom3DModel
@@ -148,12 +149,17 @@ export function VrCreatorStudio({
   const [showGuide, setShowGuide] = useState(true);
   const [questDone, setQuestDone] = useState({ added: false, styled: false, played: false });
   const [assetSearch, setAssetSearch] = useState('');
+  const [assetThumbnails, setAssetThumbnails] = useState<Record<string, string>>({});
   const [placingAsset, setPlacingAsset] = useState<VrAssetCatalogItem | null>(null);
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [flyMode, setFlyMode] = useState(false);
   const [audioOn, setAudioOn] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+
+  useEffect(() => {
+    return renderVrAssetThumbnailsBatch(VR_ASSET_CATALOG, customModels, setAssetThumbnails);
+  }, [customModels]);
   const [stereoIpd, setStereoIpd] = useState(0.064);
   const [xrSupported, setXrSupported] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -1984,15 +1990,26 @@ export function VrCreatorStudio({
                             style={{ borderColor: 'rgba(34, 211, 238, 0.45)' }}
                             onClick={() => spawnCustomModel(cm)}
                           >
-                            <div className="d-flex align-items-center justify-content-between w-100">
-                              <span
-                                className="vr-studio__asset-dot"
-                                style={{
-                                  backgroundColor: cm.parts[0]?.color || '#00f0ff',
-                                  color: cm.parts[0]?.color || '#00f0ff'
-                                }}
-                              />
-                              <Plus size={12} style={{ color: '#38bdf8' }} />
+                            <div
+                              className="vr-studio__asset-thumb"
+                              style={{
+                                background: `radial-gradient(circle at 50% 45%, ${(cm.parts[0]?.color || '#00f0ff')}2a 0%, rgba(2, 6, 23, 0.88) 78%)`
+                              }}
+                            >
+                              {assetThumbnails[`custom:${cm.id}`] ? (
+                                <img
+                                  src={assetThumbnails[`custom:${cm.id}`]}
+                                  alt={cm.name}
+                                  className="vr-studio__asset-thumb-img"
+                                  loading="lazy"
+                                  draggable={false}
+                                />
+                              ) : (
+                                <span className="vr-studio__asset-thumb-shimmer" aria-hidden="true" />
+                              )}
+                              <span className="vr-studio__asset-thumb-plus" aria-hidden="true">
+                                <Plus size={12} />
+                              </span>
                             </div>
                             <span className="vr-studio__asset-name">{cm.name}</span>
                             <span className="vr-studio__asset-desc">
@@ -2025,12 +2042,26 @@ export function VrCreatorStudio({
                                 }
                               }}
                             >
-                              <div className="d-flex align-items-center justify-content-between w-100">
-                                <span
-                                  className="vr-studio__asset-dot"
-                                  style={{ backgroundColor: asset.defaultColor, color: asset.defaultColor }}
-                                />
-                                <Plus size={12} style={{ color: '#64748b' }} />
+                              <div
+                                className="vr-studio__asset-thumb"
+                                style={{
+                                  background: `radial-gradient(circle at 50% 45%, ${asset.defaultColor}28 0%, rgba(2, 6, 23, 0.88) 78%)`
+                                }}
+                              >
+                                {assetThumbnails[asset.kind] ? (
+                                  <img
+                                    src={assetThumbnails[asset.kind]}
+                                    alt={asset.label}
+                                    className="vr-studio__asset-thumb-img"
+                                    loading="lazy"
+                                    draggable={false}
+                                  />
+                                ) : (
+                                  <span className="vr-studio__asset-thumb-shimmer" aria-hidden="true" />
+                                )}
+                                <span className="vr-studio__asset-thumb-plus" aria-hidden="true">
+                                  <Plus size={12} />
+                                </span>
                               </div>
                               <span className="vr-studio__asset-name">{asset.label}</span>
                               <span className="vr-studio__asset-desc">{asset.description}</span>
