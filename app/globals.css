@@ -2539,11 +2539,20 @@ input[type='radio'] {
 
 /* Sidebar, upgraded modern LMS design */
 .sidebar {
-  position: relative;
   background: linear-gradient(180deg, var(--surface) 0%, var(--bg-soft) 100%);
   padding: 0;
   overflow: hidden;
   border-right: 1px solid var(--border);
+}
+
+@media (min-width: 992px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    max-height: 100vh;
+  }
 }
 
 .sidebar::before {

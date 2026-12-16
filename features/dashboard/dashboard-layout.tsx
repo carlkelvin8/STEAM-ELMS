@@ -427,7 +427,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               </span>
               <div className="min-w-0 flex-grow-1">
                 <div className="fw-semibold text-strong small text-truncate">{roleLabel[workspaceRole]} Portal</div>
-                <div className="text-muted text-truncate" style={{ fontSize: '0.72rem' }}>Saint Francis Academy</div>
+                <div className="text-muted text-truncate" style={{ fontSize: '0.72rem' }}>STEAM-CCW Academy</div>
               </div>
               <span className="ws-status-dot flex-shrink-0" title="Active portal" aria-hidden="true" />
             </div>
