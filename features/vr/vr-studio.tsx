@@ -132,6 +132,9 @@ export function VrCreatorStudio({
   const [viewMode, setViewMode] = useState<VrViewMode>('editor');
   const [gizmoMode, setGizmoMode] = useState<VrGizmoMode>('translate');
   const [leftTab, setLeftTab] = useState<'objects' | 'world' | 'saved'>('objects');
+  const [easyMode, setEasyMode] = useState(true);
+  const [showGuide, setShowGuide] = useState(true);
+  const [questDone, setQuestDone] = useState({ added: false, styled: false, played: false });
   const [assetSearch, setAssetSearch] = useState('');
   const [placingAsset, setPlacingAsset] = useState<VrAssetCatalogItem | null>(null);
   const [snapToGrid, setSnapToGrid] = useState(true);
@@ -347,6 +350,7 @@ export function VrCreatorStudio({
         objects: [...prev.objects, newObj]
       }));
       setSelectedId(id);
+      setQuestDone((q) => ({ ...q, added: true }));
       spawnShockwave(pos, newObj.color);
       if (audioOnRef.current) vrAudio.playChime('place');
       showToast(`Spawned custom 3D model: ${model.name}`);
@@ -403,6 +407,7 @@ export function VrCreatorStudio({
         objects: [...prev.objects, newObj]
       }));
       setSelectedId(id);
+      setQuestDone((q) => ({ ...q, added: true }));
       spawnShockwave(spawnPos, asset.defaultColor);
       if (audioOnRef.current) vrAudio.playChime('place');
       showToast(`Spawned ${asset.label}`);
@@ -423,6 +428,9 @@ export function VrCreatorStudio({
   const updateSelected = useCallback(
     (patch: Partial<VrSceneObject>) => {
       if (!selectedId) return;
+      if (patch.color || patch.material) {
+        setQuestDone((q) => ({ ...q, styled: true }));
+      }
       setProject((prev) => ({
         ...prev,
         updatedAt: new Date().toISOString(),
@@ -431,6 +439,48 @@ export function VrCreatorStudio({
     },
     [selectedId]
   );
+
+  const nudgeSelected = useCallback(
+    (dx: number, dy: number, dz: number) => {
+      if (!selectedObject) return;
+      updateSelected({
+        position: [
+          Number((selectedObject.position[0] + dx).toFixed(2)),
+          Number(Math.max(0, selectedObject.position[1] + dy).toFixed(2)),
+          Number((selectedObject.position[2] + dz).toFixed(2))
+        ]
+      });
+    },
+    [selectedObject, updateSelected]
+  );
+
+  const applyQuickMood = (mood: 'day' | 'sunset' | 'night' | 'volcano') => {
+    if (mood === 'day') {
+      switchEnvironment('holo-lab');
+      setProject((p) => ({
+        ...p,
+        lighting: { ...p.lighting, sunElevation: 65, bloomGlow: true, bloomStrength: 0.45, weather: 'clear' }
+      }));
+    } else if (mood === 'sunset') {
+      switchEnvironment('cyber-temple');
+      setProject((p) => ({
+        ...p,
+        lighting: { ...p.lighting, sunElevation: 18, bloomGlow: true, bloomStrength: 0.75, weather: 'clear' }
+      }));
+    } else if (mood === 'night') {
+      switchEnvironment('cyber-neon');
+      setProject((p) => ({
+        ...p,
+        lighting: { ...p.lighting, sunElevation: 45, bloomGlow: true, bloomStrength: 0.9, weather: 'neon-rain' }
+      }));
+    } else {
+      switchEnvironment('volcanic-forge');
+      setProject((p) => ({
+        ...p,
+        lighting: { ...p.lighting, sunElevation: 24, bloomGlow: true, bloomStrength: 1.0, weather: 'embers' }
+      }));
+    }
+  };
 
   const duplicateSelected = useCallback(() => {
     if (!selectedObject) return;
@@ -1451,56 +1501,86 @@ export function VrCreatorStudio({
           />
         </div>
 
-        {/* 4 Modes */}
-        <div className="vr-studio__modes" role="tablist" aria-label="VR Studio Modes">
+        {/* Big Play / Build CTA + Mode Switcher */}
+        <div className="d-flex flex-wrap align-items-center gap-2">
           <button
             type="button"
-            className={`vr-studio__mode-btn ${viewMode === 'editor' ? 'is-active' : ''}`}
+            className="vr-studio__play-btn"
             onClick={() => {
-              setViewMode('editor');
-              setActiveInfo(null);
-              setActiveQuiz(null);
+              if (viewMode === 'editor') {
+                setViewMode('walkthrough');
+                setPlacingAsset(null);
+                setQuestDone((q) => ({ ...q, played: true }));
+                showToast('You are inside your VR world! Use WASD or arrows to walk around!');
+              } else {
+                setViewMode('editor');
+                setActiveInfo(null);
+                setActiveQuiz(null);
+              }
             }}
           >
-            <Layers size={14} /> Editor
+            {viewMode === 'editor' ? (
+              <>
+                <Gamepad2 size={16} /> Play &amp; Walk Inside
+              </>
+            ) : (
+              <>
+                <Layers size={16} /> Back to Build
+              </>
+            )}
           </button>
-          <button
-            type="button"
-            className={`vr-studio__mode-btn ${viewMode === 'walkthrough' ? 'is-active' : ''}`}
-            onClick={() => {
-              setViewMode('walkthrough');
-              setPlacingAsset(null);
-              showToast('First-Person VR: WASD Walk · G Jetpack · Click Objects!');
-            }}
-          >
-            <Gamepad2 size={14} /> First-Person
-          </button>
-          <button
-            type="button"
-            className={`vr-studio__mode-btn ${viewMode === 'vr-stereo' ? 'is-active' : ''}`}
-            onClick={() => {
-              setViewMode('vr-stereo');
-              setPlacingAsset(null);
-              showToast('Dual-Eye Stereo VR active — enter Fullscreen for Headset!');
-            }}
-          >
-            <Glasses size={14} /> Dual-Eye VR
-          </button>
-          <button
-            type="button"
-            className={`vr-studio__mode-btn ${viewMode === 'cinematic' ? 'is-active' : ''}`}
-            onClick={() => {
-              setViewMode('cinematic');
-              setPlacingAsset(null);
-              showToast('Cinematic Aerial Showcase active — hit Record to capture!');
-            }}
-          >
-            <Film size={14} /> Showcase
-          </button>
+
+          <div className="vr-studio__modes" role="tablist" aria-label="VR Studio Modes">
+            <button
+              type="button"
+              className={`vr-studio__mode-btn ${viewMode === 'editor' ? 'is-active' : ''}`}
+              onClick={() => {
+                setViewMode('editor');
+                setActiveInfo(null);
+                setActiveQuiz(null);
+              }}
+            >
+              <Layers size={14} /> Build
+            </button>
+            <button
+              type="button"
+              className={`vr-studio__mode-btn ${viewMode === 'vr-stereo' ? 'is-active' : ''}`}
+              onClick={() => {
+                setViewMode('vr-stereo');
+                setPlacingAsset(null);
+                setQuestDone((q) => ({ ...q, played: true }));
+                showToast('VR Headset Mode! Go Fullscreen and place phone in VR goggles.');
+              }}
+            >
+              <Glasses size={14} /> VR Headset
+            </button>
+            <button
+              type="button"
+              className={`vr-studio__mode-btn ${viewMode === 'cinematic' ? 'is-active' : ''}`}
+              onClick={() => {
+                setViewMode('cinematic');
+                setPlacingAsset(null);
+                showToast('Auto-Tour Movie Mode! Click Video to record your world.');
+              }}
+            >
+              <Film size={14} /> Tour
+            </button>
+          </div>
         </div>
 
         {/* Pro Actions */}
         <div className="vr-studio__actions">
+          <button
+            type="button"
+            className={`vr-studio__icon-btn ${easyMode ? 'is-on' : ''}`}
+            onClick={() => {
+              setEasyMode((m) => !m);
+              showToast(easyMode ? 'Switched to Pro Controls' : 'Switched to Easy Mode');
+            }}
+            title="Switch between Easy Mode and Pro Controls"
+          >
+            {easyMode ? '✨ Easy Mode' : '⚙️ Pro Mode'}
+          </button>
           {xrSupported && (
             <button
               type="button"
@@ -1580,6 +1660,35 @@ export function VrCreatorStudio({
           </button>
         </div>
       </div>
+
+      {/* Friendly 3-Step Starter Quest Bar for Students */}
+      {showGuide && !isImmersive && (
+        <div className="vr-studio__mission-bar">
+          <div className="vr-studio__mission-steps">
+            <strong style={{ color: '#7dd3fc' }}>🚀 Quick Start:</strong>
+            <span className={`vr-studio__mission-pill ${questDone.added ? 'is-done' : ''}`}>
+              {questDone.added ? '✅' : '1.'} Click any 3D object on the left
+            </span>
+            <span className={`vr-studio__mission-pill ${questDone.styled ? 'is-done' : ''}`}>
+              {questDone.styled ? '✅' : '2.'} Pick a color or glow style
+            </span>
+            <span className={`vr-studio__mission-pill ${questDone.played ? 'is-done' : ''}`}>
+              {questDone.played ? '✅' : '3.'} Hit &ldquo;Play &amp; Walk Inside&rdquo;!
+            </span>
+            {questDone.added && questDone.styled && questDone.played && (
+              <span className="vr-studio__mission-pill is-done">🎉 VR Builder Unlocked!</span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="vr-studio__icon-btn"
+            style={{ padding: '0.2rem 0.5rem' }}
+            onClick={() => setShowGuide(false)}
+          >
+            Hide Guide
+          </button>
+        </div>
+      )}
 
       {/* WORKSPACE */}
       <div className={`vr-studio__workspace ${isImmersive ? 'vr-studio__workspace--immersive' : ''}`}>
@@ -1765,6 +1874,25 @@ export function VrCreatorStudio({
                     </div>
                   </div>
 
+                  {/* Quick 1-Click Mood Presets */}
+                  <div>
+                    <div className="vr-studio__section-label">1-Click World Moods</div>
+                    <div className="vr-studio__mood-grid">
+                      <button type="button" className="vr-studio__nudge-btn" onClick={() => applyQuickMood('day')}>
+                        ☀️ Bright Day
+                      </button>
+                      <button type="button" className="vr-studio__nudge-btn" onClick={() => applyQuickMood('sunset')}>
+                        🌅 Sunset
+                      </button>
+                      <button type="button" className="vr-studio__nudge-btn" onClick={() => applyQuickMood('night')}>
+                        🌙 Cyber Night
+                      </button>
+                      <button type="button" className="vr-studio__nudge-btn" onClick={() => applyQuickMood('volcano')}>
+                        🌋 Volcano Glow
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Weather & HDR Bloom */}
                   <div>
                     <div className="vr-studio__section-label">Dynamic Weather & HDR Bloom</div>
@@ -1816,7 +1944,7 @@ export function VrCreatorStudio({
                         </button>
                       </div>
 
-                      {project.lighting.bloomGlow && (
+                      {!easyMode && project.lighting.bloomGlow && (
                         <>
                           <div className="vr-studio__field">
                             <div className="vr-studio__field-row">
@@ -1861,90 +1989,94 @@ export function VrCreatorStudio({
                         </>
                       )}
 
-                      {/* Time of Day Sun Angle */}
-                      <div className="vr-studio__field">
-                        <div className="vr-studio__field-row">
-                          <span>Sun Elevation (Time of Day)</span>
-                          <span>{project.lighting.sunElevation}°</span>
-                        </div>
-                        <input
-                          type="range"
-                          className="vr-studio__range"
-                          min={8}
-                          max={85}
-                          step={1}
-                          value={project.lighting.sunElevation}
-                          onChange={(e) =>
-                            setProject((p) => ({
-                              ...p,
-                              lighting: { ...p.lighting, sunElevation: Number(e.target.value) }
-                            }))
-                          }
-                        />
-                      </div>
+                      {!easyMode && (
+                        <>
+                          {/* Time of Day Sun Angle */}
+                          <div className="vr-studio__field">
+                            <div className="vr-studio__field-row">
+                              <span>Sun Elevation (Time of Day)</span>
+                              <span>{project.lighting.sunElevation}°</span>
+                            </div>
+                            <input
+                              type="range"
+                              className="vr-studio__range"
+                              min={8}
+                              max={85}
+                              step={1}
+                              value={project.lighting.sunElevation}
+                              onChange={(e) =>
+                                setProject((p) => ({
+                                  ...p,
+                                  lighting: { ...p.lighting, sunElevation: Number(e.target.value) }
+                                }))
+                              }
+                            />
+                          </div>
 
-                      <div className="vr-studio__field">
-                        <div className="vr-studio__field-row">
-                          <span>Sun Azimuth</span>
-                          <span>{project.lighting.sunAzimuth}°</span>
-                        </div>
-                        <input
-                          type="range"
-                          className="vr-studio__range"
-                          min={0}
-                          max={360}
-                          step={5}
-                          value={project.lighting.sunAzimuth}
-                          onChange={(e) =>
-                            setProject((p) => ({
-                              ...p,
-                              lighting: { ...p.lighting, sunAzimuth: Number(e.target.value) }
-                            }))
-                          }
-                        />
-                      </div>
+                          <div className="vr-studio__field">
+                            <div className="vr-studio__field-row">
+                              <span>Sun Azimuth</span>
+                              <span>{project.lighting.sunAzimuth}°</span>
+                            </div>
+                            <input
+                              type="range"
+                              className="vr-studio__range"
+                              min={0}
+                              max={360}
+                              step={5}
+                              value={project.lighting.sunAzimuth}
+                              onChange={(e) =>
+                                setProject((p) => ({
+                                  ...p,
+                                  lighting: { ...p.lighting, sunAzimuth: Number(e.target.value) }
+                                }))
+                              }
+                            />
+                          </div>
 
-                      <div className="vr-studio__field">
-                        <div className="vr-studio__field-row">
-                          <span>Volumetric Fog</span>
-                          <span>{(project.lighting.fogDensity * 100).toFixed(1)}%</span>
-                        </div>
-                        <input
-                          type="range"
-                          className="vr-studio__range"
-                          min={0}
-                          max={0.045}
-                          step={0.002}
-                          value={project.lighting.fogDensity}
-                          onChange={(e) =>
-                            setProject((p) => ({
-                              ...p,
-                              lighting: { ...p.lighting, fogDensity: Number(e.target.value) }
-                            }))
-                          }
-                        />
-                      </div>
+                          <div className="vr-studio__field">
+                            <div className="vr-studio__field-row">
+                              <span>Volumetric Fog</span>
+                              <span>{(project.lighting.fogDensity * 100).toFixed(1)}%</span>
+                            </div>
+                            <input
+                              type="range"
+                              className="vr-studio__range"
+                              min={0}
+                              max={0.045}
+                              step={0.002}
+                              value={project.lighting.fogDensity}
+                              onChange={(e) =>
+                                setProject((p) => ({
+                                  ...p,
+                                  lighting: { ...p.lighting, fogDensity: Number(e.target.value) }
+                                }))
+                              }
+                            />
+                          </div>
 
-                      <div className="vr-studio__field">
-                        <div className="vr-studio__field-row">
-                          <span>3D Particles</span>
-                          <span>{project.lighting.particleCount}</span>
-                        </div>
-                        <input
-                          type="range"
-                          className="vr-studio__range"
-                          min={100}
-                          max={2000}
-                          step={100}
-                          value={project.lighting.particleCount}
-                          onChange={(e) =>
-                            setProject((p) => ({
-                              ...p,
-                              lighting: { ...p.lighting, particleCount: Number(e.target.value) }
-                            }))
-                          }
-                        />
-                      </div>
+                          <div className="vr-studio__field">
+                            <div className="vr-studio__field-row">
+                              <span>3D Particles</span>
+                              <span>{project.lighting.particleCount}</span>
+                            </div>
+                            <input
+                              type="range"
+                              className="vr-studio__range"
+                              min={100}
+                              max={2000}
+                              step={100}
+                              value={project.lighting.particleCount}
+                              onChange={(e) =>
+                                setProject((p) => ({
+                                  ...p,
+                                  lighting: { ...p.lighting, particleCount: Number(e.target.value) }
+                                }))
+                              }
+                            />
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 </>
@@ -2418,27 +2550,54 @@ export function VrCreatorStudio({
                     </div>
                   )}
 
-                  <div className="vr-studio__field">
-                    <span className="vr-studio__field-row">Position (X / Y / Z)</span>
-                    <div className="vr-studio__axis-grid">
-                      {(['X', 'Y', 'Z'] as const).map((axis, idx) => (
-                        <div key={axis} className="vr-studio__field">
-                          <span style={{ fontSize: '0.65rem', color: '#94a3b8' }}>{axis}</span>
-                          <input
-                            type="number"
-                            step={snapToGrid ? 0.5 : 0.1}
-                            className="vr-studio__input"
-                            value={selectedObject.position[idx]}
-                            onChange={(e) => {
-                              const nextPos: [number, number, number] = [...selectedObject.position];
-                              nextPos[idx] = Number(e.target.value) || 0;
-                              updateSelected({ position: nextPos });
-                            }}
-                          />
-                        </div>
-                      ))}
+                  {/* Easy Mode 1-Click Move Pad OR Pro Mode X/Y/Z */}
+                  {easyMode ? (
+                    <div className="vr-studio__field">
+                      <span className="vr-studio__field-row">Move Object (1-Click)</span>
+                      <div className="vr-studio__nudge-grid">
+                        <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgeSelected(0, 0.5, 0)}>
+                          ⬆ Up
+                        </button>
+                        <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgeSelected(0, 0, -1)}>
+                          ↑ Forward
+                        </button>
+                        <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgeSelected(0, -0.5, 0)}>
+                          ⬇ Down
+                        </button>
+                        <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgeSelected(-1, 0, 0)}>
+                          ← Left
+                        </button>
+                        <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgeSelected(0, 0, 1)}>
+                          ↓ Back
+                        </button>
+                        <button type="button" className="vr-studio__nudge-btn" onClick={() => nudgeSelected(1, 0, 0)}>
+                          → Right
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="vr-studio__field">
+                      <span className="vr-studio__field-row">Position (X / Y / Z)</span>
+                      <div className="vr-studio__axis-grid">
+                        {(['X', 'Y', 'Z'] as const).map((axis, idx) => (
+                          <div key={axis} className="vr-studio__field">
+                            <span style={{ fontSize: '0.65rem', color: '#94a3b8' }}>{axis}</span>
+                            <input
+                              type="number"
+                              step={snapToGrid ? 0.5 : 0.1}
+                              className="vr-studio__input"
+                              value={selectedObject.position[idx]}
+                              onChange={(e) => {
+                                const nextPos: [number, number, number] = [...selectedObject.position];
+                                nextPos[idx] = Number(e.target.value) || 0;
+                                updateSelected({ position: nextPos });
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="vr-studio__field">
                     <div className="vr-studio__field-row">
@@ -2509,23 +2668,23 @@ export function VrCreatorStudio({
                   </div>
 
                   <div className="vr-studio__field">
-                    <span className="vr-studio__field-row">Material Shader</span>
+                    <span className="vr-studio__field-row">{easyMode ? 'Look / Style' : 'Material Shader'}</span>
                     <select
                       className="vr-studio__select"
                       value={selectedObject.material}
                       onChange={(e) => updateSelected({ material: e.target.value as VrMaterialStyle })}
                     >
-                      <option value="standard">Standard PBR</option>
-                      <option value="metallic">Metallic Chrome</option>
-                      <option value="neon">Neon Emissive</option>
-                      <option value="hologram">Hologram Wireframe</option>
-                      <option value="glass">Frosted Glass</option>
+                      <option value="standard">{easyMode ? 'Smooth Solid' : 'Standard PBR'}</option>
+                      <option value="metallic">{easyMode ? 'Shiny Metal' : 'Metallic Chrome'}</option>
+                      <option value="neon">{easyMode ? 'Neon Glow' : 'Neon Emissive'}</option>
+                      <option value="hologram">{easyMode ? 'Sci-Fi Hologram' : 'Hologram Wireframe'}</option>
+                      <option value="glass">{easyMode ? 'Clear Glass' : 'Frosted Glass'}</option>
                     </select>
                   </div>
 
                   <div className="vr-studio__field">
                     <div className="vr-studio__field-row">
-                      <span>Emissive Glow</span>
+                      <span>{easyMode ? 'Glow Brightness' : 'Emissive Glow'}</span>
                       <span>{selectedObject.emissiveIntensity.toFixed(1)}</span>
                     </div>
                     <input
