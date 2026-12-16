@@ -256,8 +256,8 @@ export function AnnouncementsPanel({
   );
 
   return (
-    <Card className="mb-4">
-      <CardHeader>
+    <Card className="mb-0 border-0 shadow-sm overflow-hidden">
+      <CardHeader className="px-4 pt-4 pb-3">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div className="d-flex align-items-center gap-2">
             <span className="sq sq--sm sq--indigo">
@@ -279,7 +279,7 @@ export function AnnouncementsPanel({
         </div>
       </CardHeader>
 
-      <div className="card-body pt-0 d-grid gap-3">
+      <div className="card-body pt-0 px-4 pb-4 d-flex flex-column gap-3">
         {error ? (
           <div className="alert alert-danger py-2 px-3 small mb-0">{error}</div>
         ) : null}
@@ -414,7 +414,7 @@ export function AnnouncementsPanel({
               : 'No announcements match your current search or filter.'}
           </div>
         ) : (
-          <div className="d-grid gap-2">
+          <div className="d-flex flex-column gap-3 pt-1">
             {filteredItems.map((item) => {
               const pMeta = priorityMeta[item.priority ?? 'normal'];
               const isRead = readIds.includes(item.id);
@@ -423,13 +423,22 @@ export function AnnouncementsPanel({
               return (
                 <article
                   key={item.id}
-                  className={`rounded-3 border p-3 d-flex flex-column gap-2 ${
-                    item.pinned ? 'border-primary-subtle bg-body-tertiary' : pMeta.borderClass
-                  }`}
+                  className="rounded-3 border p-4 d-flex flex-column gap-3 bg-body"
+                  style={{
+                    borderLeftWidth: item.pinned || item.priority !== 'normal' ? 4 : 1,
+                    borderLeftColor:
+                      item.priority === 'urgent'
+                        ? '#ef4444'
+                        : item.priority === 'important'
+                          ? '#f59e0b'
+                          : item.pinned
+                            ? '#2563eb'
+                            : undefined
+                  }}
                 >
-                  <div className="d-flex flex-wrap align-items-start justify-content-between gap-2">
-                    <div className="min-w-0 flex-grow-1">
-                      <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <div className="d-flex flex-column flex-sm-row align-items-start justify-content-between gap-3">
+                    <div className="min-w-0 flex-grow-1" style={{ overflowWrap: 'anywhere' }}>
+                      <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
                         {item.pinned ? (
                           <Badge variant="default">
                             <Pin size={11} className="me-1" /> Pinned
@@ -452,8 +461,8 @@ export function AnnouncementsPanel({
                           <Badge variant="secondary">{audienceLabel[item.target_role]}</Badge>
                         ) : null}
                       </div>
-                      <h3 className="h6 fw-bold text-strong mb-1">{item.title}</h3>
-                      <p className="small mb-0" style={{ whiteSpace: 'pre-line' }}>
+                      <h3 className="h6 fw-bold text-strong mb-2">{item.title}</h3>
+                      <p className="small text-muted mb-0" style={{ whiteSpace: 'pre-line', lineHeight: 1.6 }}>
                         {item.body}
                       </p>
                     </div>
