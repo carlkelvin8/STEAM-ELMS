@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, Award, Glasses } from 'lucide-react';
 import type { CloudVrWorldRecord } from '@/features/vr/vr-class-gallery';
 import { StudioLoadingSkeleton, WebglErrorBoundary } from '@/features/vr/webgl-error-boundary';
+import '@/features/vr/vr-studio.css';
 
 const VrCreatorStudio = dynamic(
   () => import('@/features/vr/vr-studio').then((m) => m.VrCreatorStudio),

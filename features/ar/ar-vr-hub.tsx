@@ -7,6 +7,7 @@ import type { Custom3DModel } from '@/features/vr/custom-model-types';
 import { VrClassGallery } from '@/features/vr/vr-class-gallery';
 import type { VrViewMode, VrWorldProject } from '@/features/vr/vr-types';
 import { StudioLoadingSkeleton, WebglErrorBoundary } from '@/features/vr/webgl-error-boundary';
+import '@/features/vr/vr-studio.css';
 
 const VrCreatorStudio = dynamic(
   () => import('@/features/vr/vr-studio').then((m) => m.VrCreatorStudio),
