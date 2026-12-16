@@ -1,20 +1,59 @@
 'use client';
 
 import { useState } from 'react';
-import { Box, Glasses, Hammer, Sparkles } from 'lucide-react';
-import { ArLabsExperience } from '@/features/ar/ar-labs-experience';
+import dynamic from 'next/dynamic';
+import { Box, Glasses, Globe, Hammer, Sparkles } from 'lucide-react';
 import type { Custom3DModel } from '@/features/vr/custom-model-types';
-import { ModelMakerStudio } from '@/features/vr/model-maker';
-import { VrCreatorStudio } from '@/features/vr/vr-studio';
+import { VrClassGallery } from '@/features/vr/vr-class-gallery';
+import type { VrViewMode, VrWorldProject } from '@/features/vr/vr-types';
+import { StudioLoadingSkeleton, WebglErrorBoundary } from '@/features/vr/webgl-error-boundary';
 
-type HubTab = 'vr-studio' | 'model-maker' | 'ar-labs';
+const VrCreatorStudio = dynamic(
+  () => import('@/features/vr/vr-studio').then((m) => m.VrCreatorStudio),
+  {
+    ssr: false,
+    loading: () => <StudioLoadingSkeleton label="Booting 3D VR World Studio..." />
+  }
+);
+
+const ModelMakerStudio = dynamic(
+  () => import('@/features/vr/model-maker').then((m) => m.ModelMakerStudio),
+  {
+    ssr: false,
+    loading: () => <StudioLoadingSkeleton label="Booting 3D Model Maker & Live AR..." />
+  }
+);
+
+const ArLabsExperience = dynamic(
+  () => import('@/features/ar/ar-labs-experience').then((m) => m.ArLabsExperience),
+  {
+    ssr: false,
+    loading: () => <StudioLoadingSkeleton label="Loading Augmented Reality STEAM Labs..." />
+  }
+);
+
+type HubTab = 'vr-studio' | 'model-maker' | 'gallery' | 'ar-labs';
 
 export function ArVrHub({ defaultTab = 'vr-studio' }: { defaultTab?: HubTab }) {
   const [tab, setTab] = useState<HubTab>(defaultTab);
   const [pendingVrModel, setPendingVrModel] = useState<Custom3DModel | null>(null);
+  const [galleryWorld, setGalleryWorld] = useState<{
+    project: VrWorldProject;
+    mode: VrViewMode;
+    key: number;
+  } | null>(null);
 
   const handleSendToVr = (model: Custom3DModel) => {
     setPendingVrModel(model);
+    setTab('vr-studio');
+  };
+
+  const handleOpenGalleryWorld = (project: VrWorldProject, autoPlay = true) => {
+    setGalleryWorld({
+      project,
+      mode: autoPlay ? 'walkthrough' : 'editor',
+      key: Date.now()
+    });
     setTab('vr-studio');
   };
 
@@ -43,6 +82,8 @@ export function ArVrHub({ defaultTab = 'vr-studio' }: { defaultTab?: HubTab }) {
               <Glasses size={22} />
             ) : tab === 'model-maker' ? (
               <Hammer size={22} />
+            ) : tab === 'gallery' ? (
+              <Globe size={22} />
             ) : (
               <Box size={22} />
             )}
@@ -53,7 +94,9 @@ export function ArVrHub({ defaultTab = 'vr-studio' }: { defaultTab?: HubTab }) {
                 ? 'Immersive 3D VR World Creator Studio'
                 : tab === 'model-maker'
                   ? 'Custom 3D Model Maker (for VR & Live AR)'
-                  : 'Augmented Reality STEAM Labs'}
+                  : tab === 'gallery'
+                    ? 'Class VR Gallery & Submissions'
+                    : 'Augmented Reality STEAM Labs'}
               <span
                 className="badge rounded-pill"
                 style={{
@@ -64,15 +107,21 @@ export function ArVrHub({ defaultTab = 'vr-studio' }: { defaultTab?: HubTab }) {
                 }}
               >
                 <Sparkles size={11} className="me-1" />
-                {tab === 'model-maker' ? 'Sculpt + Live AR + .GLB Export' : 'WebGL + Stereoscopic VR'}
+                {tab === 'model-maker'
+                  ? 'Sculpt + Live AR + .GLB'
+                  : tab === 'gallery'
+                    ? 'Cloud Saved + QR Share + Grading'
+                    : 'WebGL + Stereoscopic VR'}
               </span>
             </div>
             <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
               {tab === 'vr-studio'
-                ? 'Build, light, animate, and walk inside your own 3D Virtual Reality worlds — including your custom 3D models!'
+                ? 'Build, light, animate, publish, and walk inside your own 3D Virtual Reality worlds!'
                 : tab === 'model-maker'
-                  ? 'Sculpt custom 3D robots, spaceships, and STEAM models from scratch, preview in Live AR Camera, export .GLB, or send straight to VR.'
-                  : 'Explore interactive Solar System, Molecular Chemistry, and 3D Polyhedra models with live camera AR HUD.'}
+                  ? 'Sculpt custom 3D robots, spaceships, and STEAM models, preview in Live AR Camera, export .GLB, or send to VR.'
+                  : tab === 'gallery'
+                    ? 'Explore classmate VR worlds, scan QR codes for mobile VR headsets, and review instructor grades.'
+                    : 'Explore interactive Solar System, Molecular Chemistry, and 3D Polyhedra models with live camera AR HUD.'}
             </div>
           </div>
         </div>
@@ -92,14 +141,14 @@ export function ArVrHub({ defaultTab = 'vr-studio' }: { defaultTab?: HubTab }) {
             style={{
               borderRadius: '8px',
               border: 'none',
-              padding: '0.45rem 0.85rem',
+              padding: '0.45rem 0.8rem',
               background:
                 tab === 'vr-studio' ? 'linear-gradient(135deg, #2563eb, #06b6d4)' : 'transparent',
               color: tab === 'vr-studio' ? '#ffffff' : '#94a3b8'
             }}
             onClick={() => setTab('vr-studio')}
           >
-            <Glasses size={15} /> VR World Studio
+            <Glasses size={15} /> VR Studio
           </button>
           <button
             type="button"
@@ -107,14 +156,14 @@ export function ArVrHub({ defaultTab = 'vr-studio' }: { defaultTab?: HubTab }) {
             style={{
               borderRadius: '8px',
               border: 'none',
-              padding: '0.45rem 0.85rem',
+              padding: '0.45rem 0.8rem',
               background:
                 tab === 'model-maker' ? 'linear-gradient(135deg, #2563eb, #06b6d4)' : 'transparent',
               color: tab === 'model-maker' ? '#ffffff' : '#94a3b8'
             }}
             onClick={() => setTab('model-maker')}
           >
-            <Hammer size={15} /> 3D Model Maker
+            <Hammer size={15} /> 3D Maker
           </button>
           <button
             type="button"
@@ -122,27 +171,53 @@ export function ArVrHub({ defaultTab = 'vr-studio' }: { defaultTab?: HubTab }) {
             style={{
               borderRadius: '8px',
               border: 'none',
-              padding: '0.45rem 0.85rem',
+              padding: '0.45rem 0.8rem',
+              background:
+                tab === 'gallery' ? 'linear-gradient(135deg, #2563eb, #06b6d4)' : 'transparent',
+              color: tab === 'gallery' ? '#ffffff' : '#94a3b8'
+            }}
+            onClick={() => setTab('gallery')}
+          >
+            <Globe size={15} /> Class Gallery
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm d-inline-flex align-items-center gap-2 fw-semibold"
+            style={{
+              borderRadius: '8px',
+              border: 'none',
+              padding: '0.45rem 0.8rem',
               background:
                 tab === 'ar-labs' ? 'linear-gradient(135deg, #2563eb, #06b6d4)' : 'transparent',
               color: tab === 'ar-labs' ? '#ffffff' : '#94a3b8'
             }}
             onClick={() => setTab('ar-labs')}
           >
-            <Box size={15} /> AR STEAM Labs
+            <Box size={15} /> AR Labs
           </button>
         </div>
       </div>
 
       {tab === 'vr-studio' ? (
-        <VrCreatorStudio
-          incomingCustomModel={pendingVrModel}
-          onConsumedCustomModel={() => setPendingVrModel(null)}
-        />
+        <WebglErrorBoundary title="VR World Studio Graphics Paused">
+          <VrCreatorStudio
+            key={galleryWorld?.key ?? 'default-vr-studio'}
+            initialProject={galleryWorld?.project}
+            initialViewMode={galleryWorld?.mode}
+            incomingCustomModel={pendingVrModel}
+            onConsumedCustomModel={() => setPendingVrModel(null)}
+          />
+        </WebglErrorBoundary>
       ) : tab === 'model-maker' ? (
-        <ModelMakerStudio onSendToVr={handleSendToVr} />
+        <WebglErrorBoundary title="3D Model Maker Graphics Paused">
+          <ModelMakerStudio onSendToVr={handleSendToVr} />
+        </WebglErrorBoundary>
+      ) : tab === 'gallery' ? (
+        <VrClassGallery onOpenWorld={handleOpenGalleryWorld} />
       ) : (
-        <ArLabsExperience />
+        <WebglErrorBoundary title="AR Labs Graphics Paused">
+          <ArLabsExperience />
+        </WebglErrorBoundary>
       )}
     </div>
   );

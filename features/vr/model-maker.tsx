@@ -121,7 +121,19 @@ export function ModelMakerStudio({
   }, [toast]);
 
   useEffect(() => {
-    setSavedModels(loadCustom3DModels());
+    const local = loadCustom3DModels();
+    setSavedModels(local);
+    fetch('/api/lms/3d-models', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { models?: Custom3DModel[] } | null) => {
+        if (!data?.models) return;
+        const merged = [
+          ...data.models,
+          ...local.filter((lm) => !data.models!.some((cm) => cm.id === lm.id))
+        ];
+        setSavedModels(merged);
+      })
+      .catch(() => undefined);
   }, []);
 
   // Optional live AR camera stream
@@ -538,7 +550,25 @@ export function ModelMakerStudio({
     setModel(saved);
     const next = saveCustom3DModel(saved);
     setSavedModels(next);
-    showToast(`Saved "${saved.name}" to My 3D Models (ready for VR & AR!)`);
+    showToast(`Saved "${saved.name}" (synced to VR & AR!)`);
+
+    // Cloud-sync to SQLite in the background when signed in
+    void fetch('/api/lms/3d-models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: saved, is_published: true })
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cloudModel: Custom3DModel | null) => {
+        if (!cloudModel?.id) return;
+        setModel(cloudModel);
+        setSavedModels((prev) => [
+          cloudModel,
+          ...prev.filter((m) => m.id !== cloudModel.id && m.id !== saved.id)
+        ]);
+      })
+      .catch(() => undefined);
+
     return saved;
   };
 

@@ -19,6 +19,7 @@ import {
   FolderOpen,
   Gamepad2,
   Glasses,
+  Globe,
   Grid,
   Layers,
   Maximize2,
@@ -118,18 +119,28 @@ interface ActiveShockwave {
 
 export function VrCreatorStudio({
   incomingCustomModel,
-  onConsumedCustomModel
+  onConsumedCustomModel,
+  initialProject,
+  initialViewMode
 }: {
   incomingCustomModel?: Custom3DModel | null;
   onConsumedCustomModel?: () => void;
+  initialProject?: VrWorldProject | null;
+  initialViewMode?: VrViewMode;
 } = {}) {
-  const [project, setProject] = useState<VrWorldProject>(() => cloneProject(VR_WORLD_TEMPLATES[0]));
+  const [project, setProject] = useState<VrWorldProject>(() =>
+    cloneProject(initialProject ?? VR_WORLD_TEMPLATES[0])
+  );
   const [customModels, setCustomModels] = useState<Custom3DModel[]>([]);
   const [history, setHistory] = useState<VrWorldProject[]>([]);
   const [future, setFuture] = useState<VrWorldProject[]>([]);
   const [savedWorlds, setSavedWorlds] = useState<VrWorldProject[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(VR_WORLD_TEMPLATES[0].objects[2]?.id ?? null);
-  const [viewMode, setViewMode] = useState<VrViewMode>('editor');
+  const [selectedId, setSelectedId] = useState<string | null>(
+    (initialProject ?? VR_WORLD_TEMPLATES[0]).objects[2]?.id ??
+      (initialProject ?? VR_WORLD_TEMPLATES[0]).objects[0]?.id ??
+      null
+  );
+  const [viewMode, setViewMode] = useState<VrViewMode>(initialViewMode ?? 'editor');
   const [gizmoMode, setGizmoMode] = useState<VrGizmoMode>('translate');
   const [leftTab, setLeftTab] = useState<'objects' | 'world' | 'saved'>('objects');
   const [easyMode, setEasyMode] = useState(true);
@@ -245,18 +256,52 @@ export function VrCreatorStudio({
     });
   }, []);
 
-  // Load saved worlds, custom 3D models & detect WebXR
+  // Load saved worlds (cloud + local), custom 3D models (cloud + local) & detect WebXR
   useEffect(() => {
-    setCustomModels(loadCustom3DModels());
+    const localModels = loadCustom3DModels();
+    setCustomModels(localModels);
+
+    let localWorlds: VrWorldProject[] = [];
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as VrWorldProject[];
-        if (Array.isArray(parsed)) setSavedWorlds(parsed);
+        if (Array.isArray(parsed)) {
+          localWorlds = parsed;
+          setSavedWorlds(parsed);
+        }
       }
     } catch {
       // ignore
     }
+
+    // Hydrate from SQLite cloud APIs when logged in
+    fetch('/api/lms/vr-worlds?scope=mine', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { worlds?: Array<{ project: VrWorldProject | null }> } | null) => {
+        if (!data?.worlds) return;
+        const cloudWorlds = data.worlds
+          .map((w) => w.project)
+          .filter((p): p is VrWorldProject => Boolean(p));
+        const merged = [
+          ...cloudWorlds,
+          ...localWorlds.filter((lw) => !cloudWorlds.some((cw) => cw.id === lw.id))
+        ];
+        setSavedWorlds(merged);
+      })
+      .catch(() => undefined);
+
+    fetch('/api/lms/3d-models', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { models?: Custom3DModel[] } | null) => {
+        if (!data?.models) return;
+        const merged = [
+          ...data.models,
+          ...localModels.filter((lm) => !data.models!.some((cm) => cm.id === lm.id))
+        ];
+        setCustomModels(merged);
+      })
+      .catch(() => undefined);
 
     const nav = navigator as Navigator & {
       xr?: { isSessionSupported?: (mode: string) => Promise<boolean> };
@@ -1284,16 +1329,52 @@ export function VrCreatorStudio({
     }
   };
 
-  const handleSaveWorld = () => {
+  const handleSaveWorld = async (publishAndSubmit = false) => {
     const updated: VrWorldProject = { ...project, updatedAt: new Date().toISOString() };
     const nextList = [updated, ...savedWorlds.filter((w) => w.id !== updated.id)].slice(0, 14);
     setSavedWorlds(nextList);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(nextList));
-      showToast(`Saved "${updated.name}" to My VR Worlds`);
     } catch {
-      showToast('Could not save to local storage');
+      // ignore local storage quota errors
     }
+
+    try {
+      const res = await fetch('/api/lms/vr-worlds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: updated.id.startsWith('tpl-') ? undefined : updated.id,
+          project: updated,
+          is_published: publishAndSubmit ? true : undefined,
+          submitted_for_grade: publishAndSubmit ? true : undefined
+        })
+      });
+      if (res.ok) {
+        const saved = (await res.json()) as { id: string; project?: VrWorldProject };
+        if (saved.project) {
+          setProject(saved.project);
+          setSavedWorlds((prev) => [
+            saved.project!,
+            ...prev.filter((w) => w.id !== saved.project!.id && w.id !== updated.id)
+          ]);
+        }
+        showToast(
+          publishAndSubmit
+            ? `Published "${updated.name}" to Class VR Gallery & Submitted for Grading!`
+            : `Cloud-saved "${updated.name}" to your account!`
+        );
+        return;
+      }
+    } catch {
+      // fallback to local save toast below
+    }
+
+    showToast(
+      publishAndSubmit
+        ? 'Sign in to publish to the Class VR Gallery (saved locally for now).'
+        : `Saved "${updated.name}" locally`
+    );
   };
 
   const handleDeleteSavedWorld = (id: string) => {
@@ -1645,10 +1726,19 @@ export function VrCreatorStudio({
           <button
             type="button"
             className="vr-studio__icon-btn"
-            onClick={handleSaveWorld}
-            title="Save VR World"
+            onClick={() => void handleSaveWorld(false)}
+            title="Save VR World to Cloud"
           >
             <Save size={14} />
+          </button>
+          <button
+            type="button"
+            className="vr-studio__icon-btn vr-studio__icon-btn--accent"
+            onClick={() => void handleSaveWorld(true)}
+            title="Publish to Class VR Gallery & Submit for Grading"
+          >
+            <Globe size={14} />
+            <span className="d-none d-xl-inline">Publish</span>
           </button>
           <button
             type="button"
