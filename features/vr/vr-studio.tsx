@@ -47,6 +47,7 @@ import {
 } from 'lucide-react';
 import { vrAudio } from '@/features/vr/vr-audio';
 import { renderVrAssetThumbnailsBatch } from '@/features/vr/vr-asset-thumbnails';
+import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import {
   loadCustom3DModels,
   type Custom3DModel
@@ -78,8 +79,15 @@ import {
 } from '@/features/vr/vr-types';
 import '@/features/vr/vr-studio.css';
 
-const STORAGE_KEY = 'steam-ccw-vr-worlds-v1';
-const ACTIVE_DRAFT_KEY = 'steam-ccw-vr-active-draft-v1';
+function getWorldsStorageKey(userId?: string | null): string {
+  const safeId = userId?.replace(/[^a-zA-Z0-9_-]/g, '');
+  return safeId ? `steam-ccw-vr-worlds-v1:${safeId}` : 'steam-ccw-vr-worlds-v1:guest';
+}
+
+function getActiveDraftKey(userId?: string | null): string {
+  const safeId = userId?.replace(/[^a-zA-Z0-9_-]/g, '');
+  return safeId ? `steam-ccw-vr-active-draft-v1:${safeId}` : 'steam-ccw-vr-active-draft-v1:guest';
+}
 
 const COLOR_SWATCHES = [
   '#00f0ff',
@@ -131,9 +139,14 @@ export function VrCreatorStudio({
   initialProject?: VrWorldProject | null;
   initialViewMode?: VrViewMode;
 } = {}) {
+  const { session } = useSupabaseAuth();
   const [project, setProject] = useState<VrWorldProject>(() =>
     cloneProject(initialProject ?? VR_WORLD_TEMPLATES[0])
   );
+  const activeUserIdRef = useRef<string | null>(session?.user?.id ?? null);
+  if (session?.user?.id) {
+    activeUserIdRef.current = session.user.id;
+  }
   const [customModels, setCustomModels] = useState<Custom3DModel[]>([]);
   const [history, setHistory] = useState<VrWorldProject[]>([]);
   const [future, setFuture] = useState<VrWorldProject[]>([]);
@@ -273,49 +286,75 @@ export function VrCreatorStudio({
     });
   }, []);
 
-  // Load saved worlds (cloud + local), restore active draft/latest world, custom 3D models & detect WebXR
+  // Load saved worlds (cloud + per-user local), restore active draft/latest world, custom 3D models & detect WebXR
   useEffect(() => {
+    let active = true;
     const localModels = loadCustom3DModels();
     setCustomModels(localModels);
 
-    let localWorlds: VrWorldProject[] = [];
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as VrWorldProject[];
-        if (Array.isArray(parsed)) {
-          localWorlds = parsed;
-          setSavedWorlds(parsed);
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    let restoredDraft: VrWorldProject | null = null;
-    if (!initialProject) {
+    const hydrateLocalForUser = (userId: string | null): { localWorlds: VrWorldProject[]; restoredDraft: VrWorldProject | null } => {
+      activeUserIdRef.current = userId;
+      let localWorlds: VrWorldProject[] = [];
       try {
-        const draftRaw = localStorage.getItem(ACTIVE_DRAFT_KEY);
-        if (draftRaw) {
-          const parsedDraft = JSON.parse(draftRaw) as VrWorldProject;
-          if (parsedDraft && typeof parsedDraft.name === 'string' && Array.isArray(parsedDraft.objects)) {
-            restoredDraft = cloneProject(parsedDraft);
-            lastSyncedSignatureRef.current = JSON.stringify(restoredDraft);
-            setProject(restoredDraft);
-            setSelectedId(restoredDraft.objects[0]?.id ?? null);
-            setSaveStatus('saved');
+        const raw = localStorage.getItem(getWorldsStorageKey(userId));
+        if (raw) {
+          const parsed = JSON.parse(raw) as VrWorldProject[];
+          if (Array.isArray(parsed)) {
+            localWorlds = parsed;
+            if (active) setSavedWorlds(parsed);
           }
         }
       } catch {
-        // ignore corrupted draft
+        // ignore
       }
-    }
-    hydratedRef.current = true;
 
-    // Hydrate from SQLite cloud APIs when logged in
+      let restoredDraft: VrWorldProject | null = null;
+      if (!initialProject && !userEditedRef.current) {
+        try {
+          const draftRaw = localStorage.getItem(getActiveDraftKey(userId));
+          if (draftRaw) {
+            const parsedDraft = JSON.parse(draftRaw) as VrWorldProject;
+            if (parsedDraft && typeof parsedDraft.name === 'string' && Array.isArray(parsedDraft.objects)) {
+              restoredDraft = cloneProject(parsedDraft);
+              lastSyncedSignatureRef.current = JSON.stringify(restoredDraft);
+              if (active) {
+                setProject(restoredDraft);
+                setSelectedId(restoredDraft.objects[0]?.id ?? null);
+                setSaveStatus('saved');
+              }
+            }
+          }
+        } catch {
+          // ignore corrupted draft
+        }
+      }
+      return { localWorlds, restoredDraft };
+    };
+
+    let initialLocalWorlds: VrWorldProject[] = [];
+    let initialRestoredDraft: VrWorldProject | null = null;
+    if (session?.user?.id) {
+      const hydrated = hydrateLocalForUser(session.user.id);
+      initialLocalWorlds = hydrated.localWorlds;
+      initialRestoredDraft = hydrated.restoredDraft;
+      hydratedRef.current = true;
+    }
+
+    // Hydrate from SQLite cloud APIs when logged in (also resolves exact userId on cold reload)
     fetch('/api/lms/vr-worlds?scope=mine', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { worlds?: Array<{ project: VrWorldProject | null }> } | null) => {
+      .then((data: { userId?: string; worlds?: Array<{ project: VrWorldProject | null }> } | null) => {
+        if (!active) return;
+        const resolvedUserId = data?.userId ?? session?.user?.id ?? null;
+        let localWorlds = initialLocalWorlds;
+        let restoredDraft = initialRestoredDraft;
+        if (!hydratedRef.current || activeUserIdRef.current !== resolvedUserId) {
+          const hydrated = hydrateLocalForUser(resolvedUserId);
+          localWorlds = hydrated.localWorlds;
+          restoredDraft = hydrated.restoredDraft;
+          hydratedRef.current = true;
+        }
+
         if (!data?.worlds) return;
         const cloudWorlds = data.worlds
           .map((w) => w.project)
@@ -340,19 +379,24 @@ export function VrCreatorStudio({
             setSelectedId(copy.objects[0]?.id ?? null);
             setSaveStatus('saved');
             try {
-              localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(copy));
+              localStorage.setItem(getActiveDraftKey(resolvedUserId), JSON.stringify(copy));
             } catch {
               // ignore
             }
           }
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active && !hydratedRef.current) {
+          hydrateLocalForUser(session?.user?.id ?? null);
+          hydratedRef.current = true;
+        }
+      });
 
     fetch('/api/lms/3d-models', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { models?: Custom3DModel[] } | null) => {
-        if (!data?.models) return;
+        if (!active || !data?.models) return;
         const merged = [
           ...data.models,
           ...localModels.filter((lm) => !data.models!.some((cm) => cm.id === lm.id))
@@ -367,11 +411,18 @@ export function VrCreatorStudio({
     if (nav.xr?.isSessionSupported) {
       nav.xr
         .isSessionSupported('immersive-vr')
-        .then((ok) => setXrSupported(Boolean(ok)))
-        .catch(() => setXrSupported(false));
+        .then((ok) => {
+          if (active) setXrSupported(Boolean(ok));
+        })
+        .catch(() => {
+          if (active) setXrSupported(false);
+        });
     }
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [session?.user?.id]);
 
   // Auto-save active project edits to localStorage immediately (350ms) and cloud SQLite (1.5s)
   useEffect(() => {
@@ -390,7 +441,7 @@ export function VrCreatorStudio({
     const localTimer = window.setTimeout(() => {
       const stamped: VrWorldProject = { ...project, updatedAt: new Date().toISOString() };
       try {
-        localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(stamped));
+        localStorage.setItem(getActiveDraftKey(activeUserIdRef.current), JSON.stringify(stamped));
       } catch {
         // ignore quota errors
       }
@@ -419,7 +470,7 @@ export function VrCreatorStudio({
                   : prev;
               lastSyncedSignatureRef.current = JSON.stringify(next);
               try {
-                localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(next));
+                localStorage.setItem(getActiveDraftKey(activeUserIdRef.current), JSON.stringify(next));
               } catch {
                 // ignore
               }
@@ -431,7 +482,7 @@ export function VrCreatorStudio({
                 ...prev.filter((w) => w.id !== persisted.id && w.id !== snapshot.id)
               ].slice(0, 14);
               try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(nextList));
+                localStorage.setItem(getWorldsStorageKey(activeUserIdRef.current), JSON.stringify(nextList));
               } catch {
                 // ignore
               }
@@ -468,7 +519,7 @@ export function VrCreatorStudio({
         updatedAt: new Date().toISOString()
       };
       try {
-        localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(snapshot));
+        localStorage.setItem(getActiveDraftKey(activeUserIdRef.current), JSON.stringify(snapshot));
       } catch {
         // ignore quota errors
       }
@@ -1535,8 +1586,8 @@ export function VrCreatorStudio({
     const nextList = [updated, ...savedWorlds.filter((w) => w.id !== updated.id)].slice(0, 14);
     setSavedWorlds(nextList);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextList));
-      localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(updated));
+      localStorage.setItem(getWorldsStorageKey(activeUserIdRef.current), JSON.stringify(nextList));
+      localStorage.setItem(getActiveDraftKey(activeUserIdRef.current), JSON.stringify(updated));
     } catch {
       // ignore local storage quota errors
     }
@@ -1564,8 +1615,8 @@ export function VrCreatorStudio({
               ...prev.filter((w) => w.id !== persisted.id && w.id !== updated.id)
             ].slice(0, 14);
             try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(syncedList));
-              localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(persisted));
+              localStorage.setItem(getWorldsStorageKey(activeUserIdRef.current), JSON.stringify(syncedList));
+              localStorage.setItem(getActiveDraftKey(activeUserIdRef.current), JSON.stringify(persisted));
             } catch {
               // ignore
             }
@@ -1600,7 +1651,7 @@ export function VrCreatorStudio({
     const nextList = savedWorlds.filter((w) => w.id !== id);
     setSavedWorlds(nextList);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextList));
+      localStorage.setItem(getWorldsStorageKey(activeUserIdRef.current), JSON.stringify(nextList));
     } catch {
       // ignore
     }
