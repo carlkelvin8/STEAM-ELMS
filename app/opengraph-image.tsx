@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { ImageResponse } from 'next/og';
 
 export const alt = 'Saint Francis LMS — STEAM Learning & Analytics Platform';
@@ -13,6 +15,9 @@ const STEAM_PILLARS = [
 ];
 
 export default function OpenGraphImage() {
+  const iconBase64 = readFileSync(join(process.cwd(), 'public', 'icon-512.png')).toString('base64');
+  const iconDataUri = `data:image/png;base64,${iconBase64}`;
+
   return new ImageResponse(
     (
       <div
@@ -36,40 +41,14 @@ export default function OpenGraphImage() {
             gap: '24px'
           }}
         >
-          <svg width="88" height="88" viewBox="0 0 64 64" fill="none">
-            <defs>
-              <linearGradient id="ogLogoGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#4f46e5" />
-                <stop offset="55%" stopColor="#6366f1" />
-                <stop offset="100%" stopColor="#0ea5e9" />
-              </linearGradient>
-            </defs>
-            <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#ogLogoGrad)" />
-            <ellipse
-              cx="32"
-              cy="25"
-              rx="17"
-              ry="7.5"
-              transform="rotate(-22 32 25)"
-              stroke="#ffffff"
-              strokeOpacity="0.45"
-              strokeWidth="2"
-            />
-            <path
-              d="M32 13L34.7 21.3L43 24L34.7 26.7L32 35L29.3 26.7L21 24L29.3 21.3L32 13Z"
-              fill="#ffffff"
-            />
-            <path
-              d="M15 34.5C15 33.4 15.9 32.6 17 32.8C22.4 33.7 27.6 35.7 31 38.6V49.2C27.2 46.7 22 45.2 16.6 44.6C15.7 44.5 15 43.7 15 42.8V34.5Z"
-              fill="#ffffff"
-              fillOpacity="0.94"
-            />
-            <path
-              d="M49 34.5C49 33.4 48.1 32.6 47 32.8C41.6 33.7 36.4 35.7 33 38.6V49.2C36.8 46.7 42 45.2 47.4 44.6C48.3 44.5 49 43.7 49 42.8V34.5Z"
-              fill="#ffffff"
-              fillOpacity="0.8"
-            />
-          </svg>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={iconDataUri}
+            alt="STEAM-CCW Logo"
+            width={88}
+            height={88}
+            style={{ borderRadius: '20px' }}
+          />
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <div style={{ fontSize: '20px', fontWeight: 700, color: '#93c5fd', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
               Academic STEAM Platform
