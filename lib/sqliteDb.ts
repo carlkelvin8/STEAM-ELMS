@@ -315,6 +315,37 @@ function initSchema(db: SqliteDatabase) {
       FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE,
       FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS vr_worlds (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      environment TEXT NOT NULL DEFAULT 'cyber-neon',
+      data_json TEXT NOT NULL,
+      is_published INTEGER NOT NULL DEFAULT 0,
+      submitted_for_grade INTEGER NOT NULL DEFAULT 0,
+      grade_score REAL,
+      instructor_remarks TEXT,
+      graded_by TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS custom_3d_models (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Custom',
+      parts_json TEXT NOT NULL,
+      is_published INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
+    );
   `);
 
   const announcementCols = db.prepare(`PRAGMA table_info(announcements)`).all() as Array<{ name: string }>;
