@@ -8,7 +8,7 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="Create your account"
-      description="Register as a student or instructor to access courses, assessments, and progress tracking."
+      description="Register as a student to access courses, assessments, and progress tracking."
       footer={
         <>
           Already have an account?{' '}

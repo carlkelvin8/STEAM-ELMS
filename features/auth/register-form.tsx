@@ -1,16 +1,11 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Eye, EyeOff, GraduationCap, Lock, Mail, Presentation } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { signUpWithEmail } from '@/services/authService';
-
-const roleOptions = [
-  { value: 'student', label: 'Student', hint: 'Take courses', icon: GraduationCap },
-  { value: 'instructor', label: 'Instructor', hint: 'Teach & grade', icon: Presentation }
-] as const;
 
 const strengthColors = ['var(--danger)', 'var(--warning)', 'var(--info)', 'var(--success)'];
 const strengthLabels = ['Weak', 'Fair', 'Good', 'Strong'];
@@ -30,7 +25,6 @@ export function RegisterForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<'student' | 'instructor'>('student');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +38,7 @@ export function RegisterForm() {
     setError(null);
 
     try {
-      await signUpWithEmail({ email, password, firstName, lastName, role });
+      await signUpWithEmail({ email, password, firstName, lastName, role: 'student' });
       setMessage('Registration successful. Check your email for verification instructions.');
       setFirstName('');
       setLastName('');
@@ -69,24 +63,6 @@ export function RegisterForm() {
           {error}
         </Alert>
       ) : null}
-
-      <fieldset className="mb-4">
-        <legend className="form-label float-none">I am joining as</legend>
-        <div className="segmented">
-          {roleOptions.map(({ value, label, hint, icon: Icon }) => (
-            <label key={value} className="segmented__option">
-              <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} />
-              <Icon size={18} />
-              <span>
-                <span className="d-block fw-semibold text-strong small">{label}</span>
-                <span className="d-block text-muted" style={{ fontSize: '0.75rem' }}>
-                  {hint}
-                </span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
 
       <div className="row g-3 mb-3">
         <div className="col-sm-6">
