@@ -55,7 +55,14 @@ export type VrObjectKind =
   | 'campus-bench'
   | 'campus-lamp'
   | 'solar-canopy'
-  | 'courtyard-plaza';
+  | 'courtyard-plaza'
+  | 'campus-classroom'
+  | 'campus-gym'
+  | 'campus-oval'
+  | 'campus-flagpole'
+  | 'campus-canteen'
+  | 'campus-parking'
+  | 'campus-fence';
 
 export type VrMaterialStyle =
   | 'standard'
@@ -510,6 +517,76 @@ export const VR_ASSET_CATALOG: VrAssetCatalogItem[] = [
     defaultAnimation: 'none',
     defaultY: 0,
     description: 'Interlocking sandstone courtyard paving slab'
+  },
+  {
+    kind: 'campus-classroom',
+    label: 'Classroom Block',
+    category: 'Campus Architecture',
+    defaultColor: '#e7e5e4',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Single-story verandah classroom block with custom sign'
+  },
+  {
+    kind: 'campus-gym',
+    label: 'Assembly Hall / Gym',
+    category: 'Campus Architecture',
+    defaultColor: '#1e3a8a',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Pitched-roof school gymnasium & multi-purpose hall'
+  },
+  {
+    kind: 'campus-oval',
+    label: 'School Sports Oval',
+    category: 'Campus Architecture',
+    defaultColor: '#65a352',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Australian grass sports oval with markings & goalposts'
+  },
+  {
+    kind: 'campus-flagpole',
+    label: 'Flagpole Plaza',
+    category: 'Campus Architecture',
+    defaultColor: '#1d4ed8',
+    defaultMaterial: 'metallic',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Front-of-school ceremonial flagpole with school color'
+  },
+  {
+    kind: 'campus-canteen',
+    label: 'School Canteen',
+    category: 'Campus Architecture',
+    defaultColor: '#b45309',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Tuckshop kiosk with serving window, awning & sign'
+  },
+  {
+    kind: 'campus-parking',
+    label: 'Carpark / Bus Bay',
+    category: 'Campus Architecture',
+    defaultColor: '#334155',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Asphalt drop-off zone with painted parking bays'
+  },
+  {
+    kind: 'campus-fence',
+    label: 'Campus Fence',
+    category: 'Campus Architecture',
+    defaultColor: '#9a5b3e',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Modular brick-pier & steel-slat school perimeter fence'
   },
   // STEAM & Robotics
   {

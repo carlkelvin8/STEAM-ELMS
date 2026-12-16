@@ -1889,7 +1889,7 @@ export function VrCreatorStudio({
                 className={`vr-studio__dock-tab ${leftTab === 'objects' ? 'is-active' : ''}`}
                 onClick={() => setLeftTab('objects')}
               >
-                36 Assets
+                43 Assets
               </button>
               <button
                 type="button"
@@ -1926,7 +1926,7 @@ export function VrCreatorStudio({
                         type="text"
                         className="vr-studio__input"
                         style={{ paddingLeft: 30 }}
-                        placeholder="Search 36 models..."
+                        placeholder="Search 43 models..."
                         value={assetSearch}
                         onChange={(e) => setAssetSearch(e.target.value)}
                       />
@@ -2755,17 +2755,21 @@ export function VrCreatorStudio({
                     />
                   </div>
 
-                  {(selectedObject.kind === 'text-banner' || selectedObject.kind === 'campus-gate') && (
+                  {(selectedObject.kind === 'text-banner' ||
+                    selectedObject.kind === 'campus-gate' ||
+                    selectedObject.kind === 'campus-classroom' ||
+                    selectedObject.kind === 'campus-gym' ||
+                    selectedObject.kind === 'campus-canteen') && (
                     <div className="vr-studio__field">
                       <span className="vr-studio__field-row">
-                        {selectedObject.kind === 'campus-gate' ? 'School Entrance Sign Text' : '3D Hologram Text'}
+                        {selectedObject.kind === 'text-banner' ? '3D Hologram Text' : 'Building / Gate Sign Text'}
                       </span>
                       <input
                         type="text"
                         className="vr-studio__input"
                         value={selectedObject.bannerText ?? ''}
                         onChange={(e) => updateSelected({ bannerText: e.target.value })}
-                        placeholder="STEAM-CCW CAMPUS"
+                        placeholder="e.g. BLOCK A - SCIENCE"
                       />
                     </div>
                   )}

@@ -6,13 +6,13 @@ import { MODEL_BLUEPRINTS, MODEL_PART_CATALOG } from '../features/vr/custom-mode
 import { getSqliteDb } from '../lib/sqliteDb.ts';
 
 describe('VR Creator Studio & 3D Model Maker', () => {
-  it('provides 10 immersive environments and 36 procedural 3D assets including campus architecture', () => {
+  it('provides 10 immersive environments and 43 procedural 3D assets including 19 campus models', () => {
     assert.equal(Object.keys(VR_ENVIRONMENTS).length, 10);
-    assert.equal(VR_ASSET_CATALOG.length, 36);
+    assert.equal(VR_ASSET_CATALOG.length, 43);
     assert.ok('aus-campus' in VR_ENVIRONMENTS);
     assert.ok('aus-sunset' in VR_ENVIRONMENTS);
     const campusAssets = VR_ASSET_CATALOG.filter((a) => a.category === 'Campus Architecture');
-    assert.equal(campusAssets.length, 12);
+    assert.equal(campusAssets.length, 19);
     for (const env of Object.values(VR_ENVIRONMENTS)) {
       assert.ok(env.name.length > 0);
       assert.ok(env.audioBaseHz > 30);

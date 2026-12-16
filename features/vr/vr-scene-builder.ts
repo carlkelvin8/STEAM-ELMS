@@ -769,7 +769,14 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
     case 'campus-bench':
     case 'campus-lamp':
     case 'solar-canopy':
-    case 'courtyard-plaza': {
+    case 'courtyard-plaza':
+    case 'campus-classroom':
+    case 'campus-gym':
+    case 'campus-oval':
+    case 'campus-flagpole':
+    case 'campus-canteen':
+    case 'campus-parking':
+    case 'campus-fence': {
       const arch = buildCampusArchitectureModel(obj.kind as CampusAssetKind, {
         accentHex: obj.color,
         labelText: obj.bannerText || obj.name

@@ -13,7 +13,14 @@ export type CampusAssetKind =
   | 'campus-bench'
   | 'campus-lamp'
   | 'solar-canopy'
-  | 'courtyard-plaza';
+  | 'courtyard-plaza'
+  | 'campus-classroom'
+  | 'campus-gym'
+  | 'campus-oval'
+  | 'campus-flagpole'
+  | 'campus-canteen'
+  | 'campus-parking'
+  | 'campus-fence';
 
 function createSignTexture(text: string): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
@@ -46,12 +53,22 @@ export function buildCampusArchitectureModel(
   opts?: { accentHex?: string; labelText?: string }
 ): THREE.Group {
   const group = new THREE.Group();
+  const customTint = opts?.accentHex;
   const concreteMat = createArchMaterial('concrete', { repeatX: 2, repeatY: 1 });
-  const brickMat = createArchMaterial('brick', { repeatX: 3, repeatY: 1 });
+  const brickMat = createArchMaterial('brick', {
+    repeatX: 3,
+    repeatY: 1,
+    tint: customTint && customTint.toLowerCase() !== '#c28562' ? customTint : undefined
+  });
   const timberMat = createArchMaterial('timber', { repeatX: 2, repeatY: 1 });
   const glassMat = createArchMaterial('glass-facade', { repeatX: 3, repeatY: 1 });
   const paverMat = createArchMaterial('paver', { repeatX: 4, repeatY: 4 });
   const solarMat = createArchMaterial('solar', { repeatX: 3, repeatY: 2 });
+  const accentTrimMat = new THREE.MeshStandardMaterial({
+    color: customTint || '#1e3a8a',
+    metalness: 0.45,
+    roughness: 0.38
+  });
   const steelMat = new THREE.MeshStandardMaterial({
     color: '#1e293b',
     metalness: 0.85,
@@ -531,6 +548,268 @@ export function buildCampusArchitectureModel(
       curb.position.y = 0.05;
       curb.receiveShadow = true;
       group.add(curb);
+      break;
+    }
+
+    case 'campus-classroom': {
+      // Classic single-story Australian classroom block with covered verandah, steps & windows
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.45, 5.8), concreteMat);
+      deck.position.y = 0.225;
+      deck.receiveShadow = true;
+      deck.castShadow = true;
+      group.add(deck);
+
+      const walls = new THREE.Mesh(
+        new THREE.BoxGeometry(9.0, 3.0, 4.2),
+        createArchMaterial('concrete', { repeatX: 3, repeatY: 1, tint: customTint || '#e7e5e4' })
+      );
+      walls.position.set(0, 1.95, -0.5);
+      walls.castShadow = true;
+      walls.receiveShadow = true;
+      group.add(walls);
+
+      // Wide classroom windows
+      const win = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.35, 0.15), glassMat);
+      win.position.set(0, 2.25, 1.62);
+      group.add(win);
+
+      // Verandah roof & Colorbond-style pitched overhang
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.22, 6.4), accentTrimMat);
+      roof.position.set(0, 3.62, 0.1);
+      roof.rotation.x = 0.07;
+      roof.castShadow = true;
+      group.add(roof);
+
+      // Verandah posts
+      [-4.4, -1.5, 1.5, 4.4].forEach((px) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 10), steelMat);
+        post.position.set(px, 1.95, 2.7);
+        post.castShadow = true;
+        group.add(post);
+      });
+
+      // Entrance steps
+      const steps = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.24, 0.7), concreteMat);
+      steps.position.set(0, 0.12, 3.2);
+      group.add(steps);
+
+      if (opts?.labelText) {
+        const signTex = createSignTexture(opts.labelText);
+        const sign = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.4, 0.55),
+          new THREE.MeshStandardMaterial({ map: signTex ?? undefined, roughness: 0.3 })
+        );
+        sign.position.set(0, 3.25, 2.86);
+        group.add(sign);
+      }
+      break;
+    }
+
+    case 'campus-gym': {
+      // Large school gymnasium / multi-purpose assembly hall with pitched roof & clerestory glass
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.36, 9.6), concreteMat);
+      floor.position.y = 0.18;
+      floor.receiveShadow = true;
+      group.add(floor);
+
+      const lowerWalls = new THREE.Mesh(new THREE.BoxGeometry(13.8, 3.2, 8.8), brickMat);
+      lowerWalls.position.y = 1.96;
+      lowerWalls.castShadow = true;
+      lowerWalls.receiveShadow = true;
+      group.add(lowerWalls);
+
+      // Clerestory glass band
+      const clerestory = new THREE.Mesh(new THREE.BoxGeometry(13.9, 1.4, 8.9), glassMat);
+      clerestory.position.y = 4.25;
+      group.add(clerestory);
+
+      // Pitched architectural Colorbond roof (two angled slabs)
+      const leftRoof = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.24, 5.2), accentTrimMat);
+      leftRoof.position.set(0, 5.55, -2.35);
+      leftRoof.rotation.x = -0.22;
+      leftRoof.castShadow = true;
+      group.add(leftRoof);
+
+      const rightRoof = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.24, 5.2), accentTrimMat);
+      rightRoof.position.set(0, 5.55, 2.35);
+      rightRoof.rotation.x = 0.22;
+      rightRoof.castShadow = true;
+      group.add(rightRoof);
+
+      // Double foyer entry doors
+      const foyer = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, 0.4), glassMat);
+      foyer.position.set(0, 1.65, 4.45);
+      group.add(foyer);
+
+      if (opts?.labelText) {
+        const signTex = createSignTexture(opts.labelText);
+        const sign = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.2, 0.72),
+          new THREE.MeshStandardMaterial({ map: signTex ?? undefined, roughness: 0.3 })
+        );
+        sign.position.set(0, 3.25, 4.55);
+        group.add(sign);
+      }
+      break;
+    }
+
+    case 'campus-oval': {
+      // Iconic Australian school grass sports oval with white boundary markings & goalposts
+      const turf = new THREE.Mesh(
+        new THREE.CylinderGeometry(9.5, 9.5, 0.12, 48),
+        createArchMaterial('grass', { repeatX: 8, repeatY: 8, tint: '#65a352' })
+      );
+      turf.scale.set(1.35, 1, 0.92);
+      turf.position.y = 0.06;
+      turf.receiveShadow = true;
+      group.add(turf);
+
+      const lineMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+      const boundary = new THREE.Mesh(new THREE.RingGeometry(8.6, 8.75, 48), lineMat);
+      boundary.rotation.x = -Math.PI / 2;
+      boundary.scale.set(1.35, 0.92, 1);
+      boundary.position.y = 0.13;
+      group.add(boundary);
+
+      const centerSquare = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.62, 4), lineMat);
+      centerSquare.rotation.x = -Math.PI / 2;
+      centerSquare.rotation.z = Math.PI / 4;
+      centerSquare.position.y = 0.13;
+      group.add(centerSquare);
+
+      // AFL / Rugby / Soccer goalposts at both ends
+      const postMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 });
+      [-11.2, 11.2].forEach((gx) => {
+        [-1.4, -0.55, 0.55, 1.4].forEach((gz, idx) => {
+          const isTall = idx === 1 || idx === 2;
+          const h = isTall ? 3.8 : 2.5;
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, h, 8), postMat);
+          post.position.set(gx, h / 2, gz);
+          post.castShadow = true;
+          group.add(post);
+        });
+      });
+      break;
+    }
+
+    case 'campus-flagpole': {
+      // Front-of-school ceremonial flagpole plaza
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.45, 0.36, 8), concreteMat);
+      plinth.position.y = 0.18;
+      plinth.receiveShadow = true;
+      group.add(plinth);
+
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.09, 7.2, 12),
+        new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.9, roughness: 0.18 })
+      );
+      pole.position.y = 3.8;
+      pole.castShadow = true;
+      group.add(pole);
+
+      const finial = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 14, 14),
+        new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.9, roughness: 0.15 })
+      );
+      finial.position.y = 7.45;
+      group.add(finial);
+
+      const flag = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 1.15, 0.04),
+        new THREE.MeshStandardMaterial({ color: customTint || '#1d4ed8', roughness: 0.7 })
+      );
+      flag.position.set(1.08, 6.65, 0);
+      flag.castShadow = true;
+      group.add(flag);
+      break;
+    }
+
+    case 'campus-canteen': {
+      // School Canteen / Tuckshop pavilion with serving window, awning & outdoor seating
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.24, 5.4), paverMat);
+      pad.position.y = 0.12;
+      pad.receiveShadow = true;
+      group.add(pad);
+
+      const kiosk = new THREE.Mesh(new THREE.BoxGeometry(6.4, 3.0, 3.2), brickMat);
+      kiosk.position.set(0, 1.74, -0.8);
+      kiosk.castShadow = true;
+      group.add(kiosk);
+
+      // Serving counter window & bench
+      const counterWindow = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 0.18), glassMat);
+      counterWindow.position.set(0, 1.95, 0.82);
+      group.add(counterWindow);
+
+      const counterShelf = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.12, 0.55), timberMat);
+      counterShelf.position.set(0, 1.32, 1.05);
+      group.add(counterShelf);
+
+      // Shaded awning
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.16, 2.2), accentTrimMat);
+      awning.position.set(0, 3.1, 1.4);
+      awning.rotation.x = 0.22;
+      awning.castShadow = true;
+      group.add(awning);
+
+      const signTex = createSignTexture(opts?.labelText || 'SCHOOL CANTEEN');
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.8, 0.58),
+        new THREE.MeshStandardMaterial({ map: signTex ?? undefined, roughness: 0.3 })
+      );
+      sign.position.set(0, 3.55, 0.85);
+      group.add(sign);
+      break;
+    }
+
+    case 'campus-parking': {
+      // School drop-off / carpark bay with white lane markings
+      const lot = new THREE.Mesh(
+        new THREE.BoxGeometry(12.0, 0.08, 6.4),
+        createArchMaterial('asphalt', { repeatX: 4, repeatY: 2 })
+      );
+      lot.position.y = 0.04;
+      lot.receiveShadow = true;
+      group.add(lot);
+
+      const lineMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+      for (let x = -4.5; x <= 4.5; x += 2.25) {
+        const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 3.8), lineMat);
+        stripe.rotation.x = -Math.PI / 2;
+        stripe.position.set(x, 0.09, -0.9);
+        group.add(stripe);
+      }
+
+      const curbFront = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.2, 0.3), concreteMat);
+      curbFront.position.set(0, 0.1, -3.25);
+      group.add(curbFront);
+      break;
+    }
+
+    case 'campus-fence': {
+      // Modular architectural school perimeter fence (brick piers + steel slats)
+      [-4.0, 0, 4.0].forEach((px) => {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.1, 0.45), brickMat);
+        pier.position.set(px, 1.05, 0);
+        pier.castShadow = true;
+        group.add(pier);
+      });
+
+      const railTop = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.08, 0.08), steelMat);
+      railTop.position.set(0, 1.85, 0);
+      group.add(railTop);
+
+      const railBot = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.08, 0.08), steelMat);
+      railBot.position.set(0, 0.25, 0);
+      group.add(railBot);
+
+      for (let x = -3.7; x <= 3.7; x += 0.28) {
+        if (Math.abs(x) < 0.26) continue;
+        const picket = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.65, 0.04), steelMat);
+        picket.position.set(x, 1.05, 0);
+        picket.castShadow = true;
+        group.add(picket);
+      }
       break;
     }
   }
