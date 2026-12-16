@@ -4,7 +4,16 @@ export type VrEnvironmentId =
   | 'mars-outpost'
   | 'ocean-abyss'
   | 'alpine-aurora'
-  | 'holo-lab';
+  | 'holo-lab'
+  | 'volcanic-forge'
+  | 'cyber-temple';
+
+export type VrWeatherMode =
+  | 'clear'
+  | 'neon-rain'
+  | 'snowstorm'
+  | 'meteors'
+  | 'embers';
 
 export type VrObjectKind =
   | 'cube'
@@ -15,14 +24,22 @@ export type VrObjectKind =
   | 'platform'
   | 'glass-dome'
   | 'neon-arch'
+  | 'staircase'
+  | 'laser-bridge'
   | 'atom-model'
   | 'dna-helix'
   | 'ringed-planet'
+  | 'solar-orrery'
+  | 'robot-arm'
+  | 'rocket-ship'
+  | 'wind-turbine'
+  | 'tesla-coil'
   | 'crystal-cluster'
   | 'lowpoly-tree'
   | 'holo-beacon'
   | 'cyber-drone'
-  | 'info-monolith';
+  | 'info-monolith'
+  | 'text-banner';
 
 export type VrMaterialStyle =
   | 'standard'
@@ -41,13 +58,24 @@ export type VrAnimationMode =
 export type VrInteractionAction =
   | 'none'
   | 'info'
+  | 'quiz'
   | 'teleport'
   | 'burst'
-  | 'chime';
+  | 'chime'
+  | 'synth-pad';
 
-export type VrViewMode = 'editor' | 'walkthrough' | 'vr-stereo';
+export type VrViewMode = 'editor' | 'walkthrough' | 'vr-stereo' | 'cinematic';
+
+export type VrGizmoMode = 'translate' | 'rotate' | 'scale';
 
 export type Vec3Tuple = [number, number, number];
+
+export interface VrQuizData {
+  question: string;
+  options: [string, string, string];
+  correctIndex: number;
+  explanation?: string;
+}
 
 export interface VrSceneObject {
   id: string;
@@ -60,20 +88,29 @@ export interface VrSceneObject {
   accentColor?: string;
   material: VrMaterialStyle;
   emissiveIntensity: number; // 0..3
+  castLight?: boolean;
   animation: VrAnimationMode;
   animationSpeed: number; // 0.2..3
   interaction: VrInteractionAction;
   infoTitle?: string;
   infoBody?: string;
+  bannerText?: string;
+  synthNoteHz?: number;
+  quiz?: VrQuizData;
   locked?: boolean;
 }
 
 export interface VrWorldLighting {
   ambientIntensity: number; // 0.1..2
   sunIntensity: number; // 0.2..3
+  sunElevation: number; // 5..85 degrees
+  sunAzimuth: number; // 0..360 degrees
   fogDensity: number; // 0..0.06
-  particleCount: number; // 0..1800
+  particleCount: number; // 0..2000
+  weather: VrWeatherMode;
   bloomGlow: boolean;
+  bloomStrength: number; // 0..2.2
+  bloomRadius: number; // 0..1.2
   showGrid: boolean;
 }
 
@@ -104,13 +141,14 @@ export interface VrEnvironmentPreset {
   defaultFogDensity: number;
   defaultAmbient: number;
   defaultSun: number;
+  defaultWeather: VrWeatherMode;
   audioBaseHz: number;
 }
 
 export interface VrAssetCatalogItem {
   kind: VrObjectKind;
   label: string;
-  category: 'Architecture' | 'Primitives' | 'STEAM & Sci-Fi';
+  category: 'STEAM & Robotics' | 'Sci-Fi & Nature' | 'Architecture' | 'Primitives';
   defaultColor: string;
   defaultMaterial: VrMaterialStyle;
   defaultAnimation: VrAnimationMode;
@@ -123,8 +161,8 @@ export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
     id: 'cyber-neon',
     name: 'Cyber Neon Grid',
     tagline: 'Synthwave horizon with glowing neon fog & pulse grid',
-    skyTop: '#050314',
-    skyHorizon: '#1c0b3b',
+    skyTop: '#040212',
+    skyHorizon: '#230b4a',
     fogColor: '#120826',
     groundColor: '#090617',
     gridColor: '#00f0ff',
@@ -132,17 +170,18 @@ export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
     ambientColor: '#6d4aff',
     sunColor: '#38bdf8',
     particleColor: '#22d3ee',
-    defaultFogDensity: 0.018,
+    defaultFogDensity: 0.017,
     defaultAmbient: 0.85,
     defaultSun: 1.4,
+    defaultWeather: 'neon-rain',
     audioBaseHz: 65.41
   },
   'deep-space': {
     id: 'deep-space',
     name: 'Deep Space Nebula',
-    tagline: '3D cosmic starfield, zero-G lighting & nebula dust',
-    skyTop: '#02040a',
-    skyHorizon: '#0b1633',
+    tagline: '3D cosmic starfield, meteor trails & zero-G lighting',
+    skyTop: '#010308',
+    skyHorizon: '#0b1738',
     fogColor: '#040814',
     groundColor: '#060a18',
     gridColor: '#3b82f6',
@@ -150,9 +189,10 @@ export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
     ambientColor: '#3b82f6',
     sunColor: '#e0f2fe',
     particleColor: '#c7d2fe',
-    defaultFogDensity: 0.01,
-    defaultAmbient: 0.7,
-    defaultSun: 1.6,
+    defaultFogDensity: 0.009,
+    defaultAmbient: 0.72,
+    defaultSun: 1.65,
+    defaultWeather: 'meteors',
     audioBaseHz: 55.0
   },
   'mars-outpost': {
@@ -160,7 +200,7 @@ export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
     name: 'Mars Outpost',
     tagline: 'Crimson dust storms, Martian dunes & harsh solar glare',
     skyTop: '#240b08',
-    skyHorizon: '#7c2d12',
+    skyHorizon: '#8a3214',
     fogColor: '#5c1f0e',
     groundColor: '#451a0e',
     gridColor: '#fb923c',
@@ -168,9 +208,10 @@ export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
     ambientColor: '#fdba74',
     sunColor: '#ffedd5',
     particleColor: '#fdba74',
-    defaultFogDensity: 0.02,
+    defaultFogDensity: 0.019,
     defaultAmbient: 0.9,
     defaultSun: 2.0,
+    defaultWeather: 'embers',
     audioBaseHz: 73.42
   },
   'ocean-abyss': {
@@ -186,9 +227,10 @@ export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
     ambientColor: '#2dd4bf',
     sunColor: '#67e8f9',
     particleColor: '#5eead4',
-    defaultFogDensity: 0.024,
+    defaultFogDensity: 0.022,
     defaultAmbient: 0.95,
     defaultSun: 1.3,
+    defaultWeather: 'clear',
     audioBaseHz: 61.74
   },
   'alpine-aurora': {
@@ -204,10 +246,49 @@ export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
     ambientColor: '#93c5fd',
     sunColor: '#d1fae5',
     particleColor: '#f0fdfa',
-    defaultFogDensity: 0.016,
+    defaultFogDensity: 0.015,
     defaultAmbient: 0.9,
     defaultSun: 1.5,
+    defaultWeather: 'snowstorm',
     audioBaseHz: 82.41
+  },
+  'volcanic-forge': {
+    id: 'volcanic-forge',
+    name: 'Volcanic Magma Forge',
+    tagline: 'Obsidian caldera, rising fire embers & crimson rim glow',
+    skyTop: '#140404',
+    skyHorizon: '#59120b',
+    fogColor: '#2b0907',
+    groundColor: '#1a0a0a',
+    gridColor: '#ef4444',
+    accentColor: '#f97316',
+    ambientColor: '#fb7185',
+    sunColor: '#fca5a5',
+    particleColor: '#fb923c',
+    defaultFogDensity: 0.02,
+    defaultAmbient: 0.78,
+    defaultSun: 1.85,
+    defaultWeather: 'embers',
+    audioBaseHz: 49.0
+  },
+  'cyber-temple': {
+    id: 'cyber-temple',
+    name: 'Golden Twilight Temple',
+    tagline: 'Amber sunset horizon, violet mist & futuristic monoliths',
+    skyTop: '#171033',
+    skyHorizon: '#b45309',
+    fogColor: '#3b1d45',
+    groundColor: '#1e162e',
+    gridColor: '#f59e0b',
+    accentColor: '#fbbf24',
+    ambientColor: '#fcd34d',
+    sunColor: '#fef08a',
+    particleColor: '#fde68a',
+    defaultFogDensity: 0.014,
+    defaultAmbient: 0.95,
+    defaultSun: 1.9,
+    defaultWeather: 'clear',
+    audioBaseHz: 69.3
   },
   'holo-lab': {
     id: 'holo-lab',
@@ -222,49 +303,111 @@ export const VR_ENVIRONMENTS: Record<VrEnvironmentId, VrEnvironmentPreset> = {
     ambientColor: '#ffffff',
     sunColor: '#ffffff',
     particleColor: '#3b82f6',
-    defaultFogDensity: 0.009,
+    defaultFogDensity: 0.008,
     defaultAmbient: 1.15,
     defaultSun: 1.8,
+    defaultWeather: 'clear',
     audioBaseHz: 98.0
   }
 };
 
 export const VR_ASSET_CATALOG: VrAssetCatalogItem[] = [
-  // STEAM & Sci-Fi
+  // STEAM & Robotics
   {
     kind: 'atom-model',
     label: 'Quantum Atom',
-    category: 'STEAM & Sci-Fi',
+    category: 'STEAM & Robotics',
     defaultColor: '#38bdf8',
     defaultMaterial: 'neon',
     defaultAnimation: 'spin',
-    defaultY: 2.2,
+    defaultY: 2.4,
     description: 'Nucleus with 3 glowing orbital electron rings'
   },
   {
     kind: 'dna-helix',
     label: 'DNA Helix',
-    category: 'STEAM & Sci-Fi',
+    category: 'STEAM & Robotics',
     defaultColor: '#2dd4bf',
     defaultMaterial: 'neon',
     defaultAnimation: 'spin',
-    defaultY: 2.5,
+    defaultY: 2.6,
     description: 'Double-strand genetic helix with base-pair rungs'
   },
   {
+    kind: 'solar-orrery',
+    label: 'Solar Orrery',
+    category: 'STEAM & Robotics',
+    defaultColor: '#f59e0b',
+    defaultMaterial: 'neon',
+    defaultAnimation: 'spin',
+    defaultY: 2.4,
+    description: 'Mini animated multi-planet solar system'
+  },
+  {
+    kind: 'robot-arm',
+    label: 'Robotics Arm',
+    category: 'STEAM & Robotics',
+    defaultColor: '#38bdf8',
+    defaultMaterial: 'metallic',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Articulated STEAM industrial servo arm'
+  },
+  {
+    kind: 'rocket-ship',
+    label: 'Starship Rocket',
+    category: 'STEAM & Robotics',
+    defaultColor: '#f8fafc',
+    defaultMaterial: 'metallic',
+    defaultAnimation: 'float',
+    defaultY: 2.4,
+    description: 'Orbital launch vehicle with plasma thruster'
+  },
+  {
+    kind: 'wind-turbine',
+    label: 'Wind Turbine',
+    category: 'STEAM & Robotics',
+    defaultColor: '#e2e8f0',
+    defaultMaterial: 'standard',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Spinning clean-energy 3-blade generator'
+  },
+  {
+    kind: 'tesla-coil',
+    label: 'Tesla Coil',
+    category: 'STEAM & Robotics',
+    defaultColor: '#a855f7',
+    defaultMaterial: 'neon',
+    defaultAnimation: 'pulse',
+    defaultY: 0,
+    description: 'High-voltage resonant plasma energy tower'
+  },
+  {
+    kind: 'text-banner',
+    label: '3D Holo Sign',
+    category: 'STEAM & Robotics',
+    defaultColor: '#00f0ff',
+    defaultMaterial: 'neon',
+    defaultAnimation: 'float',
+    defaultY: 3.2,
+    description: 'Custom floating 3D holographic text billboard'
+  },
+  // Sci-Fi & Nature
+  {
     kind: 'ringed-planet',
     label: 'Ringed Planet',
-    category: 'STEAM & Sci-Fi',
+    category: 'Sci-Fi & Nature',
     defaultColor: '#818cf8',
     defaultMaterial: 'standard',
     defaultAnimation: 'spin',
-    defaultY: 3.4,
-    description: 'Planetary sphere with tilted orbital ring system'
+    defaultY: 3.8,
+    description: 'Planetary sphere with tilted orbital ring & moon'
   },
   {
     kind: 'crystal-cluster',
     label: 'Crystal Cluster',
-    category: 'STEAM & Sci-Fi',
+    category: 'Sci-Fi & Nature',
     defaultColor: '#a855f7',
     defaultMaterial: 'glass',
     defaultAnimation: 'pulse',
@@ -274,37 +417,37 @@ export const VR_ASSET_CATALOG: VrAssetCatalogItem[] = [
   {
     kind: 'holo-beacon',
     label: 'Holo Beacon',
-    category: 'STEAM & Sci-Fi',
+    category: 'Sci-Fi & Nature',
     defaultColor: '#06b6d4',
     defaultMaterial: 'hologram',
     defaultAnimation: 'float',
     defaultY: 2.0,
-    description: 'Spinning energy core inside a containment cage'
+    description: 'Spinning energy core inside containment cage'
   },
   {
     kind: 'cyber-drone',
     label: 'Recon Drone',
-    category: 'STEAM & Sci-Fi',
+    category: 'Sci-Fi & Nature',
     defaultColor: '#f43f5e',
     defaultMaterial: 'metallic',
-    defaultAnimation: 'float',
-    defaultY: 3.0,
+    defaultAnimation: 'orbit',
+    defaultY: 3.4,
     description: 'Autonomous hovering STEAM telemetry quad-drone'
   },
   {
     kind: 'info-monolith',
     label: 'Info Monolith',
-    category: 'STEAM & Sci-Fi',
+    category: 'Sci-Fi & Nature',
     defaultColor: '#2563eb',
     defaultMaterial: 'neon',
     defaultAnimation: 'pulse',
-    defaultY: 1.5,
+    defaultY: 1.4,
     description: 'Interactive VR lore/quiz kiosk pillar'
   },
   {
     kind: 'lowpoly-tree',
     label: 'Bio Tree',
-    category: 'STEAM & Sci-Fi',
+    category: 'Sci-Fi & Nature',
     defaultColor: '#10b981',
     defaultMaterial: 'standard',
     defaultAnimation: 'none',
@@ -350,7 +493,27 @@ export const VR_ASSET_CATALOG: VrAssetCatalogItem[] = [
     defaultMaterial: 'neon',
     defaultAnimation: 'none',
     defaultY: 0,
-    description: 'Futuristic glowing gate for pathways & entrances'
+    description: 'Futuristic glowing gate for pathways'
+  },
+  {
+    kind: 'staircase',
+    label: 'Cyber Stairs',
+    category: 'Architecture',
+    defaultColor: '#38bdf8',
+    defaultMaterial: 'metallic',
+    defaultAnimation: 'none',
+    defaultY: 0,
+    description: 'Multi-step glowing sci-fi stairway'
+  },
+  {
+    kind: 'laser-bridge',
+    label: 'Laser Bridge',
+    category: 'Architecture',
+    defaultColor: '#22d3ee',
+    defaultMaterial: 'neon',
+    defaultAnimation: 'none',
+    defaultY: 1.5,
+    description: 'Suspended translucent energy walkway'
   },
   {
     kind: 'pillar',
@@ -371,7 +534,7 @@ export const VR_ASSET_CATALOG: VrAssetCatalogItem[] = [
     defaultMaterial: 'standard',
     defaultAnimation: 'float',
     defaultY: 1.2,
-    description: 'Versatile 3D block for custom buildings & sculptures'
+    description: 'Versatile 3D block for custom buildings'
   },
   {
     kind: 'sphere',
@@ -381,7 +544,7 @@ export const VR_ASSET_CATALOG: VrAssetCatalogItem[] = [
     defaultMaterial: 'neon',
     defaultAnimation: 'pulse',
     defaultY: 1.6,
-    description: 'Luminous sphere for planets, lights, or cores'
+    description: 'Luminous sphere for cores & light emitters'
   },
   {
     kind: 'pyramid',

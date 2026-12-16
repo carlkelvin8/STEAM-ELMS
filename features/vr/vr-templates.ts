@@ -1,29 +1,50 @@
-import type { VrWorldProject } from '@/features/vr/vr-types';
+import type { VrEnvironmentId, VrSceneObject, VrWorldProject } from '@/features/vr/vr-types';
 
 export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
   {
     id: 'tpl-quantum-sanctuary',
     name: 'Quantum STEAM Sanctuary',
     author: 'STEAM-CCW Studio',
-    description: 'A glowing cyber-neon plaza featuring an interactive Quantum Atom, DNA Helix, Warp Portal, and hovering drones.',
+    description:
+      'A glowing cyber-neon plaza with real HDR Bloom, interactive Quiz Hotspots, Quantum Atom, DNA Helix, Tesla Coil, and Warp Portal.',
     environment: 'cyber-neon',
     lighting: {
-      ambientIntensity: 0.9,
+      ambientIntensity: 0.85,
       sunIntensity: 1.45,
-      fogDensity: 0.017,
-      particleCount: 1100,
+      sunElevation: 48,
+      sunAzimuth: 42,
+      fogDensity: 0.016,
+      particleCount: 1200,
+      weather: 'neon-rain',
       bloomGlow: true,
+      bloomStrength: 0.85,
+      bloomRadius: 0.55,
       showGrid: true
     },
     updatedAt: '2026-12-16T00:00:00.000Z',
     objects: [
+      {
+        id: 'obj-banner',
+        name: 'STEAM-CCW Welcome Sign',
+        kind: 'text-banner',
+        position: [0, 6.2, -9.2],
+        rotation: [0, 0, 0],
+        scale: 1.4,
+        color: '#00f0ff',
+        material: 'neon',
+        emissiveIntensity: 1.6,
+        animation: 'float',
+        animationSpeed: 0.7,
+        interaction: 'none',
+        bannerText: 'STEAM-CCW VR STUDIO'
+      },
       {
         id: 'obj-stage',
         name: 'Central Holodeck Stage',
         kind: 'platform',
         position: [0, 0.2, 0],
         rotation: [0, 0, 0],
-        scale: 2.6,
+        scale: 2.7,
         color: '#1e1b4b',
         material: 'metallic',
         emissiveIntensity: 0.8,
@@ -35,44 +56,56 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
         id: 'obj-atom',
         name: 'Quantum Atom Core',
         kind: 'atom-model',
-        position: [0, 3.2, 0],
+        position: [0, 3.3, 0],
         rotation: [12, 0, 0],
-        scale: 1.55,
+        scale: 1.6,
         color: '#00f0ff',
         material: 'neon',
-        emissiveIntensity: 1.8,
+        emissiveIntensity: 1.9,
+        castLight: true,
         animation: 'spin',
         animationSpeed: 1.2,
-        interaction: 'info',
-        infoTitle: 'Quantum Orbital Shell',
-        infoBody: 'Electrons occupy quantized probability orbitals around a dense nucleus. Click again or explore the surrounding DNA and Warp Portal!'
+        interaction: 'quiz',
+        infoTitle: 'Quantum Orbital Challenge',
+        quiz: {
+          question: 'Which subatomic particle orbits the atomic nucleus in quantized energy levels?',
+          options: ['Proton', 'Electron', 'Neutron'],
+          correctIndex: 1,
+          explanation: 'Electrons occupy quantized orbitals around the positively charged nucleus.'
+        }
       },
       {
         id: 'obj-dna',
         name: 'Genetic Helix Tower',
         kind: 'dna-helix',
-        position: [-5.5, 2.8, -3.5],
+        position: [-6.0, 2.8, -3.5],
         rotation: [0, 20, 0],
-        scale: 1.3,
+        scale: 1.35,
         color: '#2dd4bf',
         material: 'neon',
-        emissiveIntensity: 1.5,
+        emissiveIntensity: 1.6,
         animation: 'spin',
         animationSpeed: 0.9,
-        interaction: 'info',
-        infoTitle: 'DNA Double Helix',
-        infoBody: 'Complementary base pairs (A–T, C–G) twist into a right-handed helix encoding biological instructions.'
+        interaction: 'quiz',
+        infoTitle: 'Biotechnology DNA Quest',
+        quiz: {
+          question: 'In a DNA double helix, Adenine (A) always pairs with which base?',
+          options: ['Thymine (T)', 'Cytosine (C)', 'Guanine (G)'],
+          correctIndex: 0,
+          explanation: 'Complementary base pairing links A with T and C with G via hydrogen bonds.'
+        }
       },
       {
         id: 'obj-portal',
         name: 'Hyper-Warp Portal',
         kind: 'torus-portal',
-        position: [0, 3.0, -9.5],
+        position: [0, 2.9, -9.5],
         rotation: [0, 0, 0],
         scale: 1.5,
         color: '#ff2bd6',
         material: 'neon',
         emissiveIntensity: 2.2,
+        castLight: true,
         animation: 'pulse',
         animationSpeed: 1.4,
         interaction: 'teleport',
@@ -80,26 +113,57 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
         infoBody: 'Warped to the Hyper-Warp Portal!'
       },
       {
-        id: 'obj-planet',
-        name: 'Holographic Saturn',
-        kind: 'ringed-planet',
-        position: [6.0, 4.0, -3.5],
-        rotation: [18, 0, 14],
-        scale: 1.35,
-        color: '#818cf8',
-        material: 'standard',
-        emissiveIntensity: 0.7,
+        id: 'obj-orrery',
+        name: 'Solar System Orrery',
+        kind: 'solar-orrery',
+        position: [6.2, 3.0, -3.5],
+        rotation: [0, 0, 0],
+        scale: 1.3,
+        color: '#f59e0b',
+        material: 'neon',
+        emissiveIntensity: 1.7,
         animation: 'spin',
         animationSpeed: 0.8,
         interaction: 'info',
-        infoTitle: 'Gas Giant Ring System',
-        infoBody: 'Billions of ice and rock particles orbit inside the Roche limit, forming luminous planetary rings.'
+        infoTitle: 'Kepler Orbital Mechanics',
+        infoBody: 'Inner planets orbit the Sun faster than outer planets due to stronger gravitational acceleration.'
+      },
+      {
+        id: 'obj-tesla',
+        name: 'Tesla Plasma Coil',
+        kind: 'tesla-coil',
+        position: [-7.2, 0, 4.0],
+        rotation: [0, 0, 0],
+        scale: 1.25,
+        color: '#a855f7',
+        material: 'neon',
+        emissiveIntensity: 2.0,
+        castLight: true,
+        animation: 'pulse',
+        animationSpeed: 1.4,
+        interaction: 'burst',
+        infoTitle: 'Resonant Transformer',
+        infoBody: 'Generates high-voltage, high-frequency alternating current arcs.'
+      },
+      {
+        id: 'obj-robot',
+        name: 'STEAM Robotics Arm',
+        kind: 'robot-arm',
+        position: [6.4, 0, 3.8],
+        rotation: [0, -35, 0],
+        scale: 1.2,
+        color: '#38bdf8',
+        material: 'metallic',
+        emissiveIntensity: 1.2,
+        animation: 'none',
+        animationSpeed: 1,
+        interaction: 'chime'
       },
       {
         id: 'obj-arch-1',
         name: 'Entry Neon Gate',
         kind: 'neon-arch',
-        position: [0, 0, 7.5],
+        position: [0, 0, 8.0],
         rotation: [0, 0, 0],
         scale: 1.35,
         color: '#00f0ff',
@@ -107,13 +171,14 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
         emissiveIntensity: 1.7,
         animation: 'none',
         animationSpeed: 1,
-        interaction: 'chime'
+        interaction: 'synth-pad',
+        synthNoteHz: 523.25
       },
       {
         id: 'obj-drone-1',
         name: 'Telemetry Drone Alpha',
         kind: 'cyber-drone',
-        position: [3.8, 4.5, 2.8],
+        position: [4.0, 4.8, 2.8],
         rotation: [0, -35, 0],
         scale: 1.0,
         color: '#f43f5e',
@@ -121,39 +186,7 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
         emissiveIntensity: 1.4,
         animation: 'orbit',
         animationSpeed: 0.7,
-        interaction: 'burst',
-        infoTitle: 'Telemetry Drone Alpha',
-        infoBody: 'Autonomous sensor drone scanning atmospheric plasma levels.'
-      },
-      {
-        id: 'obj-crystal-1',
-        name: 'Aether Crystal Cluster',
-        kind: 'crystal-cluster',
-        position: [-6.5, 0.9, 4.2],
-        rotation: [0, 45, 0],
-        scale: 1.4,
-        color: '#a855f7',
-        material: 'glass',
-        emissiveIntensity: 1.3,
-        animation: 'pulse',
-        animationSpeed: 1.1,
-        interaction: 'chime'
-      },
-      {
-        id: 'obj-monolith',
-        name: 'Welcome Kiosk',
-        kind: 'info-monolith',
-        position: [4.2, 1.5, 5.4],
-        rotation: [0, -28, 0],
-        scale: 1.0,
-        color: '#38bdf8',
-        material: 'neon',
-        emissiveIntensity: 1.4,
-        animation: 'none',
-        animationSpeed: 1,
-        interaction: 'info',
-        infoTitle: 'Welcome to VR Creator Studio',
-        infoBody: 'Switch to First-Person or Dual-Eye VR Mode to walk inside your world, or add new 3D STEAM objects from the left palette!'
+        interaction: 'burst'
       }
     ]
   },
@@ -161,14 +194,19 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
     id: 'tpl-mars-colony',
     name: 'Ares IV Mars Colony',
     author: 'STEAM-CCW Studio',
-    description: 'Martian frontier outpost with geodesic habitat domes, recon drones, and beacon relays.',
+    description: 'Martian frontier outpost with geodesic habitat domes, Starship rocket, wind turbines, and beacon relays.',
     environment: 'mars-outpost',
     lighting: {
-      ambientIntensity: 0.95,
-      sunIntensity: 2.1,
-      fogDensity: 0.019,
+      ambientIntensity: 0.9,
+      sunIntensity: 2.05,
+      sunElevation: 35,
+      sunAzimuth: 120,
+      fogDensity: 0.018,
       particleCount: 1200,
+      weather: 'embers',
       bloomGlow: true,
+      bloomStrength: 0.65,
+      bloomRadius: 0.45,
       showGrid: false
     },
     updatedAt: '2026-12-16T00:00:00.000Z',
@@ -204,48 +242,150 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
         interaction: 'none'
       },
       {
-        id: 'mars-dome-2',
-        name: 'Research Lab Dome',
-        kind: 'glass-dome',
-        position: [-7.5, 0, 2],
-        rotation: [0, 30, 0],
+        id: 'mars-rocket',
+        name: 'Ares Starship',
+        kind: 'rocket-ship',
+        position: [7.5, 2.6, -5.0],
+        rotation: [0, -25, 0],
         scale: 1.4,
-        color: '#fb923c',
-        material: 'glass',
-        emissiveIntensity: 0.6,
+        color: '#f8fafc',
+        material: 'metallic',
+        emissiveIntensity: 1.6,
+        castLight: true,
+        animation: 'float',
+        animationSpeed: 0.8,
+        interaction: 'quiz',
+        infoTitle: 'Orbital Launch Check',
+        quiz: {
+          question: 'Why does Mars require less escape velocity than Earth?',
+          options: ['Lower surface gravity', 'Thicker atmosphere', 'Closer to the Sun'],
+          correctIndex: 0,
+          explanation: 'Mars has about 38% of Earth gravity, making orbital launches require significantly less delta-v.'
+        }
+      },
+      {
+        id: 'mars-turbine',
+        name: 'Martian Wind Generator',
+        kind: 'wind-turbine',
+        position: [-7.5, 0, -2.5],
+        rotation: [0, 40, 0],
+        scale: 1.3,
+        color: '#e2e8f0',
+        material: 'standard',
+        emissiveIntensity: 0.4,
         animation: 'none',
-        animationSpeed: 1,
-        interaction: 'none'
+        animationSpeed: 1.2,
+        interaction: 'chime'
       },
       {
         id: 'mars-beacon',
         name: 'Orbital Uplink Beacon',
         kind: 'holo-beacon',
-        position: [6.8, 2.4, -2.5],
+        position: [5.5, 2.4, 3.2],
         rotation: [0, 0, 0],
-        scale: 1.3,
+        scale: 1.25,
         color: '#f97316',
         material: 'hologram',
         emissiveIntensity: 1.9,
+        castLight: true,
         animation: 'float',
         animationSpeed: 1.3,
-        interaction: 'chime',
-        infoTitle: 'Deep Space Relay',
-        infoBody: 'Laser communication uplink transmitting telemetry back to Earth in 12 minutes.'
-      },
+        interaction: 'burst'
+      }
+    ]
+  },
+  {
+    id: 'tpl-volcanic-forge',
+    name: 'Volcanic Energy Forge',
+    author: 'STEAM-CCW Studio',
+    description: 'High-intensity geothermal caldera with Tesla coils, laser bridges, lava crystals, and recon drones.',
+    environment: 'volcanic-forge',
+    lighting: {
+      ambientIntensity: 0.78,
+      sunIntensity: 1.85,
+      sunElevation: 28,
+      sunAzimuth: 205,
+      fogDensity: 0.019,
+      particleCount: 1400,
+      weather: 'embers',
+      bloomGlow: true,
+      bloomStrength: 1.0,
+      bloomRadius: 0.65,
+      showGrid: true
+    },
+    updatedAt: '2026-12-16T00:00:00.000Z',
+    objects: [
       {
-        id: 'mars-drone',
-        name: 'Ingenuity-X Scout',
-        kind: 'cyber-drone',
-        position: [2.5, 4.2, 3.2],
-        rotation: [0, 45, 0],
-        scale: 1.1,
-        color: '#facc15',
+        id: 'volc-platform',
+        name: 'Obsidian Core Deck',
+        kind: 'platform',
+        position: [0, 0.2, 0],
+        rotation: [0, 0, 0],
+        scale: 2.8,
+        color: '#271111',
         material: 'metallic',
         emissiveIntensity: 1.1,
-        animation: 'orbit',
-        animationSpeed: 0.8,
+        animation: 'none',
+        animationSpeed: 1,
+        interaction: 'none'
+      },
+      {
+        id: 'volc-tesla',
+        name: 'Geothermal Plasma Spire',
+        kind: 'tesla-coil',
+        position: [0, 0.35, 0],
+        rotation: [0, 0, 0],
+        scale: 1.5,
+        color: '#f97316',
+        material: 'neon',
+        emissiveIntensity: 2.3,
+        castLight: true,
+        animation: 'pulse',
+        animationSpeed: 1.5,
         interaction: 'burst'
+      },
+      {
+        id: 'volc-bridge',
+        name: 'Magma Laser Bridge',
+        kind: 'laser-bridge',
+        position: [0, 0.4, 5.5],
+        rotation: [0, 0, 0],
+        scale: 1.3,
+        color: '#ef4444',
+        material: 'neon',
+        emissiveIntensity: 1.8,
+        animation: 'none',
+        animationSpeed: 1,
+        interaction: 'none'
+      },
+      {
+        id: 'volc-crystal-1',
+        name: 'Pyro Crystal Cluster',
+        kind: 'crystal-cluster',
+        position: [-6.5, 0.9, -2.5],
+        rotation: [0, 30, 0],
+        scale: 1.7,
+        color: '#f97316',
+        material: 'neon',
+        emissiveIntensity: 1.9,
+        animation: 'pulse',
+        animationSpeed: 1.2,
+        interaction: 'chime'
+      },
+      {
+        id: 'volc-portal',
+        name: 'Caldera Escape Portal',
+        kind: 'torus-portal',
+        position: [0, 3.0, -8.5],
+        rotation: [0, 0, 0],
+        scale: 1.5,
+        color: '#facc15',
+        material: 'neon',
+        emissiveIntensity: 2.1,
+        castLight: true,
+        animation: 'spin',
+        animationSpeed: 1.2,
+        interaction: 'teleport'
       }
     ]
   },
@@ -253,14 +393,19 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
     id: 'tpl-cosmic-observatory',
     name: 'Deep Space Observatory',
     author: 'STEAM-CCW Studio',
-    description: 'Zero-gravity starfield observatory with ringed gas giants, warp gates, and quantum cores.',
+    description: 'Zero-gravity starfield observatory with ringed gas giants, meteor showers, and warp gates.',
     environment: 'deep-space',
     lighting: {
       ambientIntensity: 0.75,
       sunIntensity: 1.65,
+      sunElevation: 55,
+      sunAzimuth: 30,
       fogDensity: 0.008,
-      particleCount: 1600,
+      particleCount: 1700,
+      weather: 'meteors',
       bloomGlow: true,
+      bloomStrength: 0.9,
+      bloomRadius: 0.6,
       showGrid: true
     },
     updatedAt: '2026-12-16T00:00:00.000Z',
@@ -289,6 +434,7 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
         color: '#38bdf8',
         material: 'standard',
         emissiveIntensity: 0.9,
+        castLight: true,
         animation: 'spin',
         animationSpeed: 0.5,
         interaction: 'info',
@@ -305,6 +451,7 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
         color: '#6366f1',
         material: 'neon',
         emissiveIntensity: 2.2,
+        castLight: true,
         animation: 'spin',
         animationSpeed: 1.5,
         interaction: 'teleport'
@@ -324,83 +471,184 @@ export const VR_WORLD_TEMPLATES: VrWorldProject[] = [
         interaction: 'burst'
       }
     ]
-  },
-  {
-    id: 'tpl-ocean-reef',
-    name: 'Bioluminescent Reef Lab',
-    author: 'STEAM-CCW Studio',
-    description: 'Underwater research sanctuary with glowing crystal reefs, DNA stations, and floating orbs.',
-    environment: 'ocean-abyss',
-    lighting: {
-      ambientIntensity: 0.95,
-      sunIntensity: 1.35,
-      fogDensity: 0.022,
-      particleCount: 1300,
-      bloomGlow: true,
-      showGrid: false
-    },
-    updatedAt: '2026-12-16T00:00:00.000Z',
-    objects: [
-      {
-        id: 'reef-dome',
-        name: 'Abyssal Research Pod',
-        kind: 'glass-dome',
-        position: [0, 0, -2],
-        rotation: [0, 0, 0],
-        scale: 1.9,
-        color: '#2dd4bf',
-        material: 'glass',
-        emissiveIntensity: 0.9,
-        animation: 'none',
-        animationSpeed: 1,
-        interaction: 'info',
-        infoTitle: 'Abyssal Marine Station',
-        infoBody: 'Studying deep-sea bioluminescent organisms thriving under 400 atmospheres of pressure.'
-      },
-      {
-        id: 'reef-dna',
-        name: 'Marine Genome Helix',
-        kind: 'dna-helix',
-        position: [0, 2.2, -2],
-        rotation: [0, 0, 0],
-        scale: 1.05,
-        color: '#5eead4',
-        material: 'neon',
-        emissiveIntensity: 1.8,
-        animation: 'spin',
-        animationSpeed: 1.0,
-        interaction: 'info',
-        infoTitle: 'Luciferase Gene Sequence',
-        infoBody: 'Encodes the light-emitting enzyme responsible for ocean bioluminescence.'
-      },
-      {
-        id: 'reef-crystal-1',
-        name: 'Coral Crystal Spire',
-        kind: 'crystal-cluster',
-        position: [-5.5, 1.0, 2.5],
-        rotation: [0, 15, 0],
-        scale: 1.6,
-        color: '#14b8a6',
-        material: 'neon',
-        emissiveIntensity: 1.7,
-        animation: 'pulse',
-        animationSpeed: 0.9,
-        interaction: 'chime'
-      },
-      {
-        id: 'reef-crystal-2',
-        name: 'Magenta Sea Crystal',
-        kind: 'crystal-cluster',
-        position: [5.5, 1.1, 1.5],
-        rotation: [0, -35, 0],
-        scale: 1.5,
-        color: '#ec4899',
-        material: 'neon',
-        emissiveIntensity: 1.6,
-        animation: 'pulse',
-        animationSpeed: 1.1,
-        interaction: 'chime'
-      }
-    ]
   }
 ];
+
+/**
+ * Procedurally generates a balanced, vibrant themed VR world on demand.
+ */
+export function generateProceduralVrWorld(seed = Date.now()): VrWorldProject {
+  const envs: VrEnvironmentId[] = [
+    'cyber-neon',
+    'deep-space',
+    'mars-outpost',
+    'ocean-abyss',
+    'alpine-aurora',
+    'volcanic-forge',
+    'cyber-temple'
+  ];
+  const env = envs[seed % envs.length];
+  const paletteMap: Record<VrEnvironmentId, [string, string, string]> = {
+    'cyber-neon': ['#00f0ff', '#ff2bd6', '#818cf8'],
+    'deep-space': ['#38bdf8', '#818cf8', '#22d3ee'],
+    'mars-outpost': ['#f97316', '#facc15', '#38bdf8'],
+    'ocean-abyss': ['#2dd4bf', '#38bdf8', '#ec4899'],
+    'alpine-aurora': ['#34d399', '#a78bfa', '#38bdf8'],
+    'volcanic-forge': ['#ef4444', '#f97316', '#facc15'],
+    'cyber-temple': ['#fbbf24', '#ec4899', '#38bdf8'],
+    'holo-lab': ['#2563eb', '#06b6d4', '#10b981']
+  };
+  const [c1, c2, c3] = paletteMap[env];
+
+  const centerpieces: Array<VrSceneObject['kind']> = [
+    'atom-model',
+    'solar-orrery',
+    'tesla-coil',
+    'dna-helix',
+    'holo-beacon'
+  ];
+  const centerKind = centerpieces[(seed >> 2) % centerpieces.length];
+
+  const ringProps: Array<VrSceneObject['kind']> = [
+    'crystal-cluster',
+    'robot-arm',
+    'wind-turbine',
+    'rocket-ship',
+    'pillar',
+    'glass-dome',
+    'lowpoly-tree'
+  ];
+
+  const objects: VrSceneObject[] = [
+    {
+      id: `gen-stage-${seed}`,
+      name: 'Central Nexus Deck',
+      kind: 'platform',
+      position: [0, 0.2, 0],
+      rotation: [0, 0, 0],
+      scale: 2.6,
+      color: '#0f172a',
+      material: 'metallic',
+      emissiveIntensity: 0.9,
+      animation: 'none',
+      animationSpeed: 1,
+      interaction: 'none'
+    },
+    {
+      id: `gen-center-${seed}`,
+      name: 'Nexus Core',
+      kind: centerKind,
+      position: [0, centerKind === 'tesla-coil' ? 0.35 : 3.0, 0],
+      rotation: [0, 0, 0],
+      scale: 1.5,
+      color: c1,
+      material: 'neon',
+      emissiveIntensity: 2.0,
+      castLight: true,
+      animation: 'spin',
+      animationSpeed: 1.1,
+      interaction: 'burst'
+    },
+    {
+      id: `gen-portal-${seed}`,
+      name: 'Dimensional Gate',
+      kind: 'torus-portal',
+      position: [0, 3.0, -10],
+      rotation: [0, 0, 0],
+      scale: 1.55,
+      color: c2,
+      material: 'neon',
+      emissiveIntensity: 2.2,
+      castLight: true,
+      animation: 'pulse',
+      animationSpeed: 1.3,
+      interaction: 'teleport'
+    },
+    {
+      id: `gen-banner-${seed}`,
+      name: 'World Banner',
+      kind: 'text-banner',
+      position: [0, 6.2, -9.8],
+      rotation: [0, 0, 0],
+      scale: 1.35,
+      color: c1,
+      material: 'neon',
+      emissiveIntensity: 1.6,
+      animation: 'float',
+      animationSpeed: 0.7,
+      interaction: 'none',
+      bannerText: 'CUSTOM VR REALM'
+    },
+    {
+      id: `gen-drone-${seed}`,
+      name: 'Orbital Sentinel',
+      kind: 'cyber-drone',
+      position: [4.5, 4.6, 2.5],
+      rotation: [0, 0, 0],
+      scale: 1.1,
+      color: c3,
+      material: 'metallic',
+      emissiveIntensity: 1.5,
+      animation: 'orbit',
+      animationSpeed: 0.85,
+      interaction: 'burst'
+    }
+  ];
+
+  // Radial ring of 6 themed props
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2 + 0.35;
+    const radius = 7.8;
+    const kind = ringProps[(seed + i) % ringProps.length];
+    const x = Math.round(Math.cos(angle) * radius * 10) / 10;
+    const z = Math.round(Math.sin(angle) * radius * 10) / 10;
+    const y = kind === 'crystal-cluster' ? 0.9 : kind === 'pillar' ? 2.2 : kind === 'rocket-ship' ? 2.4 : 0;
+    objects.push({
+      id: `gen-prop-${seed}-${i}`,
+      name: `${kind.replace('-', ' ').toUpperCase()} ${i + 1}`,
+      kind,
+      position: [x, y, z],
+      rotation: [0, Math.round((-angle * 180) / Math.PI), 0],
+      scale: 1.15,
+      color: i % 2 === 0 ? c1 : c2,
+      material: i % 3 === 0 ? 'neon' : i % 3 === 1 ? 'metallic' : 'glass',
+      emissiveIntensity: 1.3,
+      animation: kind === 'rocket-ship' ? 'float' : kind === 'crystal-cluster' ? 'pulse' : 'none',
+      animationSpeed: 1,
+      interaction: i === 0 ? 'quiz' : 'synth-pad',
+      synthNoteHz: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25][i],
+      quiz:
+        i === 0
+          ? {
+              question: 'Which STEAM principle keeps satellites and planets in continuous orbit?',
+              options: ['Gravity & Inertia', 'Magnetism only', 'Air resistance'],
+              correctIndex: 0,
+              explanation: 'Forward tangential velocity (inertia) balanced by inward gravity creates a stable orbit.'
+            }
+          : undefined
+    });
+  }
+
+  return {
+    id: `world-gen-${seed}`,
+    name: `Procedural Realm #${String(seed).slice(-3)}`,
+    author: 'VR AI Generator',
+    description: 'Auto-generated interactive 3D VR world with bloom lighting, teleport portal, and quiz challenge.',
+    environment: env,
+    lighting: {
+      ambientIntensity: 0.88,
+      sunIntensity: 1.65,
+      sunElevation: 42,
+      sunAzimuth: (seed * 37) % 360,
+      fogDensity: 0.016,
+      particleCount: 1300,
+      weather: env === 'alpine-aurora' ? 'snowstorm' : env === 'deep-space' ? 'meteors' : env === 'volcanic-forge' ? 'embers' : 'neon-rain',
+      bloomGlow: true,
+      bloomStrength: 0.85,
+      bloomRadius: 0.55,
+      showGrid: true
+    },
+    objects,
+    updatedAt: new Date().toISOString()
+  };
+}
