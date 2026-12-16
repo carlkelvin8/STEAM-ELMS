@@ -2151,22 +2151,48 @@ input[type='radio'] {
   border: 2px solid var(--bg);
 }
 
+.app-shell > * {
+  min-width: 0;
+}
+
 .app-main {
-  padding: 1.25rem 1.25rem 5.5rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+  padding: 1.25rem 1.25rem 5rem;
 }
 
 @media (min-width: 992px) {
   .app-main {
-    padding: 1.5rem 1.75rem 5.5rem;
+    padding: 1.5rem 2rem 5rem;
   }
 }
 
 .app-main .container {
   width: 100% !important;
-  max-width: 1600px !important;
+  max-width: 100% !important;
   margin-inline: auto;
   padding-left: 0;
   padding-right: 0;
+}
+
+.app-main .card {
+  border-radius: 1rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-main .d-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Hide automatic dot when a soft badge already includes an icon */
+.badge-soft:has(svg)::before {
+  display: none;
+}
+
+.d-flex > .cover-header {
+  margin-bottom: 0;
 }
 
 @media (min-width: 992px) {
@@ -2220,8 +2246,8 @@ input[type='radio'] {
 .metric {
   position: relative;
   height: 100%;
-  padding: 1.15rem 1.25rem;
-  border-radius: 0.875rem;
+  padding: 1.4rem 1.5rem;
+  border-radius: 1rem;
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
@@ -3248,16 +3274,16 @@ input[type='radio'] {
 /* Cover page header (learning-path style) */
 .cover-header {
   border: 1px solid var(--border);
-  border-radius: 0.875rem;
+  border-radius: 1rem;
   background: var(--surface);
   overflow: hidden;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
   box-shadow: var(--shadow-sm);
 }
 
 .cover-header__cover {
   position: relative;
-  height: 112px;
+  height: 96px;
   overflow: hidden;
   background: var(--cover, var(--c-indigo));
 }
@@ -3529,7 +3555,7 @@ input[type='radio'] {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1rem 1.25rem;
+  padding: 1.25rem 1.5rem;
 }
 
 .section-bar h2 {
