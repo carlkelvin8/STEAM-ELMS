@@ -2,6 +2,18 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Area,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis
+} from 'recharts';
+import {
   Activity,
   ArrowUpRight,
   BarChart3,
@@ -22,17 +34,40 @@ import {
 
 const COURSE_COLORS = ['#2563eb', '#0891b2', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
 
-function buildSmoothAreaPath(coords: Array<{ x: number; y: number }>) {
-  if (coords.length === 0) return '';
-  if (coords.length === 1) return `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
-  let d = `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
-  for (let i = 0; i < coords.length - 1; i++) {
-    const p0 = coords[i];
-    const p1 = coords[i + 1];
-    const cx = ((p0.x + p1.x) / 2).toFixed(1);
-    d += ` C${cx},${p0.y.toFixed(1)} ${cx},${p1.y.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`;
-  }
-  return d;
+function VelocityTooltip({
+  active,
+  payload,
+  label
+}: {
+  active?: boolean;
+  payload?: Array<{ value?: number; dataKey?: string }>;
+  label?: string;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const hrs = Number(payload[0]?.value ?? 0);
+  const goalPct = Math.min(100, Math.round((hrs / 10) * 100));
+
+  return (
+    <div
+      className="rounded-3 px-3 py-2 shadow-lg"
+      style={{
+        background: 'rgba(15, 23, 42, 0.94)',
+        border: '1px solid rgba(56, 189, 248, 0.35)',
+        color: '#f8fafc',
+        minWidth: 148
+      }}
+    >
+      <div className="small fw-semibold mb-1" style={{ color: '#7dd3fc', fontSize: '0.72rem' }}>
+        {label}
+      </div>
+      <div className="d-flex align-items-baseline justify-content-between gap-3">
+        <span className="fw-bold tabular" style={{ fontSize: '1.1rem' }}>
+          {hrs} hrs
+        </span>
+        <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{goalPct}% of 10h goal</span>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -150,55 +185,34 @@ function CourseMasteryChart({ courses }: { courses: StudentCourseSummary[] }) {
 }
 
 /**
- * Interactive Crosshair Area / Bar Trend Chart with zero overlapping labels.
+ * Real Recharts ComposedChart (Combo Bars + Trend / Area) with mouse-tracking tooltips & KPI strip.
  */
 function StudyVelocityChart({ points }: { points: LearningHistoryPoint[] }) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const [chartType, setChartType] = useState<'area' | 'bars'>('area');
+  const [chartType, setChartType] = useState<'combo' | 'area'>('combo');
 
-  const data = useMemo(
-    () => (points.length > 0 ? points : [{ label: 'Current', value: 0 }]),
-    [points]
+  const data = useMemo(() => {
+    const raw = points.length > 0 ? points : [{ label: 'Current', value: 0 }];
+    return raw.map((pt) => ({
+      name: pt.label,
+      hours: pt.value,
+      goal: 10
+    }));
+  }, [points]);
+
+  const totalHours = data.reduce((sum, p) => sum + p.hours, 0);
+  const avgHours = totalHours / Math.max(1, data.length);
+  const peakPoint = data.reduce(
+    (best, cur) => (cur.hours > best.hours ? cur : best),
+    data[0] ?? { name: '—', hours: 0 }
   );
 
-  const totalHours = data.reduce((sum, p) => sum + p.value, 0);
-  const avgHours = totalHours / Math.max(1, data.length);
-  const maxVal = Math.max(10, Math.ceil(Math.max(...data.map((d) => d.value), 1) / 4) * 4);
-
-  const lastVal = data[data.length - 1]?.value ?? 0;
-  const prevVal = data.length > 1 ? data[data.length - 2].value : lastVal;
+  const lastVal = data[data.length - 1]?.hours ?? 0;
+  const prevVal = data.length > 1 ? data[data.length - 2].hours : lastVal;
   const deltaPct = prevVal > 0 ? Math.round(((lastVal - prevVal) / prevVal) * 100) : 0;
 
-  const width = 480;
-  const height = 196;
-  const padLeft = 36;
-  const padRight = 18;
-  const padTop = 20;
-  const padBottom = 30;
-  const chartW = width - padLeft - padRight;
-  const chartH = height - padTop - padBottom;
-
-  const coords = data.map((pt, i) => {
-    const x =
-      data.length === 1
-        ? padLeft + chartW / 2
-        : padLeft + (i / (data.length - 1)) * chartW;
-    const y = padTop + chartH - (pt.value / maxVal) * chartH;
-    return { x, y, label: pt.label, value: pt.value };
-  });
-
-  const linePath = buildSmoothAreaPath(coords);
-  const areaPath =
-    coords.length > 0
-      ? `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${(padTop + chartH).toFixed(1)} L${coords[0].x.toFixed(1)},${(padTop + chartH).toFixed(1)} Z`
-      : '';
-
-  const avgY = padTop + chartH - (avgHours / maxVal) * chartH;
-  const activePt = hoveredIdx !== null ? coords[hoveredIdx] : null;
-
   return (
-    <div className="d-flex flex-column gap-2">
-      {/* Editorial KPI + View Switch */}
+    <div className="d-flex flex-column gap-3" style={{ userSelect: 'none' }}>
+      {/* Editorial KPI Header + View Switch */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 border-bottom">
         <div className="d-flex align-items-baseline gap-2">
           <span className="fw-bold tabular" style={{ fontSize: '2rem', lineHeight: 1 }}>
@@ -223,182 +237,131 @@ function StudyVelocityChart({ points }: { points: LearningHistoryPoint[] }) {
         <div className="btn-group btn-group-sm" role="group" aria-label="Chart style">
           <button
             type="button"
-            className={`btn ${chartType === 'area' ? 'btn-primary' : 'btn-outline-secondary'}`}
-            style={{ fontSize: '0.72rem', padding: '0.2rem 0.55rem' }}
-            onClick={() => setChartType('area')}
+            className={`btn ${chartType === 'combo' ? 'btn-primary' : 'btn-outline-secondary'}`}
+            style={{ fontSize: '0.72rem', padding: '0.22rem 0.65rem' }}
+            onClick={() => setChartType('combo')}
           >
-            Curve
+            Combo
           </button>
           <button
             type="button"
-            className={`btn ${chartType === 'bars' ? 'btn-primary' : 'btn-outline-secondary'}`}
-            style={{ fontSize: '0.72rem', padding: '0.2rem 0.55rem' }}
-            onClick={() => setChartType('bars')}
+            className={`btn ${chartType === 'area' ? 'btn-primary' : 'btn-outline-secondary'}`}
+            style={{ fontSize: '0.72rem', padding: '0.22rem 0.65rem' }}
+            onClick={() => setChartType('area')}
           >
-            Bars
+            Area
           </button>
         </div>
       </div>
 
-      {/* Interactive SVG Canvas */}
-      <div className="position-relative">
-        {activePt && (
-          <div
-            className="position-absolute px-2 py-1 rounded-2 shadow-sm small"
-            style={{
-              top: 4,
-              right: 8,
-              background: '#0f172a',
-              color: '#f8fafc',
-              fontSize: '0.74rem',
-              zIndex: 3,
-              pointerEvents: 'none'
-            }}
-          >
-            <span className="text-info fw-semibold">{activePt.label}:</span>{' '}
-            <strong className="tabular">{activePt.value} hrs</strong>
-          </div>
-        )}
+      {/* Real Full-Width Responsive Recharts Canvas */}
+      <div style={{ width: '100%', height: 215 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 10, right: 12, left: -18, bottom: 2 }}>
+            <defs>
+              <linearGradient id="rechartsBarGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#2563eb" stopOpacity={0.95} />
+                <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.78} />
+              </linearGradient>
+              <linearGradient id="rechartsAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#0ea5e9" stopOpacity={0.34} />
+                <stop offset="100%" stopColor="#2563eb" stopOpacity={0.02} />
+              </linearGradient>
+            </defs>
 
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="w-100"
-          style={{ height: 196 }}
-          role="img"
-          aria-label="Weekly study hours trend chart"
-          onMouseLeave={() => setHoveredIdx(null)}
-        >
-          <defs>
-            <linearGradient id="steamAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#2563eb" stopOpacity="0.01" />
-            </linearGradient>
-            <linearGradient id="steamStrokeGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#2563eb" />
-              <stop offset="100%" stopColor="#06b6d4" />
-            </linearGradient>
-          </defs>
+            <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--border)" />
+            <XAxis
+              dataKey="name"
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: 'var(--muted)', fontSize: 11, fontWeight: 500 }}
+              dy={6}
+            />
+            <YAxis
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: 'var(--muted)', fontSize: 11 }}
+              tickFormatter={(v: number) => `${v}h`}
+              allowDecimals={false}
+            />
+            <Tooltip
+              content={<VelocityTooltip />}
+              cursor={{ fill: 'rgba(37, 99, 235, 0.06)', stroke: '#38bdf8', strokeDasharray: '3 3' }}
+            />
+            <ReferenceLine
+              y={avgHours}
+              stroke="#14b8a6"
+              strokeDasharray="5 4"
+              strokeWidth={1.5}
+              label={{
+                value: `Avg ${avgHours.toFixed(1)}h`,
+                position: 'insideTopRight',
+                fill: '#0d9488',
+                fontSize: 10.5,
+                fontWeight: 700
+              }}
+            />
 
-          {/* Horizontal Y ticks */}
-          {[0, 0.5, 1].map((ratio) => {
-            const val = Math.round(maxVal * ratio);
-            const y = padTop + chartH - ratio * chartH;
-            return (
-              <g key={ratio}>
-                <line
-                  x1={padLeft}
-                  y1={y}
-                  x2={width - padRight}
-                  y2={y}
-                  stroke="var(--border)"
-                  strokeDasharray={ratio === 0 ? undefined : '3 4'}
+            {chartType === 'combo' ? (
+              <>
+                <Bar
+                  dataKey="hours"
+                  barSize={34}
+                  radius={[8, 8, 3, 3]}
+                  fill="url(#rechartsBarGrad)"
+                  animationDuration={550}
                 />
-                <text x={padLeft - 8} y={y + 3.5} textAnchor="end" fontSize={10} fill="var(--muted)">
-                  {val}h
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Weekly Average Benchmark Line */}
-          <line
-            x1={padLeft}
-            y1={avgY}
-            x2={width - padRight}
-            y2={avgY}
-            stroke="#14b8a6"
-            strokeOpacity="0.55"
-            strokeDasharray="5 4"
-            strokeWidth={1.2}
-          />
-          <text x={width - padRight} y={avgY - 5} textAnchor="end" fontSize={9.5} fill="#0d9488" fontWeight={600}>
-            Avg {avgHours.toFixed(1)}h
-          </text>
-
-          {chartType === 'area' ? (
-            <>
-              <path d={areaPath} fill="url(#steamAreaGrad)" />
-              <path
-                d={linePath}
-                fill="none"
-                stroke="url(#steamStrokeGrad)"
+                <Line
+                  type="monotone"
+                  dataKey="hours"
+                  stroke="#0f172a"
+                  strokeOpacity={0.28}
+                  strokeWidth={2}
+                  dot={{ r: 4, fill: '#ffffff', stroke: '#06b6d4', strokeWidth: 2.5 }}
+                  activeDot={{ r: 6, fill: '#06b6d4', stroke: '#ffffff', strokeWidth: 2 }}
+                  animationDuration={650}
+                />
+              </>
+            ) : (
+              <Area
+                type="monotone"
+                dataKey="hours"
+                stroke="#0ea5e9"
                 strokeWidth={2.8}
-                strokeLinecap="round"
+                fill="url(#rechartsAreaGrad)"
+                dot={{ r: 4.5, fill: '#ffffff', stroke: '#2563eb', strokeWidth: 2.5 }}
+                activeDot={{ r: 6.5, fill: '#06b6d4', stroke: '#ffffff', strokeWidth: 2 }}
+                animationDuration={600}
               />
-            </>
-          ) : (
-            coords.map((pt, idx) => {
-              const bw = Math.min(44, (chartW / Math.max(1, coords.length)) * 0.45);
-              const bh = Math.max(4, padTop + chartH - pt.y);
-              const isHov = hoveredIdx === idx;
-              return (
-                <rect
-                  key={pt.label}
-                  x={pt.x - bw / 2}
-                  y={pt.y}
-                  width={bw}
-                  height={bh}
-                  rx={6}
-                  fill="url(#steamStrokeGrad)"
-                  opacity={hoveredIdx === null || isHov ? 0.92 : 0.4}
-                />
-              );
-            })
-          )}
+            )}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
 
-          {/* Crosshair + Interactive Hit Zones */}
-          {coords.map((pt, idx) => {
-            const isHov = hoveredIdx === idx;
-            const zoneW = chartW / Math.max(1, coords.length);
-            return (
-              <g
-                key={pt.label}
-                style={{ cursor: 'pointer' }}
-                onMouseEnter={() => setHoveredIdx(idx)}
-              >
-                {isHov && (
-                  <line
-                    x1={pt.x}
-                    y1={padTop}
-                    x2={pt.x}
-                    y2={padTop + chartH}
-                    stroke="#0ea5e9"
-                    strokeWidth={1.2}
-                    strokeDasharray="3 3"
-                  />
-                )}
-                {chartType === 'area' && (
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={isHov ? 6 : 4}
-                    fill="#ffffff"
-                    stroke={isHov ? '#06b6d4' : '#2563eb'}
-                    strokeWidth={isHov ? 3 : 2.2}
-                  />
-                )}
-                <text
-                  x={pt.x}
-                  y={height - 8}
-                  textAnchor="middle"
-                  fontSize={10.5}
-                  fontWeight={isHov ? 700 : 500}
-                  fill={isHov ? 'var(--text-strong)' : 'var(--muted)'}
-                >
-                  {pt.label}
-                </text>
-                {/* Invisible wider hit column for effortless hover */}
-                <rect
-                  x={pt.x - zoneW / 2}
-                  y={padTop}
-                  width={zoneW}
-                  height={chartH + padBottom}
-                  fill="transparent"
-                />
-              </g>
-            );
-          })}
-        </svg>
+      {/* Crisp 3-Stat Footer Strip */}
+      <div className="row g-2 pt-1">
+        <div className="col-4">
+          <div className="rounded-3 border px-2 py-2 text-center">
+            <div className="text-muted" style={{ fontSize: '0.68rem' }}>Peak Week</div>
+            <div className="fw-bold small tabular text-strong">
+              {peakPoint.hours}h <span className="text-muted fw-normal">({peakPoint.name})</span>
+            </div>
+          </div>
+        </div>
+        <div className="col-4">
+          <div className="rounded-3 border px-2 py-2 text-center">
+            <div className="text-muted" style={{ fontSize: '0.68rem' }}>Weekly Avg</div>
+            <div className="fw-bold small tabular text-primary">{avgHours.toFixed(1)} hrs</div>
+          </div>
+        </div>
+        <div className="col-4">
+          <div className="rounded-3 border px-2 py-2 text-center">
+            <div className="text-muted" style={{ fontSize: '0.68rem' }}>10h Goal</div>
+            <div className="fw-bold small tabular text-success">
+              {Math.min(100, Math.round((lastVal / 10) * 100))}%
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -573,10 +536,10 @@ export function AnalyticsCharts() {
   ];
 
   return (
-    <div className="row g-4 mb-4">
-      <div className="col-lg-6">
-        <Card className="h-100 border-0 shadow-sm">
-          <CardHeader>
+    <div className="row g-4 align-items-stretch">
+      <div className="col-lg-6 d-flex flex-column">
+        <Card className="h-100 d-flex flex-column border-0 shadow-sm">
+          <CardHeader className="px-4 pt-4 pb-3">
             <div className="d-flex align-items-center gap-2">
               <span className="sq sq--sm sq--blue">
                 <BarChart3 size={15} />
@@ -589,15 +552,15 @@ export function AnalyticsCharts() {
               </div>
             </div>
           </CardHeader>
-          <div className="card-body pt-0">
+          <div className="card-body pt-0 px-4 pb-4 flex-grow-1 d-flex flex-column">
             <CourseMasteryChart courses={courses} />
           </div>
         </Card>
       </div>
 
-      <div className="col-lg-6">
-        <Card className="h-100 border-0 shadow-sm">
-          <CardHeader>
+      <div className="col-lg-6 d-flex flex-column">
+        <Card className="h-100 d-flex flex-column border-0 shadow-sm">
+          <CardHeader className="px-4 pt-4 pb-3">
             <div className="d-flex align-items-center gap-2">
               <span className="sq sq--sm sq--teal">
                 <TrendingUp size={15} />
@@ -610,7 +573,7 @@ export function AnalyticsCharts() {
               </div>
             </div>
           </CardHeader>
-          <div className="card-body pt-0">
+          <div className="card-body pt-0 px-4 pb-4 flex-grow-1 d-flex flex-column">
             <StudyVelocityChart points={history} />
           </div>
         </Card>
@@ -618,7 +581,7 @@ export function AnalyticsCharts() {
 
       <div className="col-12">
         <Card className="border-0 shadow-sm">
-          <CardHeader>
+          <CardHeader className="px-4 pt-4 pb-3">
             <div className="d-flex align-items-center justify-content-between gap-2">
               <div className="d-flex align-items-center gap-2">
                 <span className="sq sq--sm sq--indigo">
@@ -634,7 +597,7 @@ export function AnalyticsCharts() {
               <span className="chart-kpi-pill tabular">{totalActivities} total</span>
             </div>
           </CardHeader>
-          <div className="card-body pt-0">
+          <div className="card-body pt-0 px-4 pb-4">
             <ActivityProportionBreakdown items={activityItems} />
           </div>
         </Card>
