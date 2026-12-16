@@ -2256,6 +2256,7 @@ export function VrCreatorStudio({
                               }}
                             >
                               {assetThumbnails[`custom:${cm.id}`] ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
                                 <img
                                   src={assetThumbnails[`custom:${cm.id}`]}
                                   alt={cm.name}
@@ -2308,6 +2309,7 @@ export function VrCreatorStudio({
                                 }}
                               >
                                 {assetThumbnails[asset.kind] ? (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
                                   <img
                                     src={assetThumbnails[asset.kind]}
                                     alt={asset.label}
