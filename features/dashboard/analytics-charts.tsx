@@ -16,11 +16,14 @@ import {
 import {
   Activity,
   ArrowUpRight,
+  Award,
   BarChart3,
   BookOpen,
   CalendarCheck,
   ClipboardCheck,
+  Clock,
   GraduationCap,
+  Target,
   TrendingUp
 } from 'lucide-react';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -81,105 +84,209 @@ function CourseMasteryChart({ courses }: { courses: StudentCourseSummary[] }) {
       ? Math.round(courses.reduce((sum, c) => sum + c.progress, 0) / courses.length)
       : 0;
   const completedCount = courses.filter((c) => c.progress >= 100).length;
+  const onTargetCount = courses.filter((c) => c.progress >= 80).length;
+  const remainingToMastery = Math.max(0, 80 - avg);
+
+  const stages = [
+    { pct: 0, label: 'Start' },
+    { pct: 25, label: 'Foundations' },
+    { pct: 50, label: 'Proficient' },
+    { pct: 80, label: 'Mastery' },
+    { pct: 100, label: 'Complete' }
+  ];
 
   return (
-    <div className="d-flex flex-column gap-3">
-      {/* Editorial KPI Header */}
-      <div className="d-flex flex-wrap align-items-baseline justify-content-between gap-2 pb-2 border-bottom">
-        <div className="d-flex align-items-baseline gap-2">
-          <span className="fw-bold tabular" style={{ fontSize: '2rem', lineHeight: 1 }}>
-            {avg}%
-          </span>
-          <span className="small text-muted">average completion</span>
+    <div className="d-flex flex-column gap-3 flex-grow-1 justify-content-between">
+      <div className="d-flex flex-column gap-3">
+        {/* Editorial KPI Header */}
+        <div className="d-flex flex-wrap align-items-baseline justify-content-between gap-2 pb-3 border-bottom">
+          <div className="d-flex align-items-baseline gap-2">
+            <span className="fw-bold text-strong tabular" style={{ fontSize: '2rem', lineHeight: 1 }}>
+              {avg}%
+            </span>
+            <span className="small text-muted">average completion</span>
+          </div>
+          <div className="d-flex align-items-center gap-2 small text-muted">
+            <span>
+              <strong className="text-strong">{completedCount}</strong>/{courses.length} completed
+            </span>
+            <span>·</span>
+            <span>80% mastery target</span>
+          </div>
         </div>
-        <div className="d-flex align-items-center gap-2 small text-muted">
-          <span>
-            <strong className="text-strong">{completedCount}</strong>/{courses.length} completed
-          </span>
-          <span>·</span>
-          <span>80% mastery target</span>
-        </div>
-      </div>
 
-      {courses.length === 0 ? (
-        <div className="rounded-3 border border-dashed py-4 px-3 text-center small text-muted">
-          Enroll in a course to track milestone progress here.
-        </div>
-      ) : (
-        <div className="d-flex flex-column gap-3 pt-1">
-          {courses.slice(0, 6).map((course, idx) => {
-            const pct = Math.max(0, Math.min(100, Math.round(course.progress)));
-            const color = COURSE_COLORS[idx % COURSE_COLORS.length];
-            const isHovered = hoveredIdx === idx;
-            const statusLabel =
-              pct >= 100 ? 'Completed' : pct >= 80 ? 'On Target' : pct >= 40 ? 'In Progress' : 'Just Started';
+        {courses.length === 0 ? (
+          <div className="rounded-3 border border-dashed py-4 px-3 text-center small text-muted">
+            Enroll in a course to track milestone progress here.
+          </div>
+        ) : (
+          <div className="d-flex flex-column gap-3 pt-1">
+            {courses.slice(0, 5).map((course, idx) => {
+              const pct = Math.max(0, Math.min(100, Math.round(course.progress)));
+              const color = COURSE_COLORS[idx % COURSE_COLORS.length];
+              const isHovered = hoveredIdx === idx;
+              const statusLabel =
+                pct >= 100 ? 'Completed' : pct >= 80 ? 'On Target' : pct >= 40 ? 'In Progress' : 'Just Started';
+              const gap = Math.max(0, 80 - pct);
 
-            return (
-              <div
-                key={course.id}
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseLeave={() => setHoveredIdx(null)}
-                className="p-2 px-3 rounded-3 border"
-                style={{
-                  transition: 'border-color 0.16s ease, background-color 0.16s ease',
-                  borderColor: isHovered ? color : undefined,
-                  backgroundColor: isHovered ? 'rgba(37, 99, 235, 0.03)' : undefined
-                }}
-              >
-                <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-                  <div className="d-flex align-items-center gap-2 min-w-0">
-                    <span
-                      className="rounded-circle flex-shrink-0"
-                      style={{ width: 8, height: 8, backgroundColor: color }}
-                    />
-                    <span className="fw-semibold small text-strong text-truncate">
-                      {course.title}
-                    </span>
-                  </div>
-                  <div className="d-flex align-items-center gap-2 flex-shrink-0">
-                    <span className="text-muted" style={{ fontSize: '0.72rem' }}>
-                      {statusLabel}
-                    </span>
-                    <span className="fw-bold small tabular" style={{ color }}>
-                      {pct}%
-                    </span>
-                  </div>
-                </div>
-
-                {/* Bullet Track with 80% Mastery Target Marker */}
+              return (
                 <div
-                  className="position-relative rounded-pill overflow-hidden"
+                  key={course.id}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  className="p-3 rounded-3 border"
                   style={{
-                    height: 10,
-                    background: 'var(--surface-2, rgba(148, 163, 184, 0.16))'
+                    transition: 'border-color 0.16s ease, background-color 0.16s ease',
+                    borderColor: isHovered ? color : undefined,
+                    backgroundColor: isHovered ? 'rgba(37, 99, 235, 0.03)' : undefined
                   }}
                 >
+                  <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <div className="d-flex align-items-center gap-2 min-w-0">
+                      <span
+                        className="rounded-circle flex-shrink-0"
+                        style={{ width: 8, height: 8, backgroundColor: color }}
+                      />
+                      <span className="fw-semibold small text-strong text-truncate">
+                        {course.title}
+                      </span>
+                    </div>
+                    <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                      <span className="text-muted" style={{ fontSize: '0.72rem' }}>
+                        {statusLabel}
+                      </span>
+                      <span className="fw-bold small tabular" style={{ color }}>
+                        {pct}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bullet Track with 80% Mastery Target Marker */}
                   <div
-                    className="h-100 rounded-pill"
+                    className="position-relative rounded-pill overflow-hidden"
                     style={{
-                      width: `${pct}%`,
-                      background: `linear-gradient(90deg, ${color}, #06b6d4)`,
-                      transition: 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1)'
+                      height: 10,
+                      background: 'var(--surface-2, rgba(148, 163, 184, 0.16))'
                     }}
-                  />
-                  {/* Subtle 80% mastery benchmark tick */}
-                  <div
-                    title="80% Mastery Goal"
-                    style={{
-                      position: 'absolute',
-                      left: '80%',
-                      top: 0,
-                      bottom: 0,
-                      width: 2,
-                      background: 'rgba(15, 23, 42, 0.35)'
-                    }}
-                  />
+                  >
+                    <div
+                      className="h-100 rounded-pill"
+                      style={{
+                        width: `${pct}%`,
+                        background: `linear-gradient(90deg, ${color}, #06b6d4)`,
+                        transition: 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1)'
+                      }}
+                    />
+                    <div
+                      title="80% Mastery Goal"
+                      style={{
+                        position: 'absolute',
+                        left: '80%',
+                        top: 0,
+                        bottom: 0,
+                        width: 2,
+                        background: 'rgba(15, 23, 42, 0.35)'
+                      }}
+                    />
+                  </div>
+
+                  <div className="d-flex align-items-center justify-content-between mt-2" style={{ fontSize: '0.72rem' }}>
+                    <span className="text-muted">
+                      {gap > 0 ? `${gap}% left to reach 80% mastery` : 'Mastery target achieved!'}
+                    </span>
+                    <span className="text-muted tabular">Target: 80%</span>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Mastery Stage Stepper + Unified Footer Strip */}
+      <div className="d-flex flex-column gap-3 pt-2">
+        <div className="px-1">
+          <div className="d-flex align-items-center justify-content-between mb-2">
+            <span className="small fw-semibold text-strong" style={{ fontSize: '0.74rem' }}>
+              Mastery Journey
+            </span>
+            <span className="text-muted" style={{ fontSize: '0.72rem' }}>
+              {avg >= 80 ? 'Target reached' : `${remainingToMastery}% to Mastery`}
+            </span>
+          </div>
+          <div className="position-relative d-flex align-items-center justify-content-between">
+            <div
+              style={{
+                position: 'absolute',
+                left: 8,
+                right: 8,
+                top: 6,
+                height: 3,
+                background: 'var(--border)',
+                borderRadius: 999
+              }}
+            >
+              <div
+                style={{
+                  width: `${avg}%`,
+                  height: '100%',
+                  background: 'linear-gradient(90deg, #2563eb, #06b6d4)',
+                  borderRadius: 999,
+                  transition: 'width 0.35s ease'
+                }}
+              />
+            </div>
+            {stages.map((stage) => {
+              const reached = avg >= stage.pct;
+              return (
+                <div
+                  key={stage.label}
+                  className="d-flex flex-column align-items-center position-relative"
+                  style={{ zIndex: 1 }}
+                >
+                  <span
+                    className="rounded-circle"
+                    style={{
+                      width: 14,
+                      height: 14,
+                      background: reached ? '#2563eb' : 'var(--bs-body-bg, #fff)',
+                      border: reached ? '2px solid #2563eb' : '2px solid var(--border, #cbd5e1)',
+                      boxShadow: reached ? '0 0 0 3px rgba(37, 99, 235, 0.14)' : 'none'
+                    }}
+                  />
+                  <span
+                    className={`mt-1 ${reached ? 'fw-semibold text-strong' : 'text-muted'}`}
+                    style={{ fontSize: '0.67rem' }}
+                  >
+                    {stage.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      )}
+
+        <div className="rounded-3 bg-body-tertiary border px-3 py-2 d-flex align-items-center justify-content-between text-center">
+          <div className="flex-grow-1 px-2">
+            <div className="text-muted" style={{ fontSize: '0.7rem', fontWeight: 500 }}>Mastery Goal</div>
+            <div className="fw-bold small tabular text-strong mt-1">80%</div>
+          </div>
+          <div className="vr opacity-25 my-1" />
+          <div className="flex-grow-1 px-2">
+            <div className="text-muted" style={{ fontSize: '0.7rem', fontWeight: 500 }}>To Mastery</div>
+            <div className="fw-bold small tabular text-primary mt-1">
+              {remainingToMastery > 0 ? `${remainingToMastery}%` : 'Reached'}
+            </div>
+          </div>
+          <div className="vr opacity-25 my-1" />
+          <div className="flex-grow-1 px-2">
+            <div className="text-muted" style={{ fontSize: '0.7rem', fontWeight: 500 }}>On Target</div>
+            <div className="fw-bold small tabular text-success mt-1">
+              {onTargetCount}/{courses.length}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -304,7 +411,7 @@ function StudyVelocityChart({ points }: { points: LearningHistoryPoint[] }) {
               strokeWidth={1.25}
               label={{
                 value: `Avg ${avgHours.toFixed(1)}h`,
-                position: 'insideTopRight',
+                position: 'insideTopLeft',
                 fill: '#64748b',
                 fontSize: 10.5,
                 fontWeight: 600
@@ -500,6 +607,16 @@ export function AnalyticsCharts() {
   }, [userId]);
 
   const totalActivities = courses.length + lessonsCount + assessmentsDone + attendanceCount;
+  const totalStudyHours = history.reduce((sum, p) => sum + p.value, 0);
+  const avgWeeklyHours = history.length > 0 ? totalStudyHours / history.length : 0;
+  const peakHours = history.reduce((max, p) => Math.max(max, p.value), 0);
+  const avgMastery =
+    courses.length > 0
+      ? Math.round(courses.reduce((sum, c) => sum + c.progress, 0) / courses.length)
+      : 0;
+  const lastStudy = history[history.length - 1]?.value ?? 0;
+  const prevStudy = history.length > 1 ? history[history.length - 2].value : lastStudy;
+  const velocityDelta = prevStudy > 0 ? Math.round(((lastStudy - prevStudy) / prevStudy) * 100) : 0;
 
   const activityItems = [
     {
@@ -532,8 +649,71 @@ export function AnalyticsCharts() {
     }
   ];
 
+  const kpiCards = [
+    {
+      label: 'Total Study Time',
+      value: `${totalStudyHours}h`,
+      sub: velocityDelta !== 0 ? `${velocityDelta > 0 ? '+' : ''}${velocityDelta}% vs prior week` : 'Logged this term',
+      tone: 'text-success',
+      icon: Clock,
+      iconClass: 'sq--blue'
+    },
+    {
+      label: 'Avg Course Mastery',
+      value: `${avgMastery}%`,
+      sub: avgMastery >= 80 ? 'On mastery target' : `${Math.max(0, 80 - avgMastery)}% to 80% goal`,
+      tone: 'text-primary',
+      icon: Target,
+      iconClass: 'sq--indigo'
+    },
+    {
+      label: 'Weekly Pace',
+      value: `${avgWeeklyHours.toFixed(1)}h`,
+      sub: `Peak week: ${peakHours}h`,
+      tone: 'text-muted',
+      icon: TrendingUp,
+      iconClass: 'sq--teal'
+    },
+    {
+      label: 'Total Engagement',
+      value: `${totalActivities}`,
+      sub: `${courses.length} course · ${attendanceCount} check-ins`,
+      tone: 'text-muted',
+      icon: Award,
+      iconClass: 'sq--emerald'
+    }
+  ];
+
   return (
-    <div className="row g-4 align-items-stretch">
+    <div className="d-flex flex-column gap-4">
+      {/* Executive 4-KPI Overview Strip */}
+      <div className="row g-3">
+        {kpiCards.map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <div key={kpi.label} className="col-6 col-xl-3">
+              <Card className="h-100 border-0 shadow-sm">
+                <div className="card-body p-3 px-4 d-flex flex-column justify-content-between gap-2">
+                  <div className="d-flex align-items-center justify-content-between gap-2">
+                    <span className="small fw-medium text-muted">{kpi.label}</span>
+                    <span className={`sq sq--sm ${kpi.iconClass}`}>
+                      <Icon size={14} />
+                    </span>
+                  </div>
+                  <div>
+                    <div className="h3 fw-bold text-strong mb-0 tabular">{kpi.value}</div>
+                    <div className={`small mt-1 ${kpi.tone}`} style={{ fontSize: '0.74rem' }}>
+                      {kpi.sub}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="row g-4 align-items-stretch">
       <div className="col-lg-6 d-flex flex-column">
         <Card className="h-100 d-flex flex-column border-0 shadow-sm">
           <CardHeader className="px-4 pt-4 pb-3">
@@ -598,6 +778,7 @@ export function AnalyticsCharts() {
             <ActivityProportionBreakdown items={activityItems} />
           </div>
         </Card>
+      </div>
       </div>
     </div>
   );
