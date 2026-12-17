@@ -9,6 +9,7 @@ const THUMB_WIDTH = 224;
 const THUMB_HEIGHT = 148;
 
 const thumbnailCache = new Map<string, string>();
+const thumbnailVersions = new Map<string, string>();
 
 function makePreviewSceneObject(asset: VrAssetCatalogItem): VrSceneObject {
   return {
@@ -169,7 +170,9 @@ export function renderVrAssetThumbnailsBatch(
 
   for (const model of customModels) {
     const key = `custom:${model.id}`;
-    if (!thumbnailCache.has(key)) {
+    const version = `${model.updatedAt ?? ''}:${model.parts.length}`;
+    if (!thumbnailCache.has(key) || thumbnailVersions.get(key) !== version) {
+      thumbnailVersions.set(key, version);
       queue.push({ key, obj: makeCustomModelPreviewObject(model) });
     }
   }

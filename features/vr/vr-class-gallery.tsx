@@ -123,21 +123,32 @@ export function VrClassGallery({
   const handleSaveGrade = async () => {
     if (!gradingWorld) return;
     setSavingGrade(true);
+    setError(null);
     try {
+      const parsedScore = gradeScore.trim() === '' ? null : Number(gradeScore);
+      if (parsedScore !== null && (!Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 100)) {
+        setError('Grade score must be a number between 0 and 100.');
+        return;
+      }
       const res = await fetch('/api/lms/vr-worlds', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: gradingWorld.id,
-          grade_score: gradeScore.trim() === '' ? null : Number(gradeScore),
+          grade_score: parsedScore,
           instructor_remarks: gradeRemarks
         })
       });
-      if (res.ok) {
-        const updated = (await res.json()) as CloudVrWorldRecord;
-        setWorlds((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
-        setGradingWorld(null);
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        setError(body?.message || 'Unable to save grade.');
+        return;
       }
+      const updated = (await res.json()) as CloudVrWorldRecord;
+      setWorlds((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
+      setGradingWorld(null);
+    } catch {
+      setError('Network error while saving grade.');
     } finally {
       setSavingGrade(false);
     }

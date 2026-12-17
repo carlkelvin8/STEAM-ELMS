@@ -48,7 +48,7 @@ export function VrPublicViewer({ worldId }: { worldId: string }) {
 
   if (loading) {
     return (
-      <div className="container py-4">
+      <div className="container pb-4" style={{ paddingTop: '5.5rem' }}>
         <StudioLoadingSkeleton label="Loading Shared VR World..." />
       </div>
     );
@@ -56,7 +56,7 @@ export function VrPublicViewer({ worldId }: { worldId: string }) {
 
   if (error || !record?.project) {
     return (
-      <div className="container py-5 text-center">
+      <div className="container pb-5 text-center" style={{ paddingTop: '5.5rem' }}>
         <div
           className="rounded-4 p-5 mx-auto"
           style={{
@@ -78,7 +78,7 @@ export function VrPublicViewer({ worldId }: { worldId: string }) {
   }
 
   return (
-    <div className="container py-4 d-flex flex-column gap-3">
+    <div className="container pb-4 d-flex flex-column gap-3" style={{ paddingTop: '5.5rem' }}>
       <div
         className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 rounded-4"
         style={{

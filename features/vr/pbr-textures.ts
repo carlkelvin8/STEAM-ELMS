@@ -41,6 +41,7 @@ function configureRepeat(tex: THREE.CanvasTexture, repeatX: number, repeatY: num
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.anisotropy = 8;
+  tex.userData = { ...(tex.userData ?? {}), sharedTexture: true };
   if (isColor) {
     tex.colorSpace = THREE.SRGBColorSpace;
   }

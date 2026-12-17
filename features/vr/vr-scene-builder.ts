@@ -146,10 +146,12 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
+      const edgeSource = new THREE.BoxGeometry(1.53, 1.53, 1.53);
       const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.BoxGeometry(1.53, 1.53, 1.53)),
+        new THREE.EdgesGeometry(edgeSource),
         new THREE.LineBasicMaterial({ color: obj.color, transparent: true, opacity: 0.65 })
       );
+      edgeSource.dispose();
       group.add(edges);
       break;
     }
@@ -165,10 +167,12 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
       const mesh = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.9, 4), mainMat);
       mesh.castShadow = true;
       group.add(mesh);
+      const edgeSource = new THREE.ConeGeometry(1.17, 1.92, 4);
       const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.ConeGeometry(1.17, 1.92, 4)),
+        new THREE.EdgesGeometry(edgeSource),
         new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45 })
       );
+      edgeSource.dispose();
       group.add(edges);
       break;
     }
@@ -730,6 +734,10 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
         loader.load(
           obj.glbDataUrl,
           (gltf) => {
+            if (group.userData.disposed) {
+              disposeObject3D(gltf.scene);
+              return;
+            }
             const loaded = gltf.scene;
             const box = new THREE.Box3().setFromObject(loaded);
             const size = box.getSize(new THREE.Vector3());
@@ -748,6 +756,7 @@ export function buildVrObjectGroup(obj: VrSceneObject): THREE.Group {
           },
           undefined,
           () => {
+            if (group.userData.disposed) return;
             // Fallback placeholder if invalid GLB
             const fallback = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), mainMat);
             fallback.position.y = 0.75;
@@ -1003,8 +1012,27 @@ export function buildShockwaveRing(colorHex: string): THREE.Mesh {
   return ring;
 }
 
+const MATERIAL_TEXTURE_KEYS = [
+  'map',
+  'bumpMap',
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'emissiveMap',
+  'aoMap',
+  'alphaMap',
+  'envMap'
+] as const;
+
 export function disposeObject3D(root: THREE.Object3D) {
+  root.userData = { ...(root.userData ?? {}), disposed: true };
   root.traverse((node) => {
+    if (node instanceof THREE.Light) {
+      const shadowed = node as THREE.Light & { shadow?: { map?: THREE.WebGLRenderTarget | null } };
+      shadowed.shadow?.map?.dispose();
+      node.dispose();
+      return;
+    }
     if (
       node instanceof THREE.Mesh ||
       node instanceof THREE.LineSegments ||
@@ -1013,10 +1041,15 @@ export function disposeObject3D(root: THREE.Object3D) {
       node.geometry?.dispose();
       const mats = Array.isArray(node.material) ? node.material : [node.material];
       mats.forEach((m) => {
-        if (m && 'map' in m && m.map instanceof THREE.Texture) {
-          m.map.dispose();
+        if (!m) return;
+        const matRecord = m as unknown as Record<string, unknown>;
+        for (const key of MATERIAL_TEXTURE_KEYS) {
+          const tex = matRecord[key];
+          if (tex instanceof THREE.Texture && !tex.userData?.sharedTexture) {
+            tex.dispose();
+          }
         }
-        m?.dispose();
+        m.dispose();
       });
     }
   });

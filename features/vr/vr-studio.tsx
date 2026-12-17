@@ -173,6 +173,7 @@ export function VrCreatorStudio({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [webglLost, setWebglLost] = useState(false);
+  const webglLostRef = useRef(false);
   const [isDragOverCanvas, setIsDragOverCanvas] = useState(false);
   const [viewportCursor, setViewportCursor] = useState<'grab' | 'grabbing' | 'pointer' | 'crosshair'>('grab');
   const lastHoverCheckRef = useRef(0);
@@ -182,12 +183,17 @@ export function VrCreatorStudio({
   const pendingCloudFlushRef = useRef(false);
   const latestProjectRef = useRef<VrWorldProject>(project);
   latestProjectRef.current = project;
+  const historyRef = useRef<VrWorldProject[]>(history);
+  historyRef.current = history;
+  const futureRef = useRef<VrWorldProject[]>(future);
+  futureRef.current = future;
   const lastSyncedSignatureRef = useRef<string>('');
   const handleSaveWorldRef = useRef<(publishAndSubmit?: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
+    if (viewMode !== 'editor') return;
     return renderVrAssetThumbnailsBatch(VR_ASSET_CATALOG, customModels, setAssetThumbnails);
-  }, [customModels]);
+  }, [customModels, viewMode]);
   const [stereoIpd, setStereoIpd] = useState(0.064);
   const [xrSupported, setXrSupported] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -472,15 +478,19 @@ export function VrCreatorStudio({
         });
         if (res.ok) {
           const saved = (await res.json()) as { id: string; project?: VrWorldProject };
+          const currentSig = JSON.stringify(latestProjectRef.current);
+          const editedInFlight = currentSig !== signature;
           if (saved.project) {
             const persisted = saved.project;
             // Preserve any newer edits while adopting the assigned cloud ID
             setProject((prev) => {
               const next =
                 prev.id === snapshot.id
-                  ? { ...prev, id: persisted.id, updatedAt: persisted.updatedAt }
+                  ? { ...prev, id: persisted.id, updatedAt: editedInFlight ? prev.updatedAt : persisted.updatedAt }
                   : prev;
-              lastSyncedSignatureRef.current = JSON.stringify(next);
+              if (!editedInFlight) {
+                lastSyncedSignatureRef.current = JSON.stringify(next);
+              }
               try {
                 localStorage.setItem(getActiveDraftKey(activeUserIdRef.current), JSON.stringify(next));
               } catch {
@@ -500,11 +510,13 @@ export function VrCreatorStudio({
               }
               return nextList;
             });
-          } else {
+          } else if (!editedInFlight) {
             lastSyncedSignatureRef.current = signature;
           }
-          pendingCloudFlushRef.current = false;
-          setSaveStatus('saved');
+          if (!editedInFlight) {
+            pendingCloudFlushRef.current = false;
+            setSaveStatus('saved');
+          }
           return;
         }
       } catch {
@@ -567,7 +579,7 @@ export function VrCreatorStudio({
 
   // Ambient spatial audio
   useEffect(() => {
-    const preset = VR_ENVIRONMENTS[project.environment];
+    const preset = VR_ENVIRONMENTS[project.environment] ?? VR_ENVIRONMENTS['cyber-neon'];
     if (audioOn) {
       vrAudio.startAmbient(preset.audioBaseHz);
     } else {
@@ -579,45 +591,44 @@ export function VrCreatorStudio({
   }, [audioOn, project.environment]);
 
   const commitProject = useCallback((updater: (prev: VrWorldProject) => VrWorldProject) => {
-    setProject((prev) => {
-      setHistory((h) => [...h.slice(-24), cloneProject(prev)]);
-      setFuture([]);
-      const next = updater(prev);
-      return { ...next, updatedAt: new Date().toISOString() };
-    });
+    const prev = latestProjectRef.current;
+    const next = { ...updater(prev), updatedAt: new Date().toISOString() };
+    setHistory((h) => [...h.slice(-24), cloneProject(prev)]);
+    setFuture([]);
+    setProject(next);
   }, []);
 
   const handleUndo = useCallback(() => {
-    setHistory((h) => {
-      if (h.length === 0) return h;
-      const previous = h[h.length - 1];
-      setFuture((f) => [cloneProject(projectRef.current), ...f.slice(0, 24)]);
-      setProject(previous);
-      showToast('Undid last change');
-      return h.slice(0, -1);
-    });
+    const currentHistory = historyRef.current;
+    if (currentHistory.length === 0) return;
+    const previous = currentHistory[currentHistory.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setFuture((f) => [cloneProject(projectRef.current), ...f.slice(0, 24)]);
+    setProject(previous);
+    showToast('Undid last change');
   }, [showToast]);
 
   const handleRedo = useCallback(() => {
-    setFuture((f) => {
-      if (f.length === 0) return f;
-      const next = f[0];
-      setHistory((h) => [...h.slice(-24), cloneProject(projectRef.current)]);
-      setProject(next);
-      showToast('Redid change');
-      return f.slice(1);
-    });
+    const currentFuture = futureRef.current;
+    if (currentFuture.length === 0) return;
+    const next = currentFuture[0];
+    setFuture((f) => f.slice(1));
+    setHistory((h) => [...h.slice(-24), cloneProject(projectRef.current)]);
+    setProject(next);
+    showToast('Redid change');
   }, [showToast]);
 
   const spawnCustomModel = useCallback(
-    (model: Custom3DModel) => {
+    (model: Custom3DModel, dropPos?: [number, number, number]) => {
       const id = makeId('custom');
       const angle = Math.random() * Math.PI * 2;
-      const pos: [number, number, number] = [
-        Math.round(Math.cos(angle) * 3.6 * 2) / 2,
-        0.2,
-        Math.round(Math.sin(angle) * 3.6 * 2) / 2
-      ];
+      const pos: [number, number, number] = dropPos
+        ? [dropPos[0], 0.2, dropPos[2]]
+        : [
+            Math.round(Math.cos(angle) * 3.6 * 2) / 2,
+            0.2,
+            Math.round(Math.sin(angle) * 3.6 * 2) / 2
+          ];
       const newObj: VrSceneObject = {
         id,
         name: model.name,
@@ -651,7 +662,13 @@ export function VrCreatorStudio({
   // Auto-spawn a model sent directly from the 3D Model Maker tab
   useEffect(() => {
     if (!incomingCustomModel) return;
-    setCustomModels(loadCustom3DModels());
+    userEditedRef.current = true;
+    const local = loadCustom3DModels();
+    setCustomModels((prev) => [
+      incomingCustomModel,
+      ...prev.filter((m) => m.id !== incomingCustomModel.id),
+      ...local.filter((lm) => lm.id !== incomingCustomModel.id && !prev.some((pm) => pm.id === lm.id))
+    ]);
     spawnCustomModel(incomingCustomModel);
     onConsumedCustomModel?.();
   }, [incomingCustomModel, onConsumedCustomModel, spawnCustomModel]);
@@ -718,6 +735,13 @@ export function VrCreatorStudio({
   const updateSelected = useCallback(
     (patch: Partial<VrSceneObject>) => {
       if (!selectedId) return;
+      const current = latestProjectRef.current.objects.find((o) => o.id === selectedId);
+      const isUnlocking = patch.locked === false;
+      const isTransformEdit =
+        patch.position !== undefined || patch.rotation !== undefined || patch.scale !== undefined;
+      if (current?.locked && isTransformEdit && !isUnlocking) {
+        return;
+      }
       if (patch.color || patch.material) {
         setQuestDone((q) => ({ ...q, styled: true }));
       }
@@ -733,6 +757,10 @@ export function VrCreatorStudio({
   const nudgeSelected = useCallback(
     (dx: number, dy: number, dz: number) => {
       if (!selectedObject) return;
+      if (selectedObject.locked) {
+        showToast(`"${selectedObject.name}" is locked.`);
+        return;
+      }
       updateSelected({
         position: [
           Number((selectedObject.position[0] + dx).toFixed(2)),
@@ -741,7 +769,7 @@ export function VrCreatorStudio({
         ]
       });
     },
-    [selectedObject, updateSelected]
+    [selectedObject, showToast, updateSelected]
   );
 
   const applyQuickMood = (mood: 'day' | 'sunset' | 'night' | 'volcano') => {
@@ -855,6 +883,13 @@ export function VrCreatorStudio({
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
+      if (
+        (viewModeRef.current === 'walkthrough' || viewModeRef.current === 'vr-stereo') &&
+        (key === ' ' || key === 'arrowup' || key === 'arrowdown' || key === 'arrowleft' || key === 'arrowright')
+      ) {
+        e.preventDefault();
+      }
+
       keysRef.current[key] = true;
 
       if (e.key === 'Escape') {
@@ -902,11 +937,17 @@ export function VrCreatorStudio({
       keysRef.current[e.key.toLowerCase()] = false;
     };
 
+    const onBlur = () => {
+      keysRef.current = {};
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [activeInfo, activeQuiz, deleteSelected, duplicateSelected, focusSelected, handleRedo, handleUndo, showToast]);
 
@@ -953,6 +994,7 @@ export function VrCreatorStudio({
     cameraRef.current = camera;
 
     const stereoCam = new THREE.StereoCamera();
+    stereoCam.aspect = 0.5;
     stereoCam.eyeSep = stereoIpdRef.current;
     stereoCameraRef.current = stereoCam;
 
@@ -972,7 +1014,9 @@ export function VrCreatorStudio({
 
     // Real PBR Image-Based Lighting (IBL) so glass, steel, concrete, brick & timber look photorealistic
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const iblTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const roomEnv = new RoomEnvironment();
+    const iblTarget = pmrem.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
     scene.environment = iblTarget.texture;
     pmrem.dispose();
 
@@ -997,9 +1041,11 @@ export function VrCreatorStudio({
 
     const onContextLost = (ev: Event) => {
       ev.preventDefault();
+      webglLostRef.current = true;
       setWebglLost(true);
     };
     const onContextRestored = () => {
+      webglLostRef.current = false;
       setWebglLost(false);
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
@@ -1033,23 +1079,37 @@ export function VrCreatorStudio({
       if (!isDragging && transformControls.object) {
         const obj3d = transformControls.object;
         const id = obj3d.name;
-        const pos: [number, number, number] = [
-          Number(obj3d.position.x.toFixed(2)),
-          Number(obj3d.position.y.toFixed(2)),
-          Number(obj3d.position.z.toFixed(2))
-        ];
-        const rot: [number, number, number] = [
-          Math.round(THREE.MathUtils.radToDeg(obj3d.rotation.x)),
-          Math.round(THREE.MathUtils.radToDeg(obj3d.rotation.y)),
-          Math.round(THREE.MathUtils.radToDeg(obj3d.rotation.z))
-        ];
-        const scl = Number(Math.max(0.2, Math.min(5, obj3d.scale.x)).toFixed(2));
-        setProject((prev) => ({
+        const mode = transformControls.getMode();
+        const existingObj = latestProjectRef.current.objects.find((o) => o.id === id);
+        if (!existingObj || existingObj.locked) return;
+
+        const patch: Partial<VrSceneObject> = {};
+        if (mode === 'translate') {
+          patch.position = [
+            Number(obj3d.position.x.toFixed(2)),
+            Number(obj3d.position.y.toFixed(2)),
+            Number(obj3d.position.z.toFixed(2))
+          ];
+        } else if (mode === 'rotate') {
+          patch.rotation = [
+            Math.round(THREE.MathUtils.radToDeg(obj3d.rotation.x)),
+            Math.round(THREE.MathUtils.radToDeg(obj3d.rotation.y)),
+            Math.round(THREE.MathUtils.radToDeg(obj3d.rotation.z))
+          ];
+        } else if (mode === 'scale') {
+          // Pick whichever axis moved furthest from the object's original scale so Y/Z handles work too
+          const orig = existingObj.scale || 1;
+          const candidates = [obj3d.scale.x, obj3d.scale.y, obj3d.scale.z];
+          const chosen = candidates.reduce(
+            (best, cur) => (Math.abs(cur - orig) > Math.abs(best - orig) ? cur : best),
+            obj3d.scale.x
+          );
+          patch.scale = Number(Math.max(0.2, Math.min(5, chosen)).toFixed(2));
+        }
+
+        commitProject((prev) => ({
           ...prev,
-          updatedAt: new Date().toISOString(),
-          objects: prev.objects.map((o) =>
-            o.id === id ? { ...o, position: pos, rotation: rot, scale: scl } : o
-          )
+          objects: prev.objects.map((o) => (o.id === id ? { ...o, ...patch } : o))
         }));
       }
     });
@@ -1074,6 +1134,7 @@ export function VrCreatorStudio({
     const gazeRaycaster = new THREE.Raycaster();
 
     const animate = (now: number) => {
+      if (webglLostRef.current) return;
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       const elapsed = now * 0.001;
@@ -1238,8 +1299,9 @@ export function VrCreatorStudio({
           const alpha = 1 - Math.exp(-8.5 * dt);
           let done = true;
           if (goal.yaw !== undefined) {
-            orb.yaw += (goal.yaw - orb.yaw) * alpha;
-            if (Math.abs(goal.yaw - orb.yaw) > 0.005) done = false;
+            const deltaYaw = Math.atan2(Math.sin(goal.yaw - orb.yaw), Math.cos(goal.yaw - orb.yaw));
+            orb.yaw += deltaYaw * alpha;
+            if (Math.abs(deltaYaw) > 0.005) done = false;
             else orb.yaw = goal.yaw;
           }
           if (goal.pitch !== undefined) {
@@ -1343,13 +1405,23 @@ export function VrCreatorStudio({
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
       transformControls.dispose();
+      bloomPass.dispose();
+      outputPass.dispose();
       composer.dispose();
       iblTarget.dispose();
       disposeObject3D(scene);
       renderer.dispose();
+      renderer.forceContextLoss();
     };
-  }, []);
+  }, [commitProject]);
 
   // Sync Bloom strength/radius live
   useEffect(() => {
@@ -1395,23 +1467,26 @@ export function VrCreatorStudio({
       disposeObject3D(child);
     }
 
-    const preset = VR_ENVIRONMENTS[project.environment];
+    const preset = VR_ENVIRONMENTS[project.environment] ?? VR_ENVIRONMENTS['cyber-neon'];
     scene.fog = new THREE.FogExp2(preset.fogColor, project.lighting.fogDensity);
     scene.background = new THREE.Color(preset.skyTop);
 
     envRoot.add(buildSkyDome(project.environment, project.lighting));
     envRoot.add(buildEnvironmentGround(project.environment, project.lighting));
 
-    const particles = buildAtmosphereParticles(
-      project.environment,
-      project.lighting.particleCount,
-      project.lighting.weather
-    );
-    particlesRef.current = particles;
-    if (project.environment !== 'aus-campus' && project.environment !== 'aus-sunset') {
+    const showAtmosphere =
+      (project.environment !== 'aus-campus' && project.environment !== 'aus-sunset') ||
+      project.lighting.weather !== 'clear';
+    if (showAtmosphere) {
+      const particles = buildAtmosphereParticles(
+        project.environment,
+        project.lighting.particleCount,
+        project.lighting.weather
+      );
+      particlesRef.current = particles;
       envRoot.add(particles);
-    } else if (project.lighting.weather !== 'clear') {
-      envRoot.add(particles);
+    } else {
+      particlesRef.current = null;
     }
 
     const hemi = new THREE.HemisphereLight(
@@ -1471,8 +1546,13 @@ export function VrCreatorStudio({
     }
 
     if (tc && viewModeRef.current === 'editor' && selectedIdRef.current) {
+      const selectedData = project.objects.find((o) => o.id === selectedIdRef.current);
       const target = root.getObjectByName(selectedIdRef.current);
-      if (target) tc.attach(target);
+      if (target && !selectedData?.locked) {
+        tc.attach(target);
+      } else {
+        tc.detach();
+      }
     }
   }, [project.objects]);
 
@@ -1533,7 +1613,7 @@ export function VrCreatorStudio({
         orb.target.addScaledVector(forward, dy * panSpeed);
       } else {
         orb.yaw -= dx * 0.0065;
-        orb.pitch = THREE.MathUtils.clamp(orb.pitch + dy * 0.0055, 0.06, 1.42);
+        orb.pitch = THREE.MathUtils.clamp(orb.pitch + dy * 0.0055, 0.06, 1.48);
       }
     } else if (viewMode !== 'cinematic') {
       fpRef.current.yaw -= dx * 0.0042;
@@ -1542,7 +1622,7 @@ export function VrCreatorStudio({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const wasClick = !dragRef.current.moved && !gizmoDraggingRef.current;
+    const wasClick = dragRef.current.active && !dragRef.current.moved && !gizmoDraggingRef.current;
     dragRef.current.active = false;
     setViewportCursor(placingAsset ? 'crosshair' : 'grab');
     if (!wasClick || viewMode === 'cinematic') return;
@@ -1615,21 +1695,21 @@ export function VrCreatorStudio({
         } else if (hitObj.interaction === 'teleport') {
           fpRef.current.pos.set(hitObj.position[0], 1.75, hitObj.position[2] + 3.0);
           spawnShockwave(hitObj.position, hitObj.color);
-          vrAudio.playChime('teleport');
+          if (audioOn) vrAudio.playChime('teleport');
           showToast(`Warped to ${hitObj.name}`);
         } else if (hitObj.interaction === 'burst') {
           burstTimersRef.current[hitObj.id] = performance.now() + 550;
           spawnShockwave(hitObj.position, hitObj.color);
-          vrAudio.playChime('burst');
+          if (audioOn) vrAudio.playChime('burst');
           showToast(`${hitObj.name} plasma shockwave!`);
         } else if (hitObj.interaction === 'synth-pad') {
           burstTimersRef.current[hitObj.id] = performance.now() + 380;
           spawnShockwave(hitObj.position, hitObj.color);
-          vrAudio.playSynthNote(hitObj.synthNoteHz || 440);
+          if (audioOn) vrAudio.playSynthNote(hitObj.synthNoteHz || 440);
           showToast(`♪ Played ${hitObj.name}`);
         } else if (hitObj.interaction === 'chime') {
           burstTimersRef.current[hitObj.id] = performance.now() + 400;
-          vrAudio.playChime('chime');
+          if (audioOn) vrAudio.playChime('chime');
           showToast(`Resonance triggered on ${hitObj.name}`);
         }
       }
@@ -1720,7 +1800,7 @@ export function VrCreatorStudio({
     } else if (customId) {
       const custom = customModels.find((m) => m.id === customId);
       if (custom) {
-        spawnCustomModel(custom);
+        spawnCustomModel(custom, dropPos);
       }
     }
   };
@@ -1751,24 +1831,28 @@ export function VrCreatorStudio({
 
     try {
       const stream = canvas.captureStream(30);
-      const recorder = new MediaRecorder(stream, {
-        mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-          ? 'video/webm;codecs=vp9'
-          : 'video/webm'
-      });
+      const preferredMime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(
+        (m) => MediaRecorder.isTypeSupported(m)
+      );
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       recordedChunksRef.current = [];
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) recordedChunksRef.current.push(ev.data);
       };
       recorder.onstop = () => {
-        const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+        stream.getTracks().forEach((t) => t.stop());
+        const mime = preferredMime?.split(';')[0] || 'video/webm';
+        const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(recordedChunksRef.current, { type: mime });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'vr-world'}-tour.webm`;
+        a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'vr-world'}-tour.${ext}`;
         a.click();
-        URL.revokeObjectURL(url);
-        showToast('Downloaded 3D VR walkthrough video (.webm)!');
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`Downloaded 3D VR walkthrough video (.${ext})!`);
       };
       recorder.start();
       mediaRecorderRef.current = recorder;
@@ -1781,7 +1865,10 @@ export function VrCreatorStudio({
 
   const handleSaveWorld = async (publishAndSubmit = false) => {
     setSaveStatus('saving');
-    const updated: VrWorldProject = { ...project, updatedAt: new Date().toISOString() };
+    pendingCloudFlushRef.current = false;
+    const baseSnapshot = latestProjectRef.current;
+    const snapshotSig = JSON.stringify(baseSnapshot);
+    const updated: VrWorldProject = { ...baseSnapshot, updatedAt: new Date().toISOString() };
     const nextList = [updated, ...savedWorlds.filter((w) => w.id !== updated.id)].slice(0, 14);
     setSavedWorlds(nextList);
     try {
@@ -1791,6 +1878,7 @@ export function VrCreatorStudio({
       // ignore local storage quota errors
     }
 
+    let failureStatus: number | null = null;
     try {
       const res = await fetch('/api/lms/vr-worlds', {
         method: 'POST',
@@ -1804,10 +1892,19 @@ export function VrCreatorStudio({
       });
       if (res.ok) {
         const saved = (await res.json()) as { id: string; project?: VrWorldProject };
+        const editedInFlight = JSON.stringify(latestProjectRef.current) !== snapshotSig;
         if (saved.project) {
           const persisted = saved.project;
-          lastSyncedSignatureRef.current = JSON.stringify(persisted);
-          setProject(persisted);
+          setProject((prev) => {
+            const next =
+              prev.id === updated.id
+                ? { ...prev, id: persisted.id, updatedAt: editedInFlight ? prev.updatedAt : persisted.updatedAt }
+                : prev;
+            if (!editedInFlight) {
+              lastSyncedSignatureRef.current = JSON.stringify(next);
+            }
+            return next;
+          });
           setSavedWorlds((prev) => {
             const syncedList = [
               persisted,
@@ -1821,10 +1918,12 @@ export function VrCreatorStudio({
             }
             return syncedList;
           });
-        } else {
-          lastSyncedSignatureRef.current = JSON.stringify(updated);
+        } else if (!editedInFlight) {
+          lastSyncedSignatureRef.current = snapshotSig;
         }
-        setSaveStatus('saved');
+        if (!editedInFlight) {
+          setSaveStatus('saved');
+        }
         showToast(
           publishAndSubmit
             ? `Published "${updated.name}" to Class VR Gallery & Submitted for Grading!`
@@ -1832,17 +1931,22 @@ export function VrCreatorStudio({
         );
         return;
       }
+      failureStatus = res.status;
     } catch {
       // fallback to local save toast below
     }
 
-    lastSyncedSignatureRef.current = JSON.stringify(updated);
+    lastSyncedSignatureRef.current = snapshotSig;
     setSaveStatus('local');
-    showToast(
-      publishAndSubmit
-        ? 'Sign in to publish to the Class VR Gallery (saved locally for now).'
-        : `Saved "${updated.name}" locally`
-    );
+    if (failureStatus === 413) {
+      showToast('World exceeds 500 KB cloud limit (remove large imported .GLB models to cloud-save).');
+    } else {
+      showToast(
+        publishAndSubmit
+          ? 'Sign in to publish to the Class VR Gallery (saved locally for now).'
+          : `Saved "${updated.name}" locally`
+      );
+    }
   };
   handleSaveWorldRef.current = handleSaveWorld;
 
@@ -1851,6 +1955,9 @@ export function VrCreatorStudio({
     setSavedWorlds(nextList);
     try {
       localStorage.setItem(getWorldsStorageKey(activeUserIdRef.current), JSON.stringify(nextList));
+      if (latestProjectRef.current.id === id) {
+        localStorage.removeItem(getActiveDraftKey(activeUserIdRef.current));
+      }
     } catch {
       // ignore
     }
@@ -1871,7 +1978,7 @@ export function VrCreatorStudio({
     a.href = url;
     a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'vr-world'}.vrworld.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast('Exported .vrworld.json');
   };
 
@@ -1925,7 +2032,15 @@ export function VrCreatorStudio({
           showToast('Invalid VR world file');
           return;
         }
-        setProject(cloneProject({ ...parsed, id: makeId('world') }));
+        const defaultLighting = VR_WORLD_TEMPLATES[0].lighting;
+        setProject(
+          cloneProject({
+            ...parsed,
+            id: makeId('world'),
+            name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name : 'Imported VR World',
+            lighting: { ...defaultLighting, ...(parsed.lighting ?? {}) }
+          })
+        );
         setSelectedId(parsed.objects[0]?.id ?? null);
         setSolvedQuizzes([]);
         showToast(`Loaded "${parsed.name}"`);
@@ -2051,12 +2166,12 @@ export function VrCreatorStudio({
     setActiveQuiz({ ...activeQuiz, picked: idx });
     const obj = project.objects.find((o) => o.id === activeQuiz.objectId);
     if (isCorrect) {
-      vrAudio.playChime('victory');
+      if (audioOn) vrAudio.playChime('victory');
       if (obj) spawnShockwave(obj.position, '#34d399');
       setSolvedQuizzes((prev) => (prev.includes(activeQuiz.objectId) ? prev : [...prev, activeQuiz.objectId]));
       showToast('Correct! VR Quest checkpoint unlocked!');
     } else {
-      vrAudio.playChime('error');
+      if (audioOn) vrAudio.playChime('error');
     }
   };
 
@@ -2928,7 +3043,7 @@ export function VrCreatorStudio({
                                 <FolderOpen size={12} /> {w.name}
                               </div>
                               <div style={{ fontSize: '0.65rem', color: '#94a3b8' }}>
-                                {w.objects.length} objects · {VR_ENVIRONMENTS[w.environment].name}
+                                {w.objects.length} objects · {(VR_ENVIRONMENTS[w.environment] ?? VR_ENVIRONMENTS['cyber-neon']).name}
                               </div>
                             </button>
                             <button
@@ -2962,6 +3077,12 @@ export function VrCreatorStudio({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={() => {
+            dragRef.current.active = false;
+          }}
+          onPointerLeave={() => {
+            dragRef.current.active = false;
+          }}
           onDoubleClick={handleDoubleClick}
           onDragOver={handleViewportDragOver}
           onDragLeave={() => setIsDragOverCanvas(false)}
@@ -3003,7 +3124,11 @@ export function VrCreatorStudio({
           ) : null}
 
           {/* TOP HUD */}
-          <div className="vr-studio__hud-top">
+          <div
+            className="vr-studio__hud-top"
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+          >
             <div className="d-flex flex-wrap gap-2">
               <span className="vr-studio__hud-pill">
                 <Compass size={13} /> {hudStats.heading}° · {hudStats.fps} FPS
@@ -3081,7 +3206,12 @@ export function VrCreatorStudio({
 
           {/* Floating 3D Gizmo Toolbar (Editor Mode) */}
           {viewMode === 'editor' && (
-            <div className="vr-studio__gizmo-bar" aria-label="3D Transform Gizmo Tools">
+            <div
+              className="vr-studio__gizmo-bar"
+              aria-label="3D Transform Gizmo Tools"
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+            >
               <button
                 type="button"
                 className={`vr-studio__gizmo-btn ${gizmoMode === 'translate' ? 'is-active' : ''}`}
@@ -3153,7 +3283,11 @@ export function VrCreatorStudio({
 
           {/* Hologram Info Popup */}
           {activeInfo && (
-            <div className="vr-studio__info-popup">
+            <div
+              className="vr-studio__info-popup"
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+            >
               <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
                 <div className="fw-bold" style={{ color: '#67e8f9', fontSize: '0.96rem' }}>
                   {activeInfo.title}
@@ -3175,7 +3309,11 @@ export function VrCreatorStudio({
 
           {/* Interactive VR Quiz Quest Modal */}
           {activeQuiz && (
-            <div className="vr-studio__info-popup">
+            <div
+              className="vr-studio__info-popup"
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+            >
               <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                 <div className="fw-bold d-flex align-items-center gap-2" style={{ color: '#67e8f9', fontSize: '0.94rem' }}>
                   <Trophy size={15} /> {activeQuiz.title}
@@ -3224,7 +3362,11 @@ export function VrCreatorStudio({
           {toast && <div className="vr-studio__toast">{toast}</div>}
 
           {/* Bottom Controls + D-Pad */}
-          <div className="vr-studio__hud-bottom">
+          <div
+            className="vr-studio__hud-bottom"
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+          >
             <div className="vr-studio__controls-hint">
               {viewMode === 'editor' ? (
                 <>
@@ -3729,6 +3871,7 @@ export function VrCreatorStudio({
                       className={`vr-studio__hierarchy-item ${selectedId === obj.id ? 'is-selected' : ''}`}
                       onClick={() => {
                         setSelectedId(obj.id);
+                        orbitGoalRef.current = null;
                         orbitRef.current.target.set(obj.position[0], obj.position[1], obj.position[2]);
                       }}
                     >

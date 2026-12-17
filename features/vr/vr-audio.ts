@@ -9,6 +9,7 @@ class VrAudioEngine {
   private droneOscA: OscillatorNode | null = null;
   private droneOscB: OscillatorNode | null = null;
   private lfoOsc: OscillatorNode | null = null;
+  private lfoGain: GainNode | null = null;
   private filter: BiquadFilterNode | null = null;
   private running = false;
 
@@ -19,10 +20,14 @@ class VrAudioEngine {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
@@ -72,13 +77,20 @@ class VrAudioEngine {
     this.droneOscA = oscA;
     this.droneOscB = oscB;
     this.lfoOsc = lfo;
+    this.lfoGain = lfoGain;
     this.running = true;
   }
 
   stopAmbient() {
-    if (this.masterGain && this.ctx) {
+    const master = this.masterGain;
+    const filter = this.filter;
+    const lfoGain = this.lfoGain;
+    if (master && this.ctx) {
       try {
-        this.masterGain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.25);
+        const now = this.ctx.currentTime;
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
       } catch {
         // ignore
       }
@@ -94,6 +106,9 @@ class VrAudioEngine {
         oscA?.disconnect();
         oscB?.disconnect();
         lfo?.disconnect();
+        lfoGain?.disconnect();
+        filter?.disconnect();
+        master?.disconnect();
       } catch {
         // ignore
       }
@@ -101,6 +116,7 @@ class VrAudioEngine {
     this.droneOscA = null;
     this.droneOscB = null;
     this.lfoOsc = null;
+    this.lfoGain = null;
     this.filter = null;
     this.masterGain = null;
     this.running = false;

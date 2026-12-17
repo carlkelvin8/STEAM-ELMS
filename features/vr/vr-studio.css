@@ -179,6 +179,10 @@
     grid-template-columns: 1fr;
     grid-template-rows: auto 480px auto;
   }
+
+  .vr-studio__viewport {
+    min-height: 480px;
+  }
 }
 
 /* Side Docks */
