@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
+import { assertCourseOwner, parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
 import { generateAttendanceCode, type AttendanceStatus } from '@/lib/attendance';
 import { logActivity } from '@/lib/activityLogger';
 import { getSqliteDb } from '@/lib/sqliteDb';
@@ -102,10 +102,23 @@ export async function GET(request: Request) {
   const myCourseIds = new Set(
     enrollments.filter((e) => e.user_id === auth.user.id).map((e) => e.course_id)
   );
+  const ownedCourseIds =
+    auth.role === 'instructor'
+      ? new Set(
+          (
+            db.prepare('SELECT id FROM courses WHERE created_by = ?').all(auth.user.id) as Array<{
+              id: string;
+            }>
+          ).map((c) => c.id)
+        )
+      : null;
 
-  const filteredSessions = isStaff
-    ? sessions
-    : sessions.filter((s) => myCourseIds.has(s.course_id));
+  const filteredSessions =
+    auth.role === 'administrator'
+      ? sessions
+      : auth.role === 'instructor'
+        ? sessions.filter((s) => s.created_by === auth.user.id || ownedCourseIds?.has(s.course_id))
+        : sessions.filter((s) => myCourseIds.has(s.course_id));
 
   const payload = filteredSessions.map((session) => {
     const sessionRecords = records
@@ -163,45 +176,52 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'course_id and title are required.' }, { status: 400 });
   }
 
-  const db = getSqliteDb();
-  const id = crypto.randomUUID();
-  const joinCode = generateAttendanceCode();
-  const now = new Date().toISOString();
+  try {
+    const ownerError = assertCourseOwner(courseId, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
 
-  db.prepare(
-    `INSERT INTO attendance_sessions (id, course_id, created_by, title, session_date, join_code, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'open', ?)`
-  ).run(id, courseId, auth.user.id, title, sessionDate, joinCode, now);
+    const db = getSqliteDb();
+    const id = crypto.randomUUID();
+    const joinCode = generateAttendanceCode();
+    const now = new Date().toISOString();
 
-  logActivity({
-    userId: auth.user.id,
-    actorEmail: auth.user.email ?? '',
-    action: 'attendance_session_created',
-    entityType: 'attendance_session',
-    entityId: id,
-    detail: `Created attendance session "${title}" (${joinCode})`
-  });
+    db.prepare(
+      `INSERT INTO attendance_sessions (id, course_id, created_by, title, session_date, join_code, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'open', ?)`
+    ).run(id, courseId, auth.user.id, title, sessionDate, joinCode, now);
 
-  const course = db.prepare('SELECT title FROM courses WHERE id = ?').get(courseId) as
-    | { title: string }
-    | undefined;
+    logActivity({
+      userId: auth.user.id,
+      actorEmail: auth.user.email ?? '',
+      action: 'attendance_session_created',
+      entityType: 'attendance_session',
+      entityId: id,
+      detail: `Created attendance session "${title}" (${joinCode})`
+    });
 
-  return NextResponse.json(
-    {
-      id,
-      course_id: courseId,
-      course_title: course?.title ?? 'Course',
-      created_by: auth.user.id,
-      title,
-      session_date: sessionDate,
-      join_code: joinCode,
-      status: 'open',
-      created_at: now,
-      records: [],
-      enrolled_students: []
-    },
-    { status: 201 }
-  );
+    const course = db.prepare('SELECT title FROM courses WHERE id = ?').get(courseId) as
+      | { title: string }
+      | undefined;
+
+    return NextResponse.json(
+      {
+        id,
+        course_id: courseId,
+        course_title: course?.title ?? 'Course',
+        created_by: auth.user.id,
+        title,
+        session_date: sessionDate,
+        join_code: joinCode,
+        status: 'open',
+        created_at: now,
+        records: [],
+        enrolled_students: []
+      },
+      { status: 201 }
+    );
+  } catch {
+    return NextResponse.json({ message: 'Unable to create attendance session.' }, { status: 500 });
+  }
 }
 
 export async function PATCH(request: Request) {
@@ -236,44 +256,51 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ message: 'Forbidden: you do not own this attendance session.' }, { status: 403 });
     }
 
-    const now = new Date().toISOString();
-    const existing = db
-      .prepare('SELECT id FROM attendance_records WHERE session_id = ? AND user_id = ?')
-      .get(parsed.data.session_id, parsed.data.user_id) as { id: string } | undefined;
+    try {
+      const now = new Date().toISOString();
+      const existing = db
+        .prepare('SELECT id FROM attendance_records WHERE session_id = ? AND user_id = ?')
+        .get(parsed.data.session_id, parsed.data.user_id) as { id: string } | undefined;
 
-    if (existing) {
-      db.prepare(
-        `UPDATE attendance_records SET status = ?, notes = ?, checked_in_at = ? WHERE id = ?`
-      ).run(markStatus, parsed.data.notes ?? null, now, existing.id);
-    } else {
-      db.prepare(
-        `INSERT INTO attendance_records (id, session_id, user_id, status, notes, checked_in_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(
-        crypto.randomUUID(),
-        parsed.data.session_id,
-        parsed.data.user_id,
-        markStatus,
-        parsed.data.notes ?? null,
-        now
-      );
+      if (existing) {
+        db.prepare(
+          `UPDATE attendance_records SET status = ?, notes = ?, checked_in_at = ? WHERE id = ?`
+        ).run(markStatus, parsed.data.notes ?? null, now, existing.id);
+      } else {
+        db.prepare(
+          `INSERT INTO attendance_records (id, session_id, user_id, status, notes, checked_in_at)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        ).run(
+          crypto.randomUUID(),
+          parsed.data.session_id,
+          parsed.data.user_id,
+          markStatus,
+          parsed.data.notes ?? null,
+          now
+        );
+      }
+
+      return NextResponse.json({ updated: true });
+    } catch {
+      return NextResponse.json({ message: 'Unable to update attendance record.' }, { status: 400 });
     }
-
-    return NextResponse.json({ updated: true });
   }
 
   if (parsed.data.id && (parsed.data.status === 'open' || parsed.data.status === 'closed')) {
-    if (auth.role === 'administrator') {
-      db.prepare('UPDATE attendance_sessions SET status = ? WHERE id = ?').run(
-        parsed.data.status,
-        parsed.data.id
-      );
-    } else {
-      db.prepare('UPDATE attendance_sessions SET status = ? WHERE id = ? AND created_by = ?').run(
-        parsed.data.status,
-        parsed.data.id,
-        auth.user.id
-      );
+    const result = (
+      auth.role === 'administrator'
+        ? db.prepare('UPDATE attendance_sessions SET status = ? WHERE id = ?').run(
+            parsed.data.status,
+            parsed.data.id
+          )
+        : db.prepare('UPDATE attendance_sessions SET status = ? WHERE id = ? AND created_by = ?').run(
+            parsed.data.status,
+            parsed.data.id,
+            auth.user.id
+          )
+    ) as { changes?: number | bigint };
+    if (Number(result.changes ?? 0) === 0) {
+      return NextResponse.json({ message: 'Attendance session not found or forbidden.' }, { status: 404 });
     }
     return NextResponse.json({ id: parsed.data.id, status: parsed.data.status });
   }
@@ -292,13 +319,16 @@ export async function DELETE(request: Request) {
   }
 
   const db = getSqliteDb();
-  if (auth.role === 'administrator') {
-    db.prepare('DELETE FROM attendance_sessions WHERE id = ?').run(id);
-  } else {
-    db.prepare('DELETE FROM attendance_sessions WHERE id = ? AND created_by = ?').run(
-      id,
-      auth.user.id
-    );
+  const result = (
+    auth.role === 'administrator'
+      ? db.prepare('DELETE FROM attendance_sessions WHERE id = ?').run(id)
+      : db.prepare('DELETE FROM attendance_sessions WHERE id = ? AND created_by = ?').run(
+          id,
+          auth.user.id
+        )
+  ) as { changes?: number | bigint };
+  if (Number(result.changes ?? 0) === 0) {
+    return NextResponse.json({ message: 'Attendance session not found or forbidden.' }, { status: 404 });
   }
   return NextResponse.json({ deleted: true, id });
 }

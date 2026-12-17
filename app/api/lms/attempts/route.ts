@@ -27,20 +27,35 @@ function scoreQuestion(question: QuestionRecord, response: unknown) {
     return { score: null, autoGraded: false };
   }
 
-  if (question.question_type === 'multiple_choice') {
-    const answer = (Array.isArray(normalized) ? normalized : [String(normalized)]).map((v) =>
-      String(v).trim().toLowerCase()
+  if (question.question_type === 'multiple_choice' || question.question_type === 'multiple_select') {
+    const answer = Array.from(
+      new Set(
+        (Array.isArray(normalized) ? normalized : [String(normalized)])
+          .map((v) => String(v).trim().toLowerCase())
+          .filter(Boolean)
+      )
     );
-    const correctAnswers = (Array.isArray(correct) ? correct : [String(correct)]).map((v) =>
-      String(v).trim().toLowerCase()
+    const correctAnswers = Array.from(
+      new Set(
+        (Array.isArray(correct) ? correct : [String(correct)])
+          .map((v) => String(v).trim().toLowerCase())
+          .filter(Boolean)
+      )
     );
     const match =
+      correctAnswers.length > 0 &&
       correctAnswers.length === answer.length &&
       correctAnswers.every((value: string) => answer.includes(value));
     return { score: match ? points : 0, autoGraded: true };
   }
 
   if (question.question_type === 'boolean') {
+    if (typeof normalized !== 'boolean') {
+      const normalizedStr = String(normalized).trim().toLowerCase();
+      if (normalizedStr !== 'true' && normalizedStr !== 'false') {
+        return { score: 0, autoGraded: true };
+      }
+    }
     const expected = typeof correct === 'boolean' ? correct : String(correct).trim().toLowerCase() === 'true';
     const actual = typeof normalized === 'boolean' ? normalized : String(normalized).trim().toLowerCase() === 'true';
     return { score: actual === expected ? points : 0, autoGraded: true };
@@ -80,7 +95,22 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: error.message }, { status: 500 });
   }
 
-  const attempts = data ?? [];
+  let attempts = data ?? [];
+  // Instructors may only view attempts belonging to assessments/courses they own
+  if (auth.role === 'instructor' && attempts.length > 0) {
+    const db = getSqliteDb();
+    const ownedRows = db
+      .prepare(
+        `SELECT a.id
+         FROM assessments a
+         LEFT JOIN courses c ON c.id = a.course_id
+         WHERE a.created_by = ? OR c.created_by = ?`
+      )
+      .all(auth.user.id, auth.user.id) as Array<{ id: string }>;
+    const ownedIds = new Set(ownedRows.map((r) => r.id));
+    attempts = attempts.filter((att) => ownedIds.has(att.assessment_id));
+  }
+
   if (!includeAnswers || !isPrivileged || attempts.length === 0) {
     return NextResponse.json(attempts);
   }
@@ -190,7 +220,7 @@ export async function POST(request: Request) {
 
   const { data: assessmentData, error: assessmentError } = await supabaseAdmin
     .from('assessments')
-    .select('id,course_id,max_attempts')
+    .select('id,course_id,max_attempts,published,status')
     .eq('id', assessment_id)
     .maybeSingle();
 
@@ -200,6 +230,10 @@ export async function POST(request: Request) {
 
   if (!assessmentData) {
     return NextResponse.json({ message: 'Assessment not found.' }, { status: 404 });
+  }
+
+  if (auth.role === 'student' && !assessmentData.published && assessmentData.status !== 'published') {
+    return NextResponse.json({ message: 'This assessment is not currently published.' }, { status: 403 });
   }
 
   if (assessmentData.max_attempts && assessmentData.max_attempts > 0) {
@@ -248,15 +282,16 @@ export async function POST(request: Request) {
     }
   }
 
-  const answerRows = answers
-    .filter((answer) => questions.some((item) => item.id === answer.question_id))
-    .map((answer) => {
-      const question = questions.find((item) => item.id === answer.question_id)!;
-      const grade = scoreQuestion(question, answer.response);
+  const questionById = new Map(questions.map((q) => [q.id, q]));
+  const answerRows = Array.from(answerMap.entries())
+    .filter(([questionId]) => questionById.has(questionId))
+    .map(([questionId, response]) => {
+      const question = questionById.get(questionId)!;
+      const grade = scoreQuestion(question, response);
 
       return {
-        question_id: answer.question_id,
-        response: answer.response,
+        question_id: questionId,
+        response,
         score: grade.score,
         feedback: grade.autoGraded ? 'Auto graded' : null,
         metadata: {
@@ -374,6 +409,12 @@ export async function PATCH(request: Request) {
   if (!attempt_id || score === undefined || !status) {
     return NextResponse.json({ message: 'Missing required grading fields.' }, { status: 400 });
   }
+  if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 100) {
+    return NextResponse.json({ message: 'Score must be a number between 0 and 100.' }, { status: 400 });
+  }
+  if (status !== 'graded' && status !== 'returned') {
+    return NextResponse.json({ message: 'Status must be graded or returned.' }, { status: 400 });
+  }
 
   const { data: existing, error: lookupError } = await supabaseAdmin
     .from('attempts')
@@ -402,16 +443,23 @@ export async function PATCH(request: Request) {
       ? (existing.metadata as Record<string, unknown>)
       : {};
 
-  const trimmedFeedback = feedback?.trim() || null;
+  const nextMeta: Record<string, unknown> = { ...existingMeta };
+  if (feedback !== undefined) {
+    const trimmedFeedback = typeof feedback === 'string' ? feedback.trim() : '';
+    if (trimmedFeedback) {
+      nextMeta.feedback = trimmedFeedback;
+      nextMeta.reviewed_feedback = trimmedFeedback;
+    } else {
+      delete nextMeta.feedback;
+      delete nextMeta.reviewed_feedback;
+    }
+  }
 
   const { data, error } = await supabaseAdmin
     .from('attempts')
     .update({
       score,
-      metadata: {
-        ...existingMeta,
-        ...(trimmedFeedback ? { feedback: trimmedFeedback, reviewed_feedback: trimmedFeedback } : {})
-      },
+      metadata: nextMeta,
       status,
       updated_at: new Date().toISOString()
     })

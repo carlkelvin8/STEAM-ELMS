@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
+import { assertAssessmentOwner, assertCourseOwner, parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export async function GET(request: Request) {
@@ -83,6 +83,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'time_limit_minutes must be between 1 and 300.' }, { status: 400 });
   }
 
+  try {
+    const ownerError = assertCourseOwner(course_id, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+  } catch {
+    return NextResponse.json({ message: 'Unable to verify course ownership.' }, { status: 500 });
+  }
+
   const isPublished = published ?? status === 'published';
   const resolvedStatus = status ?? (isPublished ? 'published' : 'draft');
   const nextMetadata = {
@@ -140,6 +147,20 @@ export async function PATCH(request: Request) {
     (typeof time_limit_minutes !== 'number' || !Number.isFinite(time_limit_minutes) || time_limit_minutes < 1 || time_limit_minutes > 300)
   ) {
     return NextResponse.json({ message: 'time_limit_minutes must be between 1 and 300.' }, { status: 400 });
+  }
+
+  try {
+    const ownerError = assertAssessmentOwner(id, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+  } catch {
+    return NextResponse.json({ message: 'Unable to verify assessment ownership.' }, { status: 500 });
+  }
+
+  if (max_attempts !== undefined && (typeof max_attempts !== 'number' || !Number.isFinite(max_attempts) || max_attempts < 1 || max_attempts > 100)) {
+    return NextResponse.json({ message: 'max_attempts must be between 1 and 100.' }, { status: 400 });
+  }
+  if (passing_score !== undefined && (typeof passing_score !== 'number' || !Number.isFinite(passing_score) || passing_score < 0 || passing_score > 100)) {
+    return NextResponse.json({ message: 'passing_score must be between 0 and 100.' }, { status: 400 });
   }
 
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -206,6 +227,18 @@ export async function DELETE(request: Request) {
   const id = url.searchParams.get('id');
   if (!id) {
     return NextResponse.json({ message: 'Assessment id is required.' }, { status: 400 });
+  }
+
+  let existingQuery = supabaseAdmin.from('assessments').select('id').eq('id', id);
+  if (auth.role !== 'administrator') {
+    existingQuery = existingQuery.eq('created_by', auth.user.id);
+  }
+  const { data: existing, error: lookupError } = await existingQuery.maybeSingle();
+  if (lookupError) {
+    return NextResponse.json({ message: lookupError.message }, { status: 500 });
+  }
+  if (!existing) {
+    return NextResponse.json({ message: 'Assessment not found or forbidden.' }, { status: 404 });
   }
 
   let query = supabaseAdmin.from('assessments').delete().eq('id', id);

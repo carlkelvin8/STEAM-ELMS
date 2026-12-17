@@ -33,7 +33,8 @@ export async function GET(request: Request) {
 const ALLOWED_MATERIAL_TYPES = new Set(['video', 'document', 'presentation', 'link', 'resource']);
 
 function isSafeMaterialUrl(url: string) {
-  return url.startsWith('/uploads/') || /^https?:\/\//i.test(url);
+  if (url.includes('..')) return false;
+  return url.startsWith('/api/lms/uploads/') || url.startsWith('/uploads/') || /^https?:\/\//i.test(url);
 }
 
 export async function POST(request: Request) {
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
   }
   if (!isSafeMaterialUrl(sourceUrl)) {
     return NextResponse.json(
-      { message: 'Material URL must start with http(s):// or /uploads/.' },
+      { message: 'Material URL must start with http(s)://, /uploads/, or /api/lms/uploads/.' },
       { status: 400 }
     );
   }

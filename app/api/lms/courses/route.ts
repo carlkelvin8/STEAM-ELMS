@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const createdBy = url.searchParams.get('created_by');
 
-  let query = supabaseAdmin.from('courses').select('id,title,summary,level,status,created_at,updated_at,created_by');
+  let query = supabaseAdmin.from('courses').select('id,institution_id,title,summary,description,level,status,metadata,created_at,updated_at,created_by');
   if (createdBy) {
     query = query.eq('created_by', createdBy);
   }
@@ -139,6 +139,18 @@ export async function DELETE(request: Request) {
   const id = url.searchParams.get('id');
   if (!id) {
     return NextResponse.json({ message: 'Course id is required.' }, { status: 400 });
+  }
+
+  let existingQuery = supabaseAdmin.from('courses').select('id').eq('id', id);
+  if (auth.role !== 'administrator') {
+    existingQuery = existingQuery.eq('created_by', auth.user.id);
+  }
+  const { data: existing, error: lookupError } = await existingQuery.maybeSingle();
+  if (lookupError) {
+    return NextResponse.json({ message: lookupError.message }, { status: 500 });
+  }
+  if (!existing) {
+    return NextResponse.json({ message: 'Course not found or forbidden.' }, { status: 404 });
   }
 
   let query = supabaseAdmin.from('courses').delete().eq('id', id);

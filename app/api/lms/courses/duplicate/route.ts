@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const db = getSqliteDb();
   const sourceCourse = db
     .prepare(
-      `SELECT id, title, summary, level, status, created_by
+      `SELECT id, title, summary, description, level, status, metadata, created_by
        FROM courses WHERE id = ?`
     )
     .get(sourceId) as
@@ -26,8 +26,10 @@ export async function POST(request: Request) {
         id: string;
         title: string;
         summary: string | null;
+        description: string | null;
         level: string;
         status: string;
+        metadata: string | null;
         created_by: string;
       }
     | undefined;
@@ -42,10 +44,18 @@ export async function POST(request: Request) {
   const now = new Date().toISOString();
   const newCourseId = crypto.randomUUID();
   const newTitle = `${sourceCourse.title} (Copy)`;
+  const baseSlug =
+    newTitle
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '')
+      .replace(/^-+|-+$/g, '') || 'course';
+  const newSlug = `${baseSlug}-${Date.now().toString(36)}-${newCourseId.slice(0, 6)}`;
 
   const modules = db
     .prepare(
-      `SELECT id, title, summary, position
+      `SELECT id, title, summary, position, metadata
        FROM modules WHERE course_id = ? ORDER BY position ASC`
     )
     .all(sourceId) as Array<{
@@ -53,26 +63,30 @@ export async function POST(request: Request) {
     title: string;
     summary: string | null;
     position: number;
+    metadata: string | null;
   }>;
 
   try {
     db.exec('BEGIN');
     db.prepare(
-      `INSERT INTO courses (id, title, summary, level, status, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'draft', ?, ?, ?)`
+      `INSERT INTO courses (id, title, slug, summary, description, level, status, metadata, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)`
     ).run(
       newCourseId,
       newTitle,
+      newSlug,
       sourceCourse.summary ?? '',
+      sourceCourse.description ?? '',
       sourceCourse.level ?? 'beginner',
+      sourceCourse.metadata ?? '{}',
       auth.user.id,
       now,
       now
     );
 
     const insertModule = db.prepare(
-      `INSERT INTO modules (id, course_id, title, summary, position, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO modules (id, course_id, title, summary, position, metadata, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const selectLessons = db.prepare(
       `SELECT title, summary, duration_minutes, published, content, position
@@ -88,7 +102,7 @@ export async function POST(request: Request) {
 
     for (const mod of modules) {
       const newModId = crypto.randomUUID();
-      insertModule.run(newModId, newCourseId, mod.title, mod.summary ?? '', mod.position, now, now);
+      insertModule.run(newModId, newCourseId, mod.title, mod.summary ?? '', mod.position, mod.metadata ?? null, now, now);
       copiedModules += 1;
 
       const lessons = selectLessons.all(mod.id) as Array<{
@@ -120,7 +134,7 @@ export async function POST(request: Request) {
 
     const created = db
       .prepare(
-        `SELECT id, title, summary, level, status, created_at, updated_at, created_by
+        `SELECT id, title, slug, summary, description, level, status, metadata, created_at, updated_at, created_by
          FROM courses WHERE id = ?`
       )
       .get(newCourseId);

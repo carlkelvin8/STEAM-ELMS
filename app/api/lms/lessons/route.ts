@@ -13,6 +13,9 @@ export async function GET(request: Request) {
   if (moduleId) {
     query = query.eq('module_id', moduleId);
   }
+  if (auth.role === 'student') {
+    query = query.eq('published', true);
+  }
 
   const { data, error } = await query.order('position', { ascending: true });
   if (error) {

@@ -84,8 +84,8 @@ export async function POST(request: Request) {
 
     const insertQuestion = db.prepare(
       `INSERT INTO questions (
-         id, assessment_id, question_type, prompt, choices, correct_answer, points, position, metadata, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         id, assessment_id, question_type, prompt, choices, correct_answer, points, position, metadata, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
     for (const q of questions) {
@@ -99,6 +99,7 @@ export async function POST(request: Request) {
         q.points ?? 10,
         q.position,
         q.metadata ?? '{}',
+        now,
         now
       );
     }

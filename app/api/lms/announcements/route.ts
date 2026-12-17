@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
+import { assertCourseOwner, parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
 import { getSqliteDb } from '@/lib/sqliteDb';
 
 const VALID_ROLES = new Set(['all', 'student', 'instructor']);
@@ -97,36 +97,42 @@ export async function POST(request: Request) {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
-  const db = getSqliteDb();
-  let courseTitle: string | null = null;
-  if (courseId) {
-    const course = db.prepare('SELECT title FROM courses WHERE id = ?').get(courseId) as
-      | { title: string }
-      | undefined;
-    courseTitle = course?.title ?? null;
+  try {
+    const db = getSqliteDb();
+    let courseTitle: string | null = null;
+    if (courseId) {
+      const ownerError = assertCourseOwner(courseId, auth.role, auth.user.id);
+      if (ownerError) return ownerError;
+      const course = db.prepare('SELECT title FROM courses WHERE id = ?').get(courseId) as
+        | { title: string }
+        | undefined;
+      courseTitle = course?.title ?? null;
+    }
+
+    db.prepare(
+      `INSERT INTO announcements (id, course_id, author_id, author_name, title, body, target_role, priority, pinned, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(id, courseId, auth.user.id, authorName, title, body, targetRole, priority, pinned, now);
+
+    return NextResponse.json(
+      {
+        id,
+        course_id: courseId,
+        course_title: courseTitle,
+        author_id: auth.user.id,
+        author_name: authorName,
+        title,
+        body,
+        target_role: targetRole,
+        priority,
+        pinned: Boolean(pinned),
+        created_at: now
+      },
+      { status: 201 }
+    );
+  } catch {
+    return NextResponse.json({ message: 'Unable to publish announcement.' }, { status: 500 });
   }
-
-  db.prepare(
-    `INSERT INTO announcements (id, course_id, author_id, author_name, title, body, target_role, priority, pinned, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, courseId, auth.user.id, authorName, title, body, targetRole, priority, pinned, now);
-
-  return NextResponse.json(
-    {
-      id,
-      course_id: courseId,
-      course_title: courseTitle,
-      author_id: auth.user.id,
-      author_name: authorName,
-      title,
-      body,
-      target_role: targetRole,
-      priority,
-      pinned: Boolean(pinned),
-      created_at: now
-    },
-    { status: 201 }
-  );
 }
 
 export async function PATCH(request: Request) {
@@ -176,11 +182,20 @@ export async function PATCH(request: Request) {
   const courseId =
     parsed.data.course_id !== undefined ? parsed.data.course_id?.trim() || null : existing.course_id;
 
-  db.prepare(
-    `UPDATE announcements
-     SET course_id = ?, title = ?, body = ?, target_role = ?, priority = ?, pinned = ?
-     WHERE id = ?`
-  ).run(courseId, title, body, targetRole, priority, pinned, id);
+  if (courseId && courseId !== existing.course_id) {
+    const ownerError = assertCourseOwner(courseId, auth.role, auth.user.id);
+    if (ownerError) return ownerError;
+  }
+
+  try {
+    db.prepare(
+      `UPDATE announcements
+       SET course_id = ?, title = ?, body = ?, target_role = ?, priority = ?, pinned = ?
+       WHERE id = ?`
+    ).run(courseId, title, body, targetRole, priority, pinned, id);
+  } catch {
+    return NextResponse.json({ message: 'Unable to update announcement.' }, { status: 400 });
+  }
 
   const updated = db
     .prepare(

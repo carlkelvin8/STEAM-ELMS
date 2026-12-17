@@ -12,6 +12,9 @@ export async function GET(request: Request) {
   const bankOnly = url.searchParams.get('bank_only') === 'true';
 
   if (bankOnly) {
+    if (auth.role === 'student') {
+      return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+    }
     const { data, error } = await supabaseAdmin.from('questions').select('metadata');
     if (error) {
       return NextResponse.json({ message: error.message }, { status: 500 });
@@ -24,6 +27,20 @@ export async function GET(request: Request) {
       )
     );
     return NextResponse.json(banks.map((name) => ({ name, questions: data?.filter((row) => (row.metadata as Record<string, unknown> | null)?.bank === name).length ?? 0 })));
+  }
+
+  if (auth.role === 'student') {
+    if (!assessmentId || bank) {
+      return NextResponse.json({ message: 'Forbidden: assessment_id is required.' }, { status: 403 });
+    }
+    const { data: assessmentRow } = await supabaseAdmin
+      .from('assessments')
+      .select('id,published,status')
+      .eq('id', assessmentId)
+      .maybeSingle();
+    if (!assessmentRow || (!assessmentRow.published && assessmentRow.status !== 'published')) {
+      return NextResponse.json({ message: 'Assessment not found or unavailable.' }, { status: 404 });
+    }
   }
 
   const columns =
@@ -88,7 +105,8 @@ export async function POST(request: Request) {
     position,
     metadata: {
       ...metadata,
-      bank
+      bank,
+      ...(!assessment_id ? { created_by: auth.user.id } : {})
     }
   }).select().single();
 
@@ -136,7 +154,20 @@ export async function PATCH(request: Request) {
   if (points !== undefined) updates.points = points;
   if (position !== undefined) updates.position = position;
   if (bank !== undefined || metadata !== undefined) {
-    updates.metadata = { ...(metadata ?? {}), ...(bank !== undefined ? { bank } : {}) };
+    const { data: currentRow } = await supabaseAdmin
+      .from('questions')
+      .select('metadata')
+      .eq('id', id)
+      .maybeSingle();
+    const prevMeta =
+      currentRow?.metadata && typeof currentRow.metadata === 'object'
+        ? (currentRow.metadata as Record<string, unknown>)
+        : {};
+    updates.metadata = {
+      ...prevMeta,
+      ...(metadata ?? {}),
+      ...(bank !== undefined ? { bank } : {})
+    };
   }
 
   const { data, error } = await supabaseAdmin.from('questions').update(updates).eq('id', id).select().maybeSingle();

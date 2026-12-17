@@ -196,7 +196,8 @@ export async function POST(request: Request) {
             ? 1
             : 0
           : existing.submitted_for_grade;
-      const updatedProj = { ...proj, id: existing.id, author: authorName, updatedAt: now };
+      const preservedAuthor = existing.user_id === auth.user.id ? authorName : existing.author_name;
+      const updatedProj = { ...proj, id: existing.id, author: preservedAuthor, updatedAt: now };
 
       db.prepare(
         `UPDATE vr_worlds
@@ -266,12 +267,12 @@ export async function PATCH(request: Request) {
   }
 
   const rawScore = parsed.data.grade_score;
-  const score =
-    rawScore === null || rawScore === undefined
-      ? null
-      : Math.max(0, Math.min(100, Number(rawScore)));
-  if (score !== null && Number.isNaN(score)) {
-    return NextResponse.json({ message: 'grade_score must be a number between 0 and 100.' }, { status: 400 });
+  let score: number | null = null;
+  if (rawScore !== null && rawScore !== undefined) {
+    if (typeof rawScore !== 'number' || !Number.isFinite(rawScore) || rawScore < 0 || rawScore > 100) {
+      return NextResponse.json({ message: 'grade_score must be a number between 0 and 100.' }, { status: 400 });
+    }
+    score = rawScore;
   }
 
   const remarks = (parsed.data.instructor_remarks ?? '').trim().slice(0, 1000);

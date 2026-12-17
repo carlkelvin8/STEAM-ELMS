@@ -24,7 +24,7 @@ export async function GET() {
     }>;
 
     const enrollments = db
-      .prepare(`SELECT user_id, progress, status FROM enrollments`)
+      .prepare(`SELECT user_id, progress, status FROM enrollments WHERE status != 'dropped'`)
       .all() as Array<{ user_id: string; progress: number; status: string }>;
 
     const attempts = db

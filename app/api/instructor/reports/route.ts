@@ -39,7 +39,8 @@ export async function GET() {
            p.avatar_url
          FROM enrollments e
          JOIN app_users u ON u.id = e.user_id
-         LEFT JOIN profiles p ON p.user_id = e.user_id`
+         LEFT JOIN profiles p ON p.user_id = e.user_id
+         WHERE e.status != 'dropped'`
       )
       .all() as Array<{
       id: string;
