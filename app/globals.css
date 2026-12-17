@@ -2513,9 +2513,11 @@ input[type='radio'] {
     scroll-behavior: auto !important;
   }
 
-  .reveal {
+  .reveal,
+  .js .reveal {
     opacity: 1;
     transform: none;
+    filter: none;
   }
 }
 
@@ -2547,6 +2549,12 @@ input[type='radio'] {
   border-radius: 5px;
 }
 
+.sq--sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
 .sq--md {
   width: 36px;
   height: 36px;
@@ -2576,7 +2584,8 @@ input[type='radio'] {
 .sq--pink {
   background: var(--c-pink);
 }
-.sq--teal {
+.sq--teal,
+.sq--emerald {
   background: var(--c-teal);
 }
 

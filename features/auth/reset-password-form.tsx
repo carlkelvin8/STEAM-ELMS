@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock, Mail, Send } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -17,6 +17,15 @@ export function ResetPasswordForm() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const redirectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,7 +86,7 @@ export function ResetPasswordForm() {
         setMessage('Password updated successfully. Redirecting to sign in…');
         setNewPassword('');
         setConfirmPassword('');
-        window.setTimeout(() => router.push('/login'), 1500);
+        redirectTimerRef.current = window.setTimeout(() => router.push('/login'), 1500);
       } else {
         await sendPasswordResetEmail(email);
         setMessage('Password reset email sent. Check your inbox.');

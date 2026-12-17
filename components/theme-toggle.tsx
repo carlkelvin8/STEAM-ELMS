@@ -6,10 +6,19 @@ import { Moon, Sun } from 'lucide-react';
 type Theme = 'light' | 'dark';
 
 export function ThemeToggle({ className = 'btn-icon' }: { className?: string }) {
-  const [theme, setTheme] = useState<Theme | null>(null);
+  const [theme, setTheme] = useState<Theme>('light');
 
   useEffect(() => {
-    setTheme((document.documentElement.getAttribute('data-bs-theme') as Theme) ?? 'light');
+    const readTheme = (): Theme =>
+      document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
+    setTheme(readTheme());
+
+    const onThemeChange = (event: Event) => {
+      const detail = (event as CustomEvent<Theme>).detail;
+      setTheme(detail === 'dark' || detail === 'light' ? detail : readTheme());
+    };
+    window.addEventListener('sf-theme-change', onThemeChange);
+    return () => window.removeEventListener('sf-theme-change', onThemeChange);
   }, []);
 
   function toggle() {
@@ -21,6 +30,7 @@ export function ThemeToggle({ className = 'btn-icon' }: { className?: string }) 
       // Storage can be unavailable (private mode); the theme still applies for this page view.
     }
     setTheme(next);
+    window.dispatchEvent(new CustomEvent<Theme>('sf-theme-change', { detail: next }));
   }
 
   const label = theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme';

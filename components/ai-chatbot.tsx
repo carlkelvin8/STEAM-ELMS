@@ -81,6 +81,10 @@ export function AiChatbot() {
   }
 
   function handleReset() {
+    if (replyTimerRef.current !== null) {
+      window.clearTimeout(replyTimerRef.current);
+      replyTimerRef.current = null;
+    }
     setMessages([INITIAL_MESSAGE]);
     setTyping(false);
   }

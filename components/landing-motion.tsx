@@ -267,6 +267,7 @@ export function AnimatedStatValue({
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
+    hasAnimatedRef.current = false;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setDisplay(value);
       return;
@@ -302,6 +303,8 @@ export function AnimatedStatValue({
         setDisplay(`${prefix}${current.toLocaleString('en-US')}${suffix}`);
         if (progress < 1) {
           rafId = window.requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
         }
       };
 
@@ -322,7 +325,10 @@ export function AnimatedStatValue({
 
     return () => {
       observer.disconnect();
-      if (rafId) window.cancelAnimationFrame(rafId);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        hasAnimatedRef.current = false;
+      }
     };
   }, [value]);
 

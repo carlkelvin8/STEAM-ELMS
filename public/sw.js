@@ -66,13 +66,17 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
-        return fetch(request).then((response) => {
-          if (response && response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy)).catch(() => {});
-          }
-          return response;
-        });
+        return fetch(request)
+          .then((response) => {
+            if (response && response.ok && response.type === 'basic') {
+              const copy = response.clone();
+              event.waitUntil(
+                caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy)).catch(() => {})
+              );
+            }
+            return response;
+          })
+          .catch(() => new Response('', { status: 503 }));
       })
     );
   }

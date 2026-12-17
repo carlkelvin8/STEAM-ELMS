@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Check, Move, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -113,11 +113,23 @@ export function AvatarCropDialog({
     }
   };
 
-  const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const delta = e.deltaY > 0 ? -0.1 : 0.1;
-    handleZoomChange(zoom + delta);
-  };
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const handleZoomChangeRef = useRef(handleZoomChange);
+  handleZoomChangeRef.current = handleZoomChange;
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || !open) return;
+    const onWheel = (e: globalThis.WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.1 : 0.1;
+      handleZoomChangeRef.current(zoomRef.current + delta);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [open]);
 
   const handleApplyCrop = async () => {
     const img = imgRef.current;
@@ -174,11 +186,11 @@ export function AvatarCropDialog({
         {/* Interactive Crop Stage */}
         <div className="d-flex flex-column align-items-center gap-3">
           <div
+            ref={stageRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            onWheel={handleWheel}
             style={{
               width: CROP_SIZE,
               height: CROP_SIZE,
