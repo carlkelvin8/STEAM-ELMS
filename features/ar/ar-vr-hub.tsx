@@ -45,6 +45,7 @@ export function ArVrHub({ defaultTab = 'vr-studio' }: { defaultTab?: HubTab }) {
   } | null>(null);
 
   const handleSendToVr = (model: Custom3DModel) => {
+    setGalleryWorld(null);
     setPendingVrModel(model);
     setTab('vr-studio');
   };
@@ -147,7 +148,10 @@ export function ArVrHub({ defaultTab = 'vr-studio' }: { defaultTab?: HubTab }) {
                 tab === 'vr-studio' ? 'linear-gradient(135deg, #2563eb, #06b6d4)' : 'transparent',
               color: tab === 'vr-studio' ? '#ffffff' : '#94a3b8'
             }}
-            onClick={() => setTab('vr-studio')}
+            onClick={() => {
+              setGalleryWorld(null);
+              setTab('vr-studio');
+            }}
           >
             <Glasses size={15} /> VR Studio
           </button>

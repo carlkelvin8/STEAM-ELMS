@@ -70,17 +70,30 @@ export function buildCustomModelGroup(model: Custom3DModel): THREE.Group {
 export function exportCustomModelToGlb(model: Custom3DModel): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const group = buildCustomModelGroup(model);
+    const cleanup = () => {
+      group.traverse((node) => {
+        if (node instanceof THREE.Mesh) {
+          node.geometry?.dispose();
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          mats.forEach((m) => m?.dispose());
+        }
+      });
+    };
     const exporter = new GLTFExporter();
     exporter.parse(
       group,
       (result) => {
+        cleanup();
         if (result instanceof ArrayBuffer) {
           resolve(new Blob([result], { type: 'model/gltf-binary' }));
         } else {
           resolve(new Blob([JSON.stringify(result)], { type: 'application/json' }));
         }
       },
-      (err) => reject(err),
+      (err) => {
+        cleanup();
+        reject(err);
+      },
       { binary: true }
     );
   });

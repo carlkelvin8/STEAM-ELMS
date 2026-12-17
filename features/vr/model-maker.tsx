@@ -76,10 +76,10 @@ export function ModelMakerStudio({
 }: {
   onSendToVr?: (model: Custom3DModel) => void;
 }) {
-  const { session } = useSupabaseAuth();
+  const { session, loading: authLoading } = useSupabaseAuth();
   const activeUserIdRef = useRef<string | null>(session?.user?.id ?? null);
-  if (session?.user?.id) {
-    activeUserIdRef.current = session.user.id;
+  if (!authLoading) {
+    activeUserIdRef.current = session?.user?.id ?? null;
   }
 
   const [model, setModel] = useState<Custom3DModel>(() => cloneModel(MODEL_BLUEPRINTS[0]));
@@ -98,12 +98,15 @@ export function ModelMakerStudio({
   const [arError, setArError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [webglLost, setWebglLost] = useState(false);
+  const webglLostRef = useRef(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const hydratedRef = useRef(false);
   const lastDraftSigRef = useRef('');
   const pendingDraftFlushRef = useRef(false);
   const latestModelRef = useRef<Custom3DModel>(model);
   latestModelRef.current = model;
+  const historyRef = useRef<Custom3DModel[]>(history);
+  historyRef.current = history;
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -148,6 +151,7 @@ export function ModelMakerStudio({
   }, [toast]);
 
   useEffect(() => {
+    if (authLoading) return;
     let active = true;
     const userId = session?.user?.id ?? null;
     activeUserIdRef.current = userId;
@@ -187,7 +191,7 @@ export function ModelMakerStudio({
     return () => {
       active = false;
     };
-  }, [session?.user?.id]);
+  }, [authLoading, session?.user?.id]);
 
   // Auto-save active 3D model draft per user (350ms debounce) + flush on tab exit
   useEffect(() => {
@@ -283,19 +287,19 @@ export function ModelMakerStudio({
   }, [arCameraOn, facingMode]);
 
   const commitModel = useCallback((updater: (prev: Custom3DModel) => Custom3DModel) => {
-    setModel((prev) => {
-      setHistory((h) => [...h.slice(-24), cloneModel(prev)]);
-      return { ...updater(prev), updatedAt: new Date().toISOString() };
-    });
+    const prev = latestModelRef.current;
+    const next = { ...updater(prev), updatedAt: new Date().toISOString() };
+    setHistory((h) => [...h.slice(-24), cloneModel(prev)]);
+    setModel(next);
   }, []);
 
   const handleUndo = useCallback(() => {
-    setHistory((h) => {
-      if (h.length === 0) return h;
-      setModel(h[h.length - 1]);
-      showToast('Undid last change');
-      return h.slice(0, -1);
-    });
+    const currentHistory = historyRef.current;
+    if (currentHistory.length === 0) return;
+    const previous = currentHistory[currentHistory.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setModel(previous);
+    showToast('Undid last change');
   }, [showToast]);
 
   const selectedPart = useMemo(
@@ -454,7 +458,9 @@ export function ModelMakerStudio({
 
     // Real PBR Image-Based Lighting (IBL) reflections for glass, metal & studio materials
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
     scene.environment = envTarget.texture;
     pmrem.dispose();
 
@@ -463,9 +469,11 @@ export function ModelMakerStudio({
 
     const onContextLost = (ev: Event) => {
       ev.preventDefault();
+      webglLostRef.current = true;
       setWebglLost(true);
     };
     const onContextRestored = () => {
+      webglLostRef.current = false;
       setWebglLost(false);
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
@@ -516,9 +524,8 @@ export function ModelMakerStudio({
           Number(Math.max(0.05, mesh.scale.y).toFixed(2)),
           Number(Math.max(0.05, mesh.scale.z).toFixed(2))
         ];
-        setModel((prev) => ({
+        commitModel((prev) => ({
           ...prev,
-          updatedAt: new Date().toISOString(),
           parts: prev.parts.map((p) =>
             p.id === pid ? { ...p, position: pos, rotation: rot, scale: scl } : p
           )
@@ -540,6 +547,7 @@ export function ModelMakerStudio({
 
     let last = performance.now();
     const loop = (now: number) => {
+      if (webglLostRef.current) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 
@@ -557,8 +565,9 @@ export function ModelMakerStudio({
         const alpha = 1 - Math.exp(-8.5 * dt);
         let done = true;
         if (goal.yaw !== undefined) {
-          orb.yaw += (goal.yaw - orb.yaw) * alpha;
-          if (Math.abs(goal.yaw - orb.yaw) > 0.005) done = false;
+          const deltaYaw = Math.atan2(Math.sin(goal.yaw - orb.yaw), Math.cos(goal.yaw - orb.yaw));
+          orb.yaw += deltaYaw * alpha;
+          if (Math.abs(deltaYaw) > 0.005) done = false;
           else orb.yaw = goal.yaw;
         }
         if (goal.pitch !== undefined) {
@@ -599,8 +608,9 @@ export function ModelMakerStudio({
       envTarget.dispose();
       disposeObject3D(scene);
       renderer.dispose();
+      renderer.forceContextLoss();
     };
-  }, []);
+  }, [commitModel]);
 
   // Rebuild parts in Three.js whenever model.parts changes
   useEffect(() => {
@@ -654,11 +664,20 @@ export function ModelMakerStudio({
     dragRef.current.lastY = e.clientY;
     orbitGoalRef.current = null;
     orbitRef.current.yaw -= dx * 0.007;
-    orbitRef.current.pitch = THREE.MathUtils.clamp(orbitRef.current.pitch + dy * 0.006, 0.05, 1.45);
+    orbitRef.current.pitch = THREE.MathUtils.clamp(orbitRef.current.pitch + dy * 0.006, 0.05, 1.48);
+  };
+
+  const findPartIdFromObject = (obj: THREE.Object3D | null): string | undefined => {
+    let curr: THREE.Object3D | null = obj;
+    while (curr) {
+      if (typeof curr.userData?.partId === 'string') return curr.userData.partId;
+      curr = curr.parent;
+    }
+    return undefined;
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const wasClick = !dragRef.current.moved && !gizmoDraggingRef.current;
+    const wasClick = dragRef.current.active && !dragRef.current.moved && !gizmoDraggingRef.current;
     dragRef.current.active = false;
     if (!wasClick || arCameraOn) return;
 
@@ -672,9 +691,9 @@ export function ModelMakerStudio({
     const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
-    const hits = ray.intersectObjects(root.children, false);
+    const hits = ray.intersectObjects(root.children, true);
     if (hits.length > 0) {
-      const pid = hits[0].object.userData?.partId as string | undefined;
+      const pid = findPartIdFromObject(hits[0].object);
       if (pid) setSelectedPartId(pid);
     } else {
       setSelectedPartId(null);
@@ -693,10 +712,10 @@ export function ModelMakerStudio({
     const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
-    const hits = ray.intersectObjects(root.children, false);
+    const hits = ray.intersectObjects(root.children, true);
     if (hits.length === 0) return;
 
-    const pid = hits[0].object.userData?.partId as string | undefined;
+    const pid = findPartIdFromObject(hits[0].object);
     const part = model.parts.find((p) => p.id === pid);
     if (!part) return;
     setSelectedPartId(part.id);
@@ -718,13 +737,15 @@ export function ModelMakerStudio({
 
   const handleSaveModel = (): Custom3DModel => {
     const saved: Custom3DModel = {
-      ...cloneModel(model),
-      id: model.id.startsWith('bp-') ? `model-${Date.now().toString(36)}` : model.id,
+      ...cloneModel(latestModelRef.current),
+      id: latestModelRef.current.id.startsWith('bp-')
+        ? `model-${Date.now().toString(36)}`
+        : latestModelRef.current.id,
       updatedAt: new Date().toISOString()
     };
     setModel(saved);
-    const next = saveCustom3DModel(saved);
-    setSavedModels(next);
+    saveCustom3DModel(saved);
+    setSavedModels((prev) => [saved, ...prev.filter((m) => m.id !== saved.id)]);
     showToast(`Saved "${saved.name}" (synced to VR & AR!)`);
 
     // Cloud-sync to SQLite in the background when signed in
@@ -736,7 +757,16 @@ export function ModelMakerStudio({
       .then((r) => (r.ok ? r.json() : null))
       .then((cloudModel: Custom3DModel | null) => {
         if (!cloudModel?.id) return;
-        setModel(cloudModel);
+        if (cloudModel.id !== saved.id) {
+          deleteCustom3DModel(saved.id);
+        }
+        saveCustom3DModel(cloudModel);
+        // Preserve any newer edits made while the cloud save was in flight
+        setModel((prev) =>
+          prev.id === saved.id || prev.id === cloudModel.id
+            ? { ...prev, id: cloudModel.id, author: cloudModel.author }
+            : prev
+        );
         setSavedModels((prev) => [
           cloudModel,
           ...prev.filter((m) => m.id !== cloudModel.id && m.id !== saved.id)
@@ -745,6 +775,15 @@ export function ModelMakerStudio({
       .catch(() => undefined);
 
     return saved;
+  };
+
+  const handleDeleteSavedModel = (id: string) => {
+    deleteCustom3DModel(id);
+    setSavedModels((prev) => prev.filter((m) => m.id !== id));
+    void fetch(`/api/lms/3d-models?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(
+      () => undefined
+    );
+    showToast('Deleted saved 3D model');
   };
 
   const handleSendToVr = () => {
@@ -761,7 +800,7 @@ export function ModelMakerStudio({
       a.href = url;
       a.download = `${model.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'custom-model'}.glb`;
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('Exported industry-standard .GLB 3D model!');
     } catch {
       showToast('Failed to export .GLB file');
@@ -1055,7 +1094,7 @@ export function ModelMakerStudio({
                           type="button"
                           className="vr-studio__icon-btn"
                           style={{ padding: '0.2rem 0.35rem' }}
-                          onClick={() => setSavedModels(deleteCustom3DModel(m.id))}
+                          onClick={() => handleDeleteSavedModel(m.id)}
                           title="Delete saved model"
                         >
                           <Trash2 size={12} />
@@ -1080,6 +1119,12 @@ export function ModelMakerStudio({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={() => {
+            dragRef.current.active = false;
+          }}
+          onPointerLeave={() => {
+            dragRef.current.active = false;
+          }}
           onWheel={handleWheel}
         >
           {arCameraOn && (
@@ -1137,7 +1182,11 @@ export function ModelMakerStudio({
           ) : null}
 
           {/* Top HUD */}
-          <div className="vr-studio__hud-top">
+          <div
+            className="vr-studio__hud-top"
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+          >
             <span className="vr-studio__hud-pill">
               <Sparkles size={13} /> {model.parts.length} Parts · {arCameraOn ? 'LIVE AR CAMERA MODE' : '3D CAD SCULPTOR'}
             </span>
@@ -1187,7 +1236,11 @@ export function ModelMakerStudio({
           </div>
 
           {!arCameraOn && (
-            <div className="vr-studio__gizmo-bar">
+            <div
+              className="vr-studio__gizmo-bar"
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+            >
               <button
                 type="button"
                 className={`vr-studio__gizmo-btn ${gizmoMode === 'translate' ? 'is-active' : ''}`}

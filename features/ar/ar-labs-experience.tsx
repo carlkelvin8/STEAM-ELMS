@@ -224,12 +224,28 @@ export function ArLabsExperience() {
     };
   }, [cameraOn, facingMode]);
 
+  const simStartTimeRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom((z) => Math.max(0.55, Math.min(2.0, Number((z - e.deltaY * 0.001).toFixed(2)))));
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, []);
+
   // Main 3D AR Render Loop
   useEffect(() => {
     let rafId = 0;
     let frameCount = 0;
     let lastFpsCheck = performance.now();
-    const startTime = performance.now();
+    if (simStartTimeRef.current === null) {
+      simStartTimeRef.current = performance.now();
+    }
+    const startTime = simStartTimeRef.current;
 
     function render(now: number) {
       const canvas = canvasRef.current;
@@ -845,10 +861,6 @@ export function ArLabsExperience() {
                   ref={canvasRef}
                   className="position-relative w-100 h-100"
                   style={{ cursor: placeMode ? 'crosshair' : 'grab', touchAction: 'none' }}
-                  onWheel={(e) => {
-                    e.preventDefault();
-                    setZoom((z) => Math.max(0.55, Math.min(2.0, Number((z - e.deltaY * 0.001).toFixed(2)))));
-                  }}
                   onPointerDown={(e) => {
                     if (placeMode) {
                       const rect = e.currentTarget.getBoundingClientRect();
