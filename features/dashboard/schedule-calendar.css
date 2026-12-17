@@ -36,6 +36,7 @@
 .sf-cal__cell {
   min-height: 106px;
   padding: 0.45rem;
+  border: 0;
   border-right: 1px solid var(--border, rgba(148, 163, 184, 0.16));
   border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.16));
   display: flex;

@@ -32,25 +32,34 @@ export function AssessmentPlayer({
   const [saving, setSaving] = useState(false);
   const [uploadingQuestionId, setUploadingQuestionId] = useState<string | null>(null);
   const [attachedFiles, setAttachedFiles] = useState<Record<string, { fileName: string; url: string }>>({});
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [submitError, setSubmitError] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [autoSubmitted, setAutoSubmitted] = useState(false);
   const autoSubmitTriggeredRef = useRef(false);
 
   useEffect(() => {
+    let active = true;
     setAssessment(null);
-    setError('');
+    setQuestions([]);
+    setAnswers({});
+    setAttachedFiles({});
+    setLoadError('');
+    setSubmitError('');
     setResult(null);
+    setRemainingSeconds(null);
     setAutoSubmitted(false);
     autoSubmitTriggeredRef.current = false;
+
     async function load() {
       try {
         const [assessmentData, questionData] = await Promise.all([
           fetchAssessmentDetails(assessmentId),
           fetchQuestions(assessmentId)
         ]);
+        if (!active) return;
         if (!assessmentData) {
-          setError('Assessment not found or no longer available.');
+          setLoadError('Assessment not found or no longer available.');
           return;
         }
         setAssessment(assessmentData);
@@ -58,12 +67,16 @@ export function AssessmentPlayer({
         const limitMinutes = resolveQuizTimeLimitMinutes(assessmentData);
         setRemainingSeconds(limitMinutes ? limitMinutes * 60 : null);
       } catch (err) {
+        if (!active) return;
         console.error(err);
-        setError('Unable to load assessment content.');
+        setLoadError('Unable to load assessment content.');
       }
     }
 
     load();
+    return () => {
+      active = false;
+    };
   }, [assessmentId]);
 
   const preparedQuestions = useMemo(() => {
@@ -78,7 +91,7 @@ export function AssessmentPlayer({
     const file = event.target.files?.[0];
     if (!file) return;
     setUploadingQuestionId(questionId);
-    setError('');
+    setSubmitError('');
     try {
       const formData = new FormData();
       formData.append('file', file);
@@ -97,7 +110,7 @@ export function AssessmentPlayer({
       const nextText = prevText ? `${prevText}\n${attachmentLine}` : attachmentLine;
       handleInput(questionId, nextText);
     } catch (err) {
-      setError((err as Error)?.message ?? 'Unable to upload attachment.');
+      setSubmitError((err as Error)?.message ?? 'Unable to upload attachment.');
     } finally {
       setUploadingQuestionId(null);
       event.target.value = '';
@@ -110,7 +123,7 @@ export function AssessmentPlayer({
     }
 
     setSaving(true);
-    setError('');
+    setSubmitError('');
 
     try {
       const payload = {
@@ -124,27 +137,32 @@ export function AssessmentPlayer({
       onSubmitted?.();
     } catch (err) {
       console.error(err);
-      setError((err as Error)?.message || 'Unable to submit assessment at this time.');
+      setSubmitError((err as Error)?.message || 'Unable to submit assessment at this time.');
     } finally {
       setSaving(false);
     }
   }, [answers, assessment, onSubmitted, userId]);
 
+  const handleSubmitRef = useRef(handleSubmit);
+  handleSubmitRef.current = handleSubmit;
+
+  const timerActive = remainingSeconds !== null && remainingSeconds > 0 && !result && !saving;
+
   useEffect(() => {
-    if (remainingSeconds === null || result || saving) return;
-    if (remainingSeconds <= 0) {
-      if (!autoSubmitTriggeredRef.current) {
-        autoSubmitTriggeredRef.current = true;
-        setAutoSubmitted(true);
-        void handleSubmit();
-      }
-      return;
-    }
+    if (!timerActive) return;
     const timer = window.setInterval(() => {
       setRemainingSeconds((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [handleSubmit, remainingSeconds, result, saving]);
+  }, [timerActive]);
+
+  useEffect(() => {
+    if (remainingSeconds === 0 && !result && !saving && assessment && !autoSubmitTriggeredRef.current) {
+      autoSubmitTriggeredRef.current = true;
+      setAutoSubmitted(true);
+      void handleSubmitRef.current();
+    }
+  }, [assessment, remainingSeconds, result, saving]);
 
   const lowTimeWarning = isLowTimeWarning(remainingSeconds);
   const formattedTimer = useMemo(() => {
@@ -152,12 +170,12 @@ export function AssessmentPlayer({
     return formatCountdown(remainingSeconds);
   }, [remainingSeconds]);
 
-  if (error) {
+  if (loadError) {
     return (
       <Card>
         <CardHeader>
           <CardTitle>Assessment</CardTitle>
-          <CardDescription>{error}</CardDescription>
+          <CardDescription>{loadError}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -190,6 +208,13 @@ export function AssessmentPlayer({
           <Badge variant="secondary">Untimed</Badge>
         ) : null}
       </div>
+
+      {submitError ? (
+        <div className="alert alert-danger d-flex align-items-center gap-2 mb-0" role="alert">
+          <AlertTriangle size={16} />
+          <span>{submitError}</span>
+        </div>
+      ) : null}
 
       {lowTimeWarning && !result ? (
         <div className="alert alert-warning d-flex align-items-center gap-2 mb-0" role="alert">
@@ -225,6 +250,29 @@ export function AssessmentPlayer({
                     <span className="text-sm text-strong">{choice}</span>
                   </label>
                 ))}
+              </div>
+            ) : question.question_type === 'multiple_select' && Array.isArray(question.choices) ? (
+              <div className="grid gap-3">
+                {question.choices.map((choice) => {
+                  const selectedList = Array.isArray(response) ? response : [];
+                  const isChecked = selectedList.includes(choice);
+                  return (
+                    <label key={choice} className="flex items-center gap-3 rounded-2xl border  bg-body px-4 py-3">
+                      <input
+                        type="checkbox"
+                        value={choice}
+                        checked={isChecked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? Array.from(new Set([...selectedList, choice]))
+                            : selectedList.filter((item) => item !== choice);
+                          handleInput(question.id, next);
+                        }}
+                      />
+                      <span className="text-sm text-strong">{choice}</span>
+                    </label>
+                  );
+                })}
               </div>
             ) : question.question_type === 'boolean' ? (
               <div className="flex gap-3">

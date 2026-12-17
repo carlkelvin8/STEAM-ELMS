@@ -80,6 +80,7 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
   const [history, setHistory] = useState<LearningHistoryPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [attemptRefreshKey, setAttemptRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [activeAction, setActiveAction] = useState<{ title: string; detail: string } | null>(null);
   const [activeCourse, setActiveCourse] = useState<StudentCourseSummary | null>(null);
@@ -150,7 +151,7 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
     setBusyId(lesson.id);
     try {
       const nextProgress = Math.min(100, Math.max(enrollment.progress + 25, 50));
-      await updateEnrollmentProgress(enrollment.enrollmentId, nextProgress);
+      await updateEnrollmentProgress(enrollment.enrollmentId, nextProgress, lesson.id);
       setActiveLesson(null);
       setActiveAction({
         title: `Completed: ${lesson.title}`,
@@ -614,7 +615,9 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
         </div>
       ) : null}
 
-      {section === 'all' || section === 'assessments' ? <AttemptHistory userId={userId} /> : null}
+      {section === 'all' || section === 'assessments' ? (
+        <AttemptHistory userId={userId} refreshKey={attemptRefreshKey} />
+      ) : null}
 
       {section === 'analytics' ? (
         <div className="row g-4 align-items-stretch mt-1">
@@ -718,6 +721,7 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
             assessmentId={activeAssessment.id}
             userId={userId}
             onSubmitted={() => {
+              setAttemptRefreshKey((k) => k + 1);
               loadAll();
             }}
           />
@@ -790,6 +794,18 @@ export function StudentPortal({ section = 'all' }: { section?: StudentSection })
             </p>
             <div className="rounded-3 border p-3 bg-light-subtle">
               <p className="mb-0">{activeLesson.body}</p>
+              {activeLesson.sourceUrl ? (
+                <div className="mt-2 pt-2 border-top">
+                  <a
+                    href={activeLesson.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="small fw-semibold text-decoration-none"
+                  >
+                    Open attached lesson resource ↗
+                  </a>
+                </div>
+              ) : null}
             </div>
             <LessonMaterials lessonId={activeLesson.id} canEdit={false} />
             <LessonNotesPanel

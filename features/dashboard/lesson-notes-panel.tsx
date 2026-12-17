@@ -41,13 +41,16 @@ export function LessonNotesPanel({
   }, [lessonId]);
 
   const handleToggleBookmark = async () => {
-    const next = !bookmarked;
+    const prev = bookmarked;
+    const next = !prev;
     setBookmarked(next);
     setSaving(true);
     try {
       const saved = await saveLessonNote({ lesson_id: lessonId, bookmarked: next });
       setSavedAt(saved.updated_at);
       onSaved?.(saved.bookmarked, saved.notes);
+    } catch {
+      setBookmarked(prev);
     } finally {
       setSaving(false);
     }
@@ -59,6 +62,8 @@ export function LessonNotesPanel({
       const saved = await saveLessonNote({ lesson_id: lessonId, notes, bookmarked });
       setSavedAt(saved.updated_at);
       onSaved?.(saved.bookmarked, saved.notes);
+    } catch {
+      // keep user notes intact without unhandled rejection
     } finally {
       setSaving(false);
     }

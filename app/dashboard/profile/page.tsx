@@ -28,6 +28,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { UserAvatar } from '@/components/ui/user-avatar';
 
@@ -148,8 +149,17 @@ export default function StudentProfilePage() {
     } catch {
       // ignore
     }
+    window.dispatchEvent(new CustomEvent('sf-theme-change', { detail: nextTheme }));
     setMessage(`Switched workspace theme to ${nextTheme === 'dark' ? 'Dark' : 'Light'} mode.`);
   };
+
+  useEffect(() => {
+    return () => {
+      if (cropSourceUrl) {
+        URL.revokeObjectURL(cropSourceUrl);
+      }
+    };
+  }, [cropSourceUrl]);
 
   const closeCropDialog = () => {
     if (cropSourceUrl) {
@@ -234,7 +244,12 @@ export default function StudentProfilePage() {
           new CustomEvent('sf-profile-updated', { detail: { avatarUrl: null } })
         );
         setMessage('Profile picture removed.');
+      } else {
+        const body = await response.json().catch(() => null);
+        setError(body?.message || 'Unable to remove profile picture.');
       }
+    } catch {
+      setError('Unable to remove profile picture.');
     } finally {
       setSaving(false);
     }
@@ -271,7 +286,7 @@ export default function StudentProfilePage() {
           biography,
           skills,
           timezone,
-          ...(newPassword.trim() ? { newPassword: newPassword.trim() } : {})
+          ...(activeTab === 'security' && newPassword.trim() ? { newPassword: newPassword.trim() } : {})
         })
       });
       const body = await response.json().catch(() => null);
@@ -281,6 +296,7 @@ export default function StudentProfilePage() {
       }
       setNewPassword('');
       setConfirmPassword('');
+      window.dispatchEvent(new CustomEvent('sf-profile-updated'));
       setMessage(
         activeTab === 'security'
           ? 'Password updated securely!'
@@ -676,8 +692,7 @@ export default function StudentProfilePage() {
                       </div>
                       <div className="col-md-6">
                         <label className="small fw-semibold text-strong d-block mb-2">Time zone</label>
-                        <select
-                          className="form-select"
+                        <Select
                           value={timezone}
                           onChange={(e) => setTimezone(e.target.value)}
                         >
@@ -686,7 +701,7 @@ export default function StudentProfilePage() {
                               {tz.label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                     </div>
 

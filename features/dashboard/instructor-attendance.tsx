@@ -90,24 +90,36 @@ export function InstructorAttendance({ userId }: { userId: string }) {
   };
 
   const handleToggle = async (session: AttendanceSessionItem) => {
-    const next = session.status === 'open' ? 'closed' : 'open';
-    await toggleAttendanceSession(session.id, next);
-    await load();
+    try {
+      const next = session.status === 'open' ? 'closed' : 'open';
+      await toggleAttendanceSession(session.id, next);
+      await load();
+    } catch (err) {
+      setMessage((err as Error)?.message ?? 'Unable to update session status.');
+    }
   };
 
   const handleDelete = async (session: AttendanceSessionItem) => {
-    await deleteAttendanceSession(session.id);
-    setMessage(`Session "${session.title}" deleted.`);
-    await load();
+    try {
+      await deleteAttendanceSession(session.id);
+      setMessage(`Session "${session.title}" deleted.`);
+      await load();
+    } catch (err) {
+      setMessage((err as Error)?.message ?? 'Unable to delete session.');
+    }
   };
 
   const handleMark = async (sessionId: string, studentUserId: string, status: AttendanceStatus) => {
-    await markStudentAttendance({
-      session_id: sessionId,
-      user_id: studentUserId,
-      status
-    });
-    await load();
+    try {
+      await markStudentAttendance({
+        session_id: sessionId,
+        user_id: studentUserId,
+        status
+      });
+      await load();
+    } catch (err) {
+      setMessage((err as Error)?.message ?? 'Unable to update attendance status.');
+    }
   };
 
   return (

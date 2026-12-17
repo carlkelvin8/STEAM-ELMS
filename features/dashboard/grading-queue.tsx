@@ -114,8 +114,16 @@ export function GradingQueue({ userId }: { userId: string }) {
     attempt: EnrichedAttempt,
     targetStatus: 'graded' | 'returned' = 'graded'
   ) => {
-    const rawScore = Number(scores[attempt.id] ?? 0);
-    if (Number.isNaN(rawScore)) return;
+    const rawStr = (scores[attempt.id] ?? '').trim();
+    if (!rawStr) {
+      setMessage('Enter a score between 0 and 100 before saving.');
+      return;
+    }
+    const rawScore = Number(rawStr);
+    if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > 100) {
+      setMessage('Score must be a valid number between 0 and 100.');
+      return;
+    }
 
     setSavingId(attempt.id);
     setMessage(null);
@@ -291,6 +299,7 @@ export function GradingQueue({ userId }: { userId: string }) {
                           <Input
                             type="number"
                             min={0}
+                            max={100}
                             value={scores[attempt.id] ?? ''}
                             onChange={(e) => setScores((prev) => ({ ...prev, [attempt.id]: e.target.value }))}
                           />

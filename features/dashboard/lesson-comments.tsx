@@ -51,17 +51,23 @@ export function LessonComments({
         setDraft('');
         await load();
       }
+    } catch {
+      // ignore transient network errors without unhandled rejection
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    const res = await fetch(`/api/lms/comments?id=${encodeURIComponent(id)}`, {
-      method: 'DELETE'
-    });
-    if (res.ok) {
-      setComments((prev) => prev.filter((c) => c.id !== id));
+    try {
+      const res = await fetch(`/api/lms/comments?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        setComments((prev) => prev.filter((c) => c.id !== id));
+      }
+    } catch {
+      // ignore transient network errors without unhandled rejection
     }
   };
 

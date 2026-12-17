@@ -274,14 +274,16 @@ export function AssessmentBuilder({ userId, allowAllCourses = false }: { userId:
     setSaving(true);
     try {
       const editedLimit = resolveQuizTimeLimitMinutes(editingAssessment);
+      const isPublished =
+        Boolean(editingAssessment.published) || editingAssessment.status === 'published';
       const updated = await updateAssessment(editingAssessment.id, {
         title: editingAssessment.title,
         assessment_type: editingAssessment.assessment_type,
         due_date: editingAssessment.due_date ?? defaultDueDate(),
         max_attempts: editingAssessment.max_attempts,
         passing_score: editingAssessment.passing_score,
-        published: Boolean(editingAssessment.published),
-        status: editingAssessment.published ? 'published' : 'draft',
+        published: isPublished,
+        status: isPublished ? 'published' : 'draft',
         metadata: {
           ...(editingAssessment.metadata ?? {}),
           time_limit_minutes: editedLimit ?? null

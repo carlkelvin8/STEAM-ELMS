@@ -229,6 +229,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         try {
           localStorage.setItem('sf-theme', next);
         } catch {}
+        window.dispatchEvent(new CustomEvent('sf-theme-change', { detail: next }));
       }
     };
     window.addEventListener('keydown', onShortcut);
@@ -352,7 +353,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const visibleWorkspaces = workspaces.filter((item) => accessibleWorkspaces[accountRole].includes(item.role) || item.role === workspaceRole);
   const WorkspaceIcon = workspace.icon;
 
-  const unreadCount = notifications.filter((n) => !readNotificationIds.includes(n.title)).length;
+  const getNotifId = (n: NotificationItem) => `${n.href ?? ''}:${n.title}:${n.message}`;
+  const unreadCount = notifications.filter((n) => !readNotificationIds.includes(getNotifId(n))).length;
   const allNotificationsRead = unreadCount === 0;
 
   const markNotificationsRead = (titles: string[]) => {
@@ -566,23 +568,24 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                         <button
                           type="button"
                           className="btn btn-link btn-sm p-0 text-decoration-none fw-medium"
-                          onClick={() => markNotificationsRead(notifications.map((n) => n.title))}
+                          onClick={() => markNotificationsRead(notifications.map((n) => getNotifId(n)))}
                         >
                           {allNotificationsRead ? 'All read' : 'Mark all read'}
                         </button>
                       </div>
                       <div className="ws-popover__list">
-                        {notifications.map((notification) => {
+                        {notifications.map((notification, idx) => {
                           const Icon = notification.icon;
-                          const isUnread = !readNotificationIds.includes(notification.title);
+                          const notifId = getNotifId(notification);
+                          const isUnread = !readNotificationIds.includes(notifId);
                           return (
                             <button
-                              key={notification.title}
+                              key={`${notifId}-${idx}`}
                               type="button"
                               className={cn('popover-item', isUnread && 'ws-notif-unread')}
                               onClick={() => {
                                 setNotificationsOpen(false);
-                                markNotificationsRead([notification.title]);
+                                markNotificationsRead([notifId]);
                                 setActiveNotification(notification);
                               }}
                             >

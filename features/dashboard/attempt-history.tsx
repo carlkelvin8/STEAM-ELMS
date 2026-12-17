@@ -7,7 +7,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { fetchAssessments, fetchAttempts } from '@/services/assessmentService';
 import type { Assessment, Attempt } from '@/database/schema';
 
-export function AttemptHistory({ userId }: { userId: string }) {
+export function AttemptHistory({ userId, refreshKey = 0 }: { userId: string; refreshKey?: number }) {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -18,14 +18,22 @@ export function AttemptHistory({ userId }: { userId: string }) {
       return;
     }
 
+    let active = true;
     Promise.all([fetchAttempts(userId), fetchAssessments()])
       .then(([attList, assessList]) => {
+        if (!active) return;
         setAttempts(attList);
         setAssessments(assessList);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [userId]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [userId, refreshKey]);
 
   const assessmentMap = new Map(assessments.map((a) => [a.id, a]));
 

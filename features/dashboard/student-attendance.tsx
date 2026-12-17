@@ -219,6 +219,7 @@ export function StudentAttendance() {
               <div className="flex-grow-1 w-100 d-flex flex-column gap-3">
                 {(() => {
                   const total = Math.max(summary.present + summary.late + summary.absent, 0);
+                  const totalRecorded = summary.total;
                   const presentPct = total ? Math.round((summary.present / total) * 100) : 0;
                   const latePct = total ? Math.round((summary.late / total) * 100) : 0;
                   const absentPct = total ? Math.max(0, 100 - presentPct - latePct) : 0;
@@ -228,7 +229,8 @@ export function StudentAttendance() {
                       <div>
                         <div className="d-flex align-items-center justify-content-between small mb-1">
                           <span className="fw-semibold text-strong">
-                            {total} {total === 1 ? 'session' : 'sessions'} recorded
+                            {totalRecorded} {totalRecorded === 1 ? 'session' : 'sessions'} recorded
+                            {summary.excused > 0 ? ` (${summary.excused} excused)` : ''}
                           </span>
                           <span className="text-muted" style={{ fontSize: '0.74rem' }}>
                             Goal: 90%+

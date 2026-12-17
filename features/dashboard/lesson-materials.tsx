@@ -25,6 +25,7 @@ export function LessonMaterials({
   const [sourceUrl, setSourceUrl] = useState('');
   const [materialType, setMaterialType] = useState<LearningMaterialItem['material_type']>('document');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -41,6 +42,7 @@ export function LessonMaterials({
   const handleAdd = async () => {
     if (!title.trim() || !sourceUrl.trim()) return;
     setSaving(true);
+    setError(null);
     try {
       await createMaterial({
         lesson_id: lessonId,
@@ -51,14 +53,21 @@ export function LessonMaterials({
       setTitle('');
       setSourceUrl('');
       await load();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to attach material.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    await deleteMaterial(id);
-    setMaterials((prev) => prev.filter((m) => m.id !== id));
+    setError(null);
+    try {
+      await deleteMaterial(id);
+      setMaterials((prev) => prev.filter((m) => m.id !== id));
+    } catch (err) {
+      setError((err as Error)?.message ?? 'Unable to remove material.');
+    }
   };
 
   return (
@@ -66,6 +75,11 @@ export function LessonMaterials({
       <p className="small fw-semibold text-strong d-flex align-items-center gap-1 mb-2">
         <Paperclip size={14} /> Learning materials ({materials.length})
       </p>
+      {error ? (
+        <p className="small text-danger mb-2" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       {materials.length === 0 ? (
         <p className="small text-muted mb-2">No additional materials attached to this lesson.</p>
