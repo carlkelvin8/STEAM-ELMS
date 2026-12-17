@@ -40,7 +40,6 @@ export async function POST(request: Request) {
     const existingRows = db.prepare('SELECT email FROM app_users').all() as Array<{ email: string }>;
     const existingEmails = new Set(existingRows.map((row) => row.email.toLowerCase()));
 
-    const passwordHash = hashPassword(rawPassword);
     const now = new Date().toISOString();
     const createdUsers: Array<{
       id: string;
@@ -89,7 +88,7 @@ export async function POST(request: Request) {
         insertAppUser.run(
           userId,
           email,
-          passwordHash,
+          hashPassword(rawPassword),
           JSON.stringify({
             first_name: firstName,
             last_name: lastName,

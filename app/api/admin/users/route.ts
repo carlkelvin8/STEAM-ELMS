@@ -84,11 +84,21 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return NextResponse.json({ message: 'Please enter a valid email address.' }, { status: 400 });
+  }
+  const trimmedPassword = password?.trim();
+  if (trimmedPassword && trimmedPassword.length < 8) {
+    return NextResponse.json(
+      { message: 'Password must be at least 8 characters long.' },
+      { status: 400 }
+    );
+  }
 
   try {
     const db = getSqliteDb();
     const existing = db
-      .prepare('SELECT id FROM app_users WHERE email = ?')
+      .prepare('SELECT id FROM app_users WHERE LOWER(email) = LOWER(?)')
       .get(normalizedEmail);
     if (existing) {
       return NextResponse.json(
@@ -195,6 +205,12 @@ export async function PATCH(request: Request) {
       role === 'administrator' || role === 'instructor' || role === 'student'
         ? role
         : profile.role;
+    if (id === auth.user.id && nextRole !== 'administrator') {
+      return NextResponse.json(
+        { message: 'You cannot demote your own active administrator account.' },
+        { status: 400 }
+      );
+    }
     const displayName = `${nextFirst} ${nextLast}`.trim();
     const now = new Date().toISOString();
 

@@ -38,7 +38,11 @@ export async function requireApiAuth(allowedRoles?: ApiRole[]): Promise<AuthSucc
       .eq('user_id', user.id)
       .maybeSingle();
 
-    const rawRole = (profile?.role ?? user.user_metadata?.role ?? 'student') as string;
+    if (!profile) {
+      return { error: NextResponse.json({ message: 'Unauthorized' }, { status: 401 }) };
+    }
+
+    const rawRole = String(profile.role ?? 'student');
     const role: ApiRole =
       rawRole === 'administrator' || rawRole === 'instructor' ? rawRole : 'student';
 
@@ -134,11 +138,50 @@ export function assertAssessmentOwner(assessmentId: string, role: ApiRole, userI
 }
 
 export function assertQuestionOwner(questionId: string, role: ApiRole, userId: string): NextResponse | null {
-  return checkOwnerRow(
-    "SELECT COALESCE(NULLIF(a.created_by, ''), c.created_by) AS created_by FROM questions q JOIN assessments a ON a.id = q.assessment_id LEFT JOIN courses c ON c.id = a.course_id WHERE q.id = ?",
-    questionId,
-    role,
-    userId,
-    'Question',
-  );
+  if (role === 'administrator') return null;
+  const db = getSqliteDb();
+  const row = db
+    .prepare(
+      `SELECT
+         q.assessment_id,
+         q.metadata,
+         COALESCE(NULLIF(a.created_by, ''), c.created_by) AS created_by
+       FROM questions q
+       LEFT JOIN assessments a ON a.id = q.assessment_id
+       LEFT JOIN courses c ON c.id = a.course_id
+       WHERE q.id = ?`
+    )
+    .get(questionId) as
+    | { assessment_id: string | null; metadata: string | null; created_by: string | null }
+    | undefined;
+
+  if (!row) {
+    return NextResponse.json({ message: 'Question not found.' }, { status: 404 });
+  }
+
+  if (row.assessment_id) {
+    if (row.created_by !== userId) {
+      return NextResponse.json(
+        { message: 'Forbidden: you do not own this question.' },
+        { status: 403 }
+      );
+    }
+    return null;
+  }
+
+  // Standalone question-bank item: check metadata.created_by when recorded
+  if (row.metadata) {
+    try {
+      const meta = JSON.parse(row.metadata) as Record<string, unknown>;
+      if (typeof meta.created_by === 'string' && meta.created_by && meta.created_by !== userId) {
+        return NextResponse.json(
+          { message: 'Forbidden: you do not own this question.' },
+          { status: 403 }
+        );
+      }
+    } catch {
+      // ignore invalid legacy metadata JSON
+    }
+  }
+  return null;
 }

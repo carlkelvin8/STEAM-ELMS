@@ -94,8 +94,14 @@ export function consumePasswordResetToken(
 
   db.exec('BEGIN');
   try {
+    const consumeRes = db
+      .prepare('UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL')
+      .run(usedAt, row.id) as { changes?: number | bigint };
+    if (Number(consumeRes.changes ?? 0) === 0) {
+      db.exec('ROLLBACK');
+      return { ok: false, reason: 'Invalid or already used password reset link.' };
+    }
     db.prepare('UPDATE app_users SET password_hash = ? WHERE id = ?').run(nextHash, row.user_id);
-    db.prepare('UPDATE password_reset_tokens SET used_at = ? WHERE id = ?').run(usedAt, row.id);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
@@ -128,16 +134,25 @@ export async function sendResetEmail(params: {
     return { delivered: false, provider: 'console' };
   }
 
+  const escapeHtml = (str: string) =>
+    str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  const safeGreetingHtml = params.firstName ? `Hi ${escapeHtml(params.firstName)},` : 'Hello,';
+  const safeResetUrlHtml = escapeHtml(params.resetUrl);
   const greeting = params.firstName ? `Hi ${params.firstName},` : 'Hello,';
   const html = `
     <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
       <h2 style="margin: 0 0 12px; font-size: 20px;">Reset your STEAM-CCW password</h2>
-      <p style="margin: 0 0 16px; line-height: 1.5; color: #334155;">${greeting}</p>
+      <p style="margin: 0 0 16px; line-height: 1.5; color: #334155;">${safeGreetingHtml}</p>
       <p style="margin: 0 0 20px; line-height: 1.5; color: #334155;">
         We received a request to reset your password. Click the button below within 30 minutes to choose a new password:
       </p>
       <p style="margin: 0 0 24px;">
-        <a href="${params.resetUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 8px;">
+        <a href="${safeResetUrlHtml}" style="display: inline-block; background: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 8px;">
           Reset Password
         </a>
       </p>

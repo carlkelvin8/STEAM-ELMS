@@ -194,10 +194,10 @@ export function canAccessPrivateUpload(
   role: 'student' | 'instructor' | 'administrator'
 ): boolean {
   if (segments.length < 2) return false;
-  if (segments[0] === 'assignments') {
+  if (segments[0].toLowerCase() === 'assignments') {
     if (role === 'instructor' || role === 'administrator') return true;
     const safeUserId = userId.replace(/[^a-zA-Z0-9_-]/g, '');
-    return Boolean(safeUserId) && segments[1] === safeUserId;
+    return Boolean(safeUserId) && segments[1].toLowerCase() === safeUserId.toLowerCase();
   }
   return true;
 }

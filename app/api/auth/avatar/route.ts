@@ -42,8 +42,9 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
+  const rawName = file.name && path.extname(file.name) ? file.name : `avatar.${ext}`;
   const validation = validateUploadedFile(
-    file.name || `avatar.${ext}`,
+    rawName,
     file.type,
     buffer,
     ALLOWED_AVATAR_EXTENSIONS

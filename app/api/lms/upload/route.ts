@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 
   const file = formData.get('file');
   const rawModuleId = String(formData.get('moduleId') ?? 'general').replace(/[^a-zA-Z0-9_-]/g, '');
-  const moduleId = rawModuleId || 'general';
+  const moduleId = rawModuleId && rawModuleId.toLowerCase() !== 'assignments' ? rawModuleId : 'general';
 
   if (!(file instanceof File)) {
     return NextResponse.json({ message: 'File is required.' }, { status: 400 });

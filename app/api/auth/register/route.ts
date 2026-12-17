@@ -1,8 +1,18 @@
 import { NextResponse } from 'next/server';
 import { parseJsonBody } from '@/lib/apiAuth';
+import { checkAuthActionRateLimit, getClientIp } from '@/lib/rateLimit';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export async function POST(request: Request) {
+  const clientIp = getClientIp(request);
+  const rate = checkAuthActionRateLimit('register', clientIp, 10);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { message: 'Too many registration attempts. Please try again shortly.' },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+    );
+  }
+
   const parsed = await parseJsonBody<{
     email: string;
     password: string;
@@ -43,7 +53,9 @@ export async function POST(request: Request) {
   });
 
   if (createError || !userData.user) {
-    return NextResponse.json({ message: createError?.message || 'Unable to create user.' }, { status: 500 });
+    const msg = createError?.message || 'Unable to create user.';
+    const isDuplicate = /already exists|already registered|duplicate/i.test(msg);
+    return NextResponse.json({ message: msg }, { status: isDuplicate ? 409 : 500 });
   }
 
   const userId = userData.user.id;

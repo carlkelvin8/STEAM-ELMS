@@ -12,9 +12,12 @@ export interface RateLimitResult {
 
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 export const LOGIN_MAX_ATTEMPTS_PER_ACCOUNT = 5;
+export const LOGIN_MAX_ATTEMPTS_PER_EMAIL_GLOBAL = 15;
 export const LOGIN_MAX_ATTEMPTS_PER_IP = 20;
 export const ANALYTICS_WINDOW_MS = 60 * 1000; // 1 minute
 export const ANALYTICS_MAX_EVENTS_PER_IP = 60;
+export const AUTH_ACTION_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+export const AUTH_ACTION_MAX_PER_IP = 10;
 const MAX_STORE_ENTRIES = 5000;
 
 const globalForRateLimit = globalThis as unknown as {
@@ -35,6 +38,16 @@ function pruneExpired(store: Map<string, RateLimitEntry>, now: number) {
     const unlocked = !entry.lockedUntil || now >= entry.lockedUntil;
     if (expired && unlocked) {
       store.delete(key);
+    }
+  }
+  // Evict oldest entries if store is still at capacity to bound memory under header-spoofed floods
+  if (store.size >= MAX_STORE_ENTRIES) {
+    const toRemove = store.size - Math.floor(MAX_STORE_ENTRIES * 0.8);
+    let removed = 0;
+    for (const key of store.keys()) {
+      store.delete(key);
+      removed += 1;
+      if (removed >= toRemove) break;
     }
   }
 }
@@ -108,10 +121,14 @@ export function checkLoginRateLimit(ip: string, email: string, now = Date.now())
   const store = getStore();
   const normalizedEmail = email.trim().toLowerCase();
   const accountKey = `acct:${ip}:${normalizedEmail}`;
+  const emailKey = `email:${normalizedEmail}`;
   const ipKey = `ip:${ip}`;
 
   const accountCheck = evaluateBucket(store, accountKey, LOGIN_MAX_ATTEMPTS_PER_ACCOUNT, now);
   if (!accountCheck.allowed) return accountCheck;
+
+  const emailCheck = evaluateBucket(store, emailKey, LOGIN_MAX_ATTEMPTS_PER_EMAIL_GLOBAL, now);
+  if (!emailCheck.allowed) return emailCheck;
 
   const ipCheck = evaluateBucket(store, ipKey, LOGIN_MAX_ATTEMPTS_PER_IP, now);
   if (!ipCheck.allowed) return ipCheck;
@@ -119,7 +136,7 @@ export function checkLoginRateLimit(ip: string, email: string, now = Date.now())
   return {
     allowed: true,
     retryAfterSeconds: 0,
-    remaining: Math.min(accountCheck.remaining, ipCheck.remaining)
+    remaining: Math.min(accountCheck.remaining, emailCheck.remaining, ipCheck.remaining)
   };
 }
 
@@ -128,6 +145,7 @@ export function recordFailedLogin(ip: string, email: string, now = Date.now()): 
   pruneExpired(store, now);
   const normalizedEmail = email.trim().toLowerCase();
   incrementBucket(store, `acct:${ip}:${normalizedEmail}`, LOGIN_MAX_ATTEMPTS_PER_ACCOUNT, now);
+  incrementBucket(store, `email:${normalizedEmail}`, LOGIN_MAX_ATTEMPTS_PER_EMAIL_GLOBAL, now);
   incrementBucket(store, `ip:${ip}`, LOGIN_MAX_ATTEMPTS_PER_IP, now);
 }
 
@@ -135,6 +153,37 @@ export function clearLoginRateLimit(ip: string, email: string): void {
   const store = getStore();
   const normalizedEmail = email.trim().toLowerCase();
   store.delete(`acct:${ip}:${normalizedEmail}`);
+  store.delete(`email:${normalizedEmail}`);
+}
+
+/**
+ * Fixed-window rate limiter for auth actions such as registration and password reset requests.
+ */
+export function checkAuthActionRateLimit(
+  action: string,
+  identifier: string,
+  maxRequests = AUTH_ACTION_MAX_PER_IP,
+  windowMs = AUTH_ACTION_WINDOW_MS,
+  now = Date.now()
+): RateLimitResult {
+  const store = getStore();
+  pruneExpired(store, now);
+  const key = `auth:${action}:${identifier.trim().toLowerCase()}`;
+  const entry = store.get(key);
+
+  if (!entry || now - entry.windowStart >= windowMs) {
+    store.set(key, { count: 1, windowStart: now });
+    return { allowed: true, retryAfterSeconds: 0, remaining: Math.max(0, maxRequests - 1) };
+  }
+
+  if (entry.count >= maxRequests) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((entry.windowStart + windowMs - now) / 1000));
+    return { allowed: false, retryAfterSeconds, remaining: 0 };
+  }
+
+  const nextCount = entry.count + 1;
+  store.set(key, { count: nextCount, windowStart: entry.windowStart });
+  return { allowed: true, retryAfterSeconds: 0, remaining: Math.max(0, maxRequests - nextCount) };
 }
 
 export function resetAllRateLimits(): void {

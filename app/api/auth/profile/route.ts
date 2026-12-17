@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { parseJsonBody, requireApiAuth } from '@/lib/apiAuth';
 import { getSqliteDb, hashPassword } from '@/lib/sqliteDb';
-import { SESSION_COOKIE_NAME, signSessionToken } from '@/lib/sessionToken';
+import { getSessionCookieOptions, SESSION_COOKIE_NAME, signSessionToken } from '@/lib/sessionToken';
 
 export async function GET() {
   const auth = await requireApiAuth();
@@ -101,13 +101,15 @@ export async function PATCH(request: Request) {
   if (!firstName || !lastName) {
     return NextResponse.json({ message: 'First and last name are required.' }, { status: 400 });
   }
-  if (
-    typeof avatarUrl === 'string' &&
-    avatarUrl.length > 0 &&
-    !avatarUrl.startsWith('/uploads/') &&
-    !/^https?:\/\//i.test(avatarUrl)
-  ) {
-    return NextResponse.json({ message: 'Invalid avatar URL.' }, { status: 400 });
+  if (avatarUrl !== undefined && avatarUrl !== null) {
+    if (
+      typeof avatarUrl !== 'string' ||
+      (avatarUrl.length > 0 &&
+        ((!avatarUrl.startsWith('/uploads/') && !/^https?:\/\//i.test(avatarUrl)) ||
+          avatarUrl.includes('..')))
+    ) {
+      return NextResponse.json({ message: 'Invalid avatar URL.' }, { status: 400 });
+    }
   }
   if (newPassword && newPassword.length < 8) {
     return NextResponse.json(
@@ -163,12 +165,7 @@ export async function PATCH(request: Request) {
     displayName,
     biography
   });
-  response.cookies.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 7 * 24 * 60 * 60
-  });
+  response.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions(7 * 24 * 60 * 60));
 
   return response;
 }

@@ -7,6 +7,7 @@ import {
   createPasswordResetToken,
   sendResetEmail
 } from '@/lib/passwordReset';
+import { checkAuthActionRateLimit, getClientIp } from '@/lib/rateLimit';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/sessionToken';
 import { getSqliteDb, hashPassword } from '@/lib/sqliteDb';
 
@@ -69,6 +70,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'A valid email address is required.' }, { status: 400 });
   }
 
+  const clientIp = getClientIp(request);
+  const ipRate = checkAuthActionRateLimit('reset_ip', clientIp, 10);
+  const emailRate = checkAuthActionRateLimit('reset_email', normalizedEmail, 5);
+  if (!ipRate.allowed || !emailRate.allowed) {
+    const retryAfter = Math.max(ipRate.retryAfterSeconds, emailRate.retryAfterSeconds, 60);
+    return NextResponse.json(
+      { message: 'Too many password reset requests. Please try again later.' },
+      { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+    );
+  }
+
   const genericMessage = 'If an account exists for that email, a password reset link has been sent.';
 
   try {
@@ -87,9 +99,12 @@ export async function POST(request: Request) {
     }
 
     const { token } = createPasswordResetToken(userRow.id);
+    const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, '');
     const origin =
-      process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ||
-      new URL(request.url).origin;
+      configuredSiteUrl ||
+      (process.env.NODE_ENV === 'production'
+        ? 'http://localhost:3000'
+        : new URL(request.url).origin);
     const resetUrl = `${origin}/reset-password?type=recovery&token=${encodeURIComponent(token)}`;
 
     const delivery = await sendResetEmail({

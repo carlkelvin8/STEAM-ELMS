@@ -116,7 +116,7 @@ export async function POST(request: Request) {
   };
 
   const session = {
-    access_token: token,
+    access_token: 'http-only-session',
     token_type: 'bearer',
     user
   };
