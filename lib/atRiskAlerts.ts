@@ -28,12 +28,13 @@ export function evaluateAtRiskLearners(inputs: AtRiskInput[]): AtRiskLearnerAler
   const alerts: AtRiskLearnerAlert[] = [];
 
   for (const item of inputs) {
+    if (item.status === 'dropped') continue;
     const reasons: string[] = [];
 
     if (item.avgScore !== null && item.avgScore < LOW_QUIZ_THRESHOLD) {
       reasons.push(`Low quiz avg (${item.avgScore}%)`);
     }
-    if (item.status !== 'completed' && item.progress < STALLED_PROGRESS_THRESHOLD) {
+    if (item.status !== 'completed' && item.status !== 'pending' && item.progress < STALLED_PROGRESS_THRESHOLD) {
       reasons.push(`Stalled progress (${item.progress}%)`);
     }
     if (item.missedSessions >= 1) {

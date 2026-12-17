@@ -4,7 +4,14 @@ export type CsvColumn<T> = {
 };
 
 function escapeCsvCell(value: string | number | boolean | null | undefined): string {
-  const str = value === null || value === undefined ? '' : String(value);
+  const raw = value === null || value === undefined ? '' : String(value);
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) on non-numeric strings
+  const needsFormulaGuard =
+    typeof value === 'string' &&
+    raw.length > 0 &&
+    /^[=+\-@\t\r]/.test(raw) &&
+    !/^-?\d+(\.\d+)?$/.test(raw);
+  const str = needsFormulaGuard ? `'${raw}` : raw;
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

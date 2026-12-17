@@ -74,12 +74,15 @@ export function evaluateCourseModuleUnlocks(params: {
       : sorted[i - 1];
 
     if ((policy.sequentialUnlock || explicitPrereqId) && prevModule) {
+      const prevStatus = result[prevModule.id];
       const prevLessons = lessons.filter(
         (l) => l.module_id === prevModule.id && l.published !== false
       );
       const allPrevDone =
         prevLessons.length === 0 || prevLessons.every((l) => completedLessonIds.has(l.id));
-      if (!allPrevDone) {
+      if (prevStatus && !prevStatus.unlocked) {
+        reasons.push(`Unlock and complete "${prevModule.title}"`);
+      } else if (!allPrevDone) {
         reasons.push(`Complete "${prevModule.title}"`);
       }
     }

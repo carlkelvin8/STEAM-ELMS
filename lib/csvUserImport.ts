@@ -63,16 +63,16 @@ export function parseBulkUsersCsv(csvText: string): CsvUserParseResult {
     return { rows: [], validUsers: [], errorCount: 0 };
   }
 
-  const rawLines = cleaned
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const allRawLines = cleaned.split(/\r?\n/);
+  const indexedLines = allRawLines
+    .map((line, idx) => ({ text: line.trim(), lineNumber: idx + 1 }))
+    .filter((entry) => entry.text.length > 0);
 
-  if (rawLines.length === 0) {
+  if (indexedLines.length === 0) {
     return { rows: [], validUsers: [], errorCount: 0 };
   }
 
-  const firstRowCols = splitCsvLine(rawLines[0]);
+  const firstRowCols = splitCsvLine(indexedLines[0].text);
   const normalizedHeaders = firstRowCols.map(normalizeHeader);
   const hasHeader =
     normalizedHeaders.includes('email') &&
@@ -83,15 +83,15 @@ export function parseBulkUsersCsv(csvText: string): CsvUserParseResult {
   const emailIdx = hasHeader ? normalizedHeaders.indexOf('email') : 2;
   const roleIdx = hasHeader ? normalizedHeaders.indexOf('role') : 3;
 
-  const dataLines = hasHeader ? rawLines.slice(1) : rawLines;
+  const dataLines = hasHeader ? indexedLines.slice(1) : indexedLines;
   const seenEmails = new Set<string>();
   const rows: CsvUserPreviewRow[] = [];
   const validUsers: ValidCsvUser[] = [];
   let errorCount = 0;
 
-  dataLines.forEach((line, index) => {
+  dataLines.forEach(({ text: line, lineNumber }) => {
     const cols = splitCsvLine(line);
-    const rowNumber = hasHeader ? index + 2 : index + 1;
+    const rowNumber = lineNumber;
     const firstName = (firstNameIdx >= 0 ? cols[firstNameIdx] : '')?.trim() ?? '';
     const lastName = (lastNameIdx >= 0 ? cols[lastNameIdx] : '')?.trim() ?? '';
     const email = (emailIdx >= 0 ? cols[emailIdx] : '')?.trim().toLowerCase() ?? '';
@@ -111,14 +111,11 @@ export function parseBulkUsersCsv(csvText: string): CsvUserParseResult {
       errors.push(`Invalid role "${rawRole}"`);
     }
 
-    if (email && EMAIL_PATTERN.test(email)) {
-      seenEmails.add(email);
-    }
-
     const valid = errors.length === 0;
     if (!valid) {
       errorCount += 1;
     } else {
+      seenEmails.add(email);
       validUsers.push({
         firstName,
         lastName,

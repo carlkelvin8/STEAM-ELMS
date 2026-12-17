@@ -35,7 +35,8 @@ export function computeAttendanceSummary(
   }
 
   const total = records.length;
-  const rate = total > 0 ? Math.round(((present + late) / total) * 100) : 100;
+  const countable = present + late + absent;
+  const rate = countable > 0 ? Math.round(((present + late) / countable) * 100) : 100;
 
   return { total, present, late, absent, excused, rate };
 }

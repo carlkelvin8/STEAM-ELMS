@@ -14,11 +14,15 @@ export type LeaderboardEntry = {
   rank: number;
 };
 
+function safeNonNegative(value: number): number {
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 export function calculateLearnerXp(input: XpInput): number {
-  const progressXp = Math.round(Math.max(0, input.totalProgress) * 2);
-  const completionBonus = Math.max(0, input.completedCourses) * 150;
-  const attemptXp = Math.max(0, input.attemptsCount) * 50;
-  const scoreBonus = Math.round(Math.max(0, input.averageScore));
+  const progressXp = Math.round(safeNonNegative(input.totalProgress) * 2);
+  const completionBonus = Math.round(safeNonNegative(input.completedCourses)) * 150;
+  const attemptXp = Math.round(safeNonNegative(input.attemptsCount)) * 50;
+  const scoreBonus = Math.round(safeNonNegative(input.averageScore));
   return progressXp + completionBonus + attemptXp + scoreBonus;
 }
 

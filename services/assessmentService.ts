@@ -7,6 +7,7 @@ export type AssessmentPayload = {
   due_date: string;
   max_attempts: number;
   passing_score?: number;
+  time_limit_minutes?: number | null;
   published: boolean;
   created_by: string;
   metadata?: Record<string, unknown>;
@@ -54,12 +55,13 @@ export async function fetchAssessments(userId?: string): Promise<Assessment[]> {
   return response.json();
 }
 
-export async function fetchAssessmentDetails(assessmentId: string): Promise<Assessment> {
+export async function fetchAssessmentDetails(assessmentId: string): Promise<Assessment | null> {
   const response = await fetch(`/api/lms/assessments?assessment_id=${encodeURIComponent(assessmentId)}`);
   if (!response.ok) {
     throw new Error('Unable to load assessment details');
   }
-  return response.json().then((data) => data[0]);
+  const data = (await response.json()) as Assessment[];
+  return Array.isArray(data) ? (data[0] ?? null) : null;
 }
 
 export async function createAssessment(payload: AssessmentPayload): Promise<Assessment> {

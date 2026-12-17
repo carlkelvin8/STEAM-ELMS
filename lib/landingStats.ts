@@ -15,7 +15,7 @@ export function getLandingStats(): LandingStat[] {
       .prepare(`SELECT COUNT(*) AS cnt FROM courses WHERE status = 'published'`)
       .get() as { cnt?: number } | undefined;
     const completionRow = db
-      .prepare(`SELECT AVG(progress) AS avg_progress, COUNT(*) AS cnt FROM enrollments`)
+      .prepare(`SELECT AVG(progress) AS avg_progress, COUNT(*) AS cnt FROM enrollments WHERE status != 'dropped'`)
       .get() as { avg_progress?: number | null; cnt?: number } | undefined;
 
     const learners = Number(learnerRow?.cnt ?? 0);

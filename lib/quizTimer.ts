@@ -17,16 +17,17 @@ export function resolveQuizTimeLimitMinutes(assessment?: AssessmentTimingLike | 
     assessment.metadata?.time_limit_minutes ??
     assessment.duration_minutes;
 
+  if (raw === null || raw === undefined || typeof raw === 'boolean') return null;
   const parsed = typeof raw === 'number' ? raw : Number(raw);
   if (!Number.isFinite(parsed) || parsed <= 0) return null;
-  return Math.min(300, Math.round(parsed));
+  return Math.min(300, Math.max(1, Math.round(parsed)));
 }
 
 /**
  * Formats remaining seconds into MM:SS (or H:MM:SS when >= 60 minutes).
  */
 export function formatCountdown(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
+  const safe = Number.isFinite(totalSeconds) ? Math.max(0, Math.floor(totalSeconds)) : 0;
   const hours = Math.floor(safe / 3600);
   const minutes = Math.floor((safe % 3600) / 60);
   const seconds = safe % 60;

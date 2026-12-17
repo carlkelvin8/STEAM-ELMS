@@ -66,10 +66,22 @@ export const INTENT_RULES: IntentRule[] = [
 export const FALLBACK_REPLY =
   'Hindi ko pa sigurado ang sagot diyan (hard-coded assistant lang ako sa ngayon 😊). Subukan mong itanong ang tungkol sa: demo accounts, courses, quizzes, student/instructor/admin portal, o SQLite.';
 
+function matchesKeyword(normalized: string, rawKeyword: string): boolean {
+  const kw = rawKeyword.trim().toLowerCase();
+  if (!kw) return false;
+  // Use word boundaries for short tokens (e.g. "hi", "hey", "db", "ar", "vr", "3d")
+  // so common words like "this", "which", "history", "feedback", or "calendar" don't false-match.
+  if (kw.length <= 3 && /^[a-z0-9]+$/.test(kw)) {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}\\b`).test(normalized);
+  }
+  return normalized.includes(kw);
+}
+
 export function getBotReply(input: string): string {
   const normalized = input.trim().toLowerCase();
   for (const rule of INTENT_RULES) {
-    if (rule.keywords.some((kw) => normalized.includes(kw))) {
+    if (rule.keywords.some((kw) => matchesKeyword(normalized, kw))) {
       return rule.reply;
     }
   }

@@ -20,7 +20,7 @@ export async function signUpWithEmail(payload: {
   });
 
   if (!response.ok) {
-    const error = await response.json();
+    const error = await response.json().catch(() => null);
     throw new Error(error?.message || 'Registration failed');
   }
 

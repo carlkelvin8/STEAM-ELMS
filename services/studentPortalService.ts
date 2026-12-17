@@ -15,6 +15,8 @@ export type StudentCourseSummary = {
   level: string;
   progress: number;
   status: 'active' | 'completed' | 'pending';
+  completedAt?: string | null;
+  updatedAt?: string | null;
   finalGrade?: number | null;
   letterGrade?: string | null;
   gradeRemarks?: string | null;
@@ -29,6 +31,7 @@ export type StudentLessonSummary = {
   title: string;
   summary: string;
   body: string;
+  sourceUrl?: string | null;
   course: string;
   module: string;
   duration: string;
@@ -81,6 +84,8 @@ export async function fetchStudentEnrollments(userId: string): Promise<StudentCo
     course_id: string;
     status: 'active' | 'completed' | 'dropped' | 'pending';
     progress: number;
+    completed_at?: string | null;
+    updated_at?: string | null;
     metadata?: unknown;
   }>;
   const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
@@ -99,6 +104,8 @@ export async function fetchStudentEnrollments(userId: string): Promise<StudentCo
         level: course?.level ?? 'beginner',
         progress: Number(e.progress ?? 0),
         status: e.status === 'completed' ? 'completed' : e.status === 'pending' ? 'pending' : 'active',
+        completedAt: e.completed_at ?? null,
+        updatedAt: e.updated_at ?? null,
         finalGrade: gradeInfo.finalGrade,
         letterGrade: gradeInfo.letterGrade,
         gradeRemarks: gradeInfo.gradeRemarks,
@@ -118,6 +125,24 @@ export async function fetchAvailableCourses(userId: string): Promise<Course[]> {
 }
 
 export async function enrollInCourse(userId: string, courseId: string): Promise<void> {
+  const { data: existing } = await supabase
+    .from('enrollments')
+    .select('id,status')
+    .eq('user_id', userId)
+    .eq('course_id', courseId)
+    .maybeSingle();
+
+  if (existing && (existing as { status?: string }).status === 'dropped') {
+    const { error: reactivateError } = await supabase
+      .from('enrollments')
+      .update({ status: 'active', progress: 0 })
+      .eq('id', (existing as { id: string }).id);
+    if (reactivateError) {
+      throw new Error(reactivateError.message || 'Unable to re-enroll in course.');
+    }
+    return;
+  }
+
   const { error } = await supabase.from('enrollments').insert({
     user_id: userId,
     course_id: courseId,
@@ -132,8 +157,12 @@ export async function enrollInCourse(userId: string, courseId: string): Promise<
 
 export async function updateEnrollmentProgress(
   enrollmentId: string,
-  progress: number
+  progress: number,
+  lessonId?: string
 ): Promise<void> {
+  if (!Number.isFinite(progress)) {
+    throw new Error('Progress must be a finite number.');
+  }
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
   const status = clamped >= 100 ? 'completed' : 'active';
   const { error } = await supabase
@@ -146,6 +175,29 @@ export async function updateEnrollmentProgress(
     .eq('id', enrollmentId);
   if (error) {
     throw new Error(error.message || 'Unable to update progress.');
+  }
+
+  if (lessonId) {
+    const { data: existingTrack } = await supabase
+      .from('progress_tracking')
+      .select('id')
+      .eq('enrollment_id', enrollmentId)
+      .eq('lesson_id', lessonId)
+      .maybeSingle();
+
+    if (existingTrack) {
+      await supabase
+        .from('progress_tracking')
+        .update({ completed: true })
+        .eq('enrollment_id', enrollmentId)
+        .eq('lesson_id', lessonId);
+    } else {
+      await supabase.from('progress_tracking').insert({
+        enrollment_id: enrollmentId,
+        lesson_id: lessonId,
+        completed: true
+      });
+    }
   }
 }
 
@@ -169,9 +221,10 @@ export async function fetchStudentLessons(userId: string): Promise<StudentLesson
 
   return lessons
     .filter((lesson) => {
+      if (lesson.published === false) return false;
       const mod = moduleMap.get(lesson.module_id);
       if (!mod) return false;
-      return enrolledMap.size === 0 || enrolledMap.has(mod.course_id);
+      return enrolledMap.has(mod.course_id);
     })
     .map((lesson) => {
       const mod = moduleMap.get(lesson.module_id);
@@ -189,6 +242,10 @@ export async function fetchStudentLessons(userId: string): Promise<StudentLesson
         (typeof contentObj?.body === 'string' && contentObj.body) ||
         lesson.summary ||
         'Review this lesson module and complete the accompanying activities.';
+      const sourceUrl =
+        typeof contentObj?.source_url === 'string' && contentObj.source_url.trim()
+          ? contentObj.source_url.trim()
+          : null;
 
       return {
         id: lesson.id,
@@ -198,6 +255,7 @@ export async function fetchStudentLessons(userId: string): Promise<StudentLesson
         title: lesson.title,
         summary: lesson.summary ?? '',
         body,
+        sourceUrl,
         course: course?.title ?? 'STEAM Course',
         module: mod?.title ?? 'Module',
         duration: lesson.duration_minutes ? `${lesson.duration_minutes} min` : '15 min',
@@ -212,7 +270,8 @@ export async function fetchStudentLessons(userId: string): Promise<StudentLesson
 export async function fetchStudentAssessments(userId: string): Promise<StudentAssessmentSummary[]> {
   if (!userId || userId === 'current-user') return [];
 
-  const [assessmentsRes, coursesRes, attemptsRes] = await Promise.all([
+  const [enrollments, assessmentsRes, coursesRes, attemptsRes] = await Promise.all([
+    fetchStudentEnrollments(userId),
     fetch('/api/lms/assessments'),
     fetch('/api/lms/courses'),
     fetch(`/api/lms/attempts?user_id=${encodeURIComponent(userId)}`)
@@ -222,6 +281,7 @@ export async function fetchStudentAssessments(userId: string): Promise<StudentAs
   const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
   const attempts: Attempt[] = attemptsRes.ok ? await attemptsRes.json() : [];
 
+  const enrolledCourseIds = new Set(enrollments.map((e) => e.id));
   const courseMap = new Map(courses.map((c) => [c.id, c]));
   const attemptByAssessment = new Map<string, Attempt>();
   for (const att of attempts) {
@@ -231,11 +291,15 @@ export async function fetchStudentAssessments(userId: string): Promise<StudentAs
   }
 
   return assessments
-    .filter((a) => a.published || a.status === 'published' || attemptByAssessment.has(a.id))
+    .filter(
+      (a) =>
+        attemptByAssessment.has(a.id) ||
+        (enrolledCourseIds.has(a.course_id) && (a.published || a.status === 'published'))
+    )
     .map((a) => {
       const attempt = attemptByAssessment.get(a.id);
       const status: StudentAssessmentSummary['status'] =
-        attempt?.status === 'graded'
+        attempt?.status === 'graded' || attempt?.status === 'returned'
           ? 'graded'
           : attempt?.status === 'submitted'
             ? 'submitted'
@@ -259,7 +323,7 @@ export async function fetchStudentCertificates(userId: string): Promise<StudentC
     .map((e) => ({
       id: `cert-${e.id}`,
       course: e.title,
-      issuedAt: formatShortDate(new Date().toISOString()),
+      issuedAt: formatShortDate(e.completedAt ?? e.updatedAt ?? new Date().toISOString()),
       status: 'issued' as const,
       code: `SF-LMS-${(e.enrollmentId ?? e.id).slice(0, 8).toUpperCase()}`
     }));
@@ -278,11 +342,20 @@ export async function fetchLearningHistory(userId: string): Promise<LearningHist
 
   const baseHours = enrollments.reduce((sum, e) => sum + Math.round(e.progress / 10), 0);
   const quizHours = attempts.length * 2;
+  const totalActivity = baseHours + quizHours;
+  if (totalActivity === 0) {
+    return [
+      { label: 'Week 1', value: 0 },
+      { label: 'Week 2', value: 0 },
+      { label: 'Week 3', value: 0 },
+      { label: 'Current', value: 0 }
+    ];
+  }
   return [
-    { label: 'Week 1', value: Math.max(2, Math.round(baseHours * 0.4)) },
-    { label: 'Week 2', value: Math.max(3, Math.round(baseHours * 0.6)) },
-    { label: 'Week 3', value: Math.max(4, Math.round(baseHours * 0.8 + quizHours)) },
-    { label: 'Current', value: Math.max(1, baseHours + quizHours) }
+    { label: 'Week 1', value: Math.round(baseHours * 0.4) },
+    { label: 'Week 2', value: Math.round(baseHours * 0.6) },
+    { label: 'Week 3', value: Math.round(baseHours * 0.8 + quizHours) },
+    { label: 'Current', value: totalActivity }
   ];
 }
 
@@ -323,6 +396,8 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
     course_id: string;
     status: 'active' | 'completed' | 'dropped' | 'pending';
     progress: number;
+    completed_at?: string | null;
+    updated_at?: string | null;
     metadata?: unknown;
   }>;
   const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
@@ -347,6 +422,8 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
         level: course?.level ?? 'beginner',
         progress: Number(e.progress ?? 0),
         status: e.status === 'completed' ? 'completed' : e.status === 'pending' ? 'pending' : 'active',
+        completedAt: e.completed_at ?? null,
+        updatedAt: e.updated_at ?? null,
         finalGrade: gradeInfo.finalGrade,
         letterGrade: gradeInfo.letterGrade,
         gradeRemarks: gradeInfo.gradeRemarks,
@@ -363,7 +440,7 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
     completed: boolean | number;
   }>;
   for (const row of progressRows) {
-    if (Boolean(row.completed) && (enrollmentIdSet.size === 0 || enrollmentIdSet.has(row.enrollment_id))) {
+    if (Boolean(row.completed) && enrollmentIdSet.has(row.enrollment_id)) {
       completedLessonIds.add(row.lesson_id);
     }
   }
@@ -401,9 +478,10 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
 
   const lessons: StudentLessonSummary[] = rawLessons
     .filter((lesson) => {
+      if (lesson.published === false) return false;
       const mod = moduleMap.get(lesson.module_id);
       if (!mod) return false;
-      return enrolledMap.size === 0 || enrolledMap.has(mod.course_id);
+      return enrolledMap.has(mod.course_id);
     })
     .map((lesson) => {
       const mod = moduleMap.get(lesson.module_id);
@@ -423,6 +501,10 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
         (typeof contentObj?.body === 'string' && contentObj.body) ||
         lesson.summary ||
         'Review this lesson module and complete the accompanying activities.';
+      const sourceUrl =
+        typeof contentObj?.source_url === 'string' && contentObj.source_url.trim()
+          ? contentObj.source_url.trim()
+          : null;
 
       return {
         id: lesson.id,
@@ -432,6 +514,7 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
         title: lesson.title,
         summary: lesson.summary ?? '',
         body,
+        sourceUrl,
         course: course?.title ?? 'STEAM Course',
         module: mod?.title ?? 'Module',
         duration: lesson.duration_minutes ? `${lesson.duration_minutes} min` : '15 min',
@@ -450,11 +533,15 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
   }
 
   const assessments: StudentAssessmentSummary[] = rawAssessments
-    .filter((a) => a.published || a.status === 'published' || attemptByAssessment.has(a.id))
+    .filter(
+      (a) =>
+        attemptByAssessment.has(a.id) ||
+        (enrolledMap.has(a.course_id) && (a.published || a.status === 'published'))
+    )
     .map((a) => {
       const attempt = attemptByAssessment.get(a.id);
       const status: StudentAssessmentSummary['status'] =
-        attempt?.status === 'graded'
+        attempt?.status === 'graded' || attempt?.status === 'returned'
           ? 'graded'
           : attempt?.status === 'submitted'
             ? 'submitted'
@@ -475,19 +562,28 @@ export async function fetchStudentPortalData(userId: string): Promise<StudentPor
     .map((e) => ({
       id: `cert-${e.id}`,
       course: e.title,
-      issuedAt: formatShortDate(new Date().toISOString()),
+      issuedAt: formatShortDate(e.completedAt ?? e.updatedAt ?? new Date().toISOString()),
       status: 'issued' as const,
       code: `SF-LMS-${(e.enrollmentId ?? e.id).slice(0, 8).toUpperCase()}`
     }));
 
   const baseHours = enrollments.reduce((sum, e) => sum + Math.round(e.progress / 10), 0);
   const quizHours = attempts.length * 2;
-  const history: LearningHistoryPoint[] = [
-    { label: 'Week 1', value: Math.max(2, Math.round(baseHours * 0.4)) },
-    { label: 'Week 2', value: Math.max(3, Math.round(baseHours * 0.6)) },
-    { label: 'Week 3', value: Math.max(4, Math.round(baseHours * 0.8 + quizHours)) },
-    { label: 'Current', value: Math.max(1, baseHours + quizHours) }
-  ];
+  const totalActivity = baseHours + quizHours;
+  const history: LearningHistoryPoint[] =
+    totalActivity === 0
+      ? [
+          { label: 'Week 1', value: 0 },
+          { label: 'Week 2', value: 0 },
+          { label: 'Week 3', value: 0 },
+          { label: 'Current', value: 0 }
+        ]
+      : [
+          { label: 'Week 1', value: Math.round(baseHours * 0.4) },
+          { label: 'Week 2', value: Math.round(baseHours * 0.6) },
+          { label: 'Week 3', value: Math.round(baseHours * 0.8 + quizHours) },
+          { label: 'Current', value: totalActivity }
+        ];
 
   return {
     enrollments,

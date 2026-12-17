@@ -7,6 +7,8 @@ export function useFetch<T>(url: string) {
 
   useEffect(() => {
     let mounted = true;
+    setLoading(true);
+    setError(null);
 
     async function fetchData() {
       try {
@@ -18,6 +20,7 @@ export function useFetch<T>(url: string) {
         const payload = (await response.json()) as T;
         if (mounted) {
           setData(payload);
+          setError(null);
         }
       } catch (err) {
         if (mounted) {

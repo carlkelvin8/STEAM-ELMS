@@ -12,7 +12,7 @@ export type ParsedSubmissionResponse = {
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif']);
 
 function detectAttachmentKind(url: string): SubmissionAttachment['kind'] {
-  const clean = url.split('?')[0].toLowerCase();
+  const clean = url.split(/[?#]/)[0].toLowerCase();
   const ext = clean.split('.').pop() ?? '';
   if (ext === 'pdf') return 'pdf';
   if (IMAGE_EXTENSIONS.has(ext)) return 'image';
@@ -20,7 +20,7 @@ function detectAttachmentKind(url: string): SubmissionAttachment['kind'] {
 }
 
 function extractFileName(url: string): string {
-  const clean = url.split('?')[0];
+  const clean = url.split(/[?#]/)[0];
   const segment = clean.split('/').pop() || 'attachment';
   try {
     return decodeURIComponent(segment);
@@ -40,6 +40,10 @@ export function extractAttachmentsAndText(rawResponse: unknown): ParsedSubmissio
     return { text: rawResponse ? 'True' : 'False', attachments: [] };
   }
 
+  if (rawResponse && typeof rawResponse === 'object') {
+    return { text: JSON.stringify(rawResponse), attachments: [] };
+  }
+
   const textValue = String(rawResponse ?? '').trim();
   if (!textValue) {
     return { text: '', attachments: [] };
@@ -51,7 +55,11 @@ export function extractAttachmentsAndText(rawResponse: unknown): ParsedSubmissio
 
   for (const line of lines) {
     const match = line.trim().match(/^Attachment:\s*(\S+)$/i);
-    if (match && (match[1].startsWith('/api/lms/uploads/') || match[1].startsWith('/uploads/'))) {
+    if (
+      match &&
+      (match[1].startsWith('/api/lms/uploads/') || match[1].startsWith('/uploads/')) &&
+      !match[1].includes('..')
+    ) {
       const url = match[1];
       attachments.push({
         url,

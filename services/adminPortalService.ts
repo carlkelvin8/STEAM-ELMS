@@ -164,16 +164,21 @@ export async function fetchInstitutions(): Promise<InstitutionSummary[]> {
   }>;
   const courses: Course[] = coursesRes.ok ? await coursesRes.json() : [];
 
-  return institutions.map((inst, index) => ({
-    id: inst.id,
-    name: inst.name,
-    slug: inst.slug,
-    website: inst.website ?? '',
-    region: inst.website || 'Local Campus',
-    courses: index === 0 ? courses.length : 0,
-    activeUsers: index === 0 ? users.length : 0,
-    status: 'active' as const
-  }));
+  return institutions.map((inst, index) => {
+    const matchedCourses = courses.filter(
+      (c) => c.institution_id === inst.id || (!c.institution_id && index === 0)
+    ).length;
+    return {
+      id: inst.id,
+      name: inst.name,
+      slug: inst.slug,
+      website: inst.website ?? '',
+      region: inst.website || 'Local Campus',
+      courses: matchedCourses,
+      activeUsers: index === 0 ? users.length : 0,
+      status: 'active' as const
+    };
+  });
 }
 
 export async function createInstitution(payload: {
@@ -259,7 +264,12 @@ export async function fetchModerationTasks(): Promise<ModerationTask[]> {
     contentTitle: a.title,
     course: courseMap.get(a.course_id) ?? 'Course',
     submittedBy: (a.created_by && userMap.get(a.created_by)) || 'Instructor',
-    status: a.published || a.status === 'published' ? 'published' : 'draft',
+    status:
+      a.status === 'archived'
+        ? 'archived'
+        : a.published || a.status === 'published'
+          ? 'published'
+          : 'draft',
     assigned: 'Admin Review'
   }));
 
