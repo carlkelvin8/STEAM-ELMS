@@ -54,7 +54,7 @@ export interface UserRole {
 export type CourseStatus = 'draft' | 'published' | 'archived';
 export type EnrollmentStatus = 'active' | 'completed' | 'dropped' | 'pending';
 export type AssessmentType = 'quiz' | 'assignment' | 'survey';
-export type QuestionType = 'multiple_choice' | 'multiple_select' | 'short_answer' | 'boolean';
+export type QuestionType = 'multiple_choice' | 'multiple_select' | 'short_answer' | 'boolean' | 'essay';
 export type AttemptStatus = 'in_progress' | 'submitted' | 'graded' | 'returned';
 export type AnnouncementTarget = 'all' | 'students' | 'instructors';
 export type CertificateStatus = 'issued' | 'revoked';
@@ -206,6 +206,7 @@ export interface Question {
 export interface Attempt {
   id: string;
   assessment_id: string;
+  user_id?: string;
   enrollment_id: string;
   started_at: string;
   submitted_at?: string;

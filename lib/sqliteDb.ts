@@ -161,6 +161,21 @@ function initSchema(db: SqliteDatabase) {
       FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS progress_tracking (
+      id TEXT PRIMARY KEY,
+      enrollment_id TEXT NOT NULL,
+      lesson_id TEXT NOT NULL,
+      completed INTEGER NOT NULL DEFAULT 0,
+      completed_at TEXT,
+      score REAL,
+      metadata TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (enrollment_id, lesson_id),
+      FOREIGN KEY (enrollment_id) REFERENCES enrollments(id) ON DELETE CASCADE,
+      FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS assessments (
       id TEXT PRIMARY KEY,
       course_id TEXT NOT NULL,

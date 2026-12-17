@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS user_roles (
 CREATE TYPE course_status AS ENUM ('draft', 'published', 'archived');
 CREATE TYPE enrollment_status AS ENUM ('active', 'completed', 'dropped', 'pending');
 CREATE TYPE assessment_type AS ENUM ('quiz', 'assignment', 'survey');
-CREATE TYPE question_type AS ENUM ('multiple_choice', 'multiple_select', 'short_answer', 'boolean');
+CREATE TYPE question_type AS ENUM ('multiple_choice', 'multiple_select', 'short_answer', 'boolean', 'essay');
 CREATE TYPE attempt_status AS ENUM ('in_progress', 'submitted', 'graded', 'returned');
 CREATE TYPE announcement_target AS ENUM ('all', 'students', 'instructors');
 CREATE TYPE certificate_status AS ENUM ('issued', 'revoked');
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS courses (
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   FOREIGN KEY (institution_id) REFERENCES institutions (id) ON DELETE SET NULL,
-  FOREIGN KEY (created_by) REFERENCES app_users (id) ON DELETE SET NULL
+  FOREIGN KEY (created_by) REFERENCES app_users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS course_categories (
@@ -265,7 +265,7 @@ CREATE TABLE IF NOT EXISTS announcements (
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE,
   FOREIGN KEY (institution_id) REFERENCES institutions (id) ON DELETE CASCADE,
-  FOREIGN KEY (created_by) REFERENCES app_users (id) ON DELETE SET NULL
+  FOREIGN KEY (created_by) REFERENCES app_users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS certificates (
@@ -390,76 +390,122 @@ CREATE POLICY profiles_insert ON profiles FOR INSERT WITH CHECK (user_id = auth.
 
 ALTER TABLE user_roles ENABLE ROW LEVEL SECURITY;
 CREATE POLICY user_roles_admin_select ON user_roles FOR SELECT USING (public.is_admin());
-CREATE POLICY user_roles_admin_modify ON user_roles FOR INSERT, UPDATE, DELETE USING (public.is_admin());
+CREATE POLICY user_roles_admin_insert ON user_roles FOR INSERT WITH CHECK (public.is_admin());
+CREATE POLICY user_roles_admin_update ON user_roles FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY user_roles_admin_delete ON user_roles FOR DELETE USING (public.is_admin());
 
 ALTER TABLE roles ENABLE ROW LEVEL SECURITY;
 CREATE POLICY roles_select ON roles FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY roles_admin_modify ON roles FOR INSERT, UPDATE, DELETE USING (public.is_admin());
+CREATE POLICY roles_admin_insert ON roles FOR INSERT WITH CHECK (public.is_admin());
+CREATE POLICY roles_admin_update ON roles FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY roles_admin_delete ON roles FOR DELETE USING (public.is_admin());
 
 ALTER TABLE institutions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY institutions_select ON institutions FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY institutions_admin_modify ON institutions FOR INSERT, UPDATE, DELETE USING (public.is_admin());
+CREATE POLICY institutions_admin_insert ON institutions FOR INSERT WITH CHECK (public.is_admin());
+CREATE POLICY institutions_admin_update ON institutions FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY institutions_admin_delete ON institutions FOR DELETE USING (public.is_admin());
 
 ALTER TABLE courses ENABLE ROW LEVEL SECURITY;
 CREATE POLICY courses_select ON courses FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY courses_manage ON courses FOR INSERT, UPDATE, DELETE USING (public.can_manage_course(id));
 CREATE POLICY courses_insert ON courses FOR INSERT WITH CHECK (created_by = auth.uid() OR public.is_admin());
+CREATE POLICY courses_update ON courses FOR UPDATE USING (public.can_manage_course(id)) WITH CHECK (public.can_manage_course(id));
+CREATE POLICY courses_delete ON courses FOR DELETE USING (public.can_manage_course(id));
 
 ALTER TABLE course_categories ENABLE ROW LEVEL SECURITY;
 CREATE POLICY course_categories_select ON course_categories FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY course_categories_admin_modify ON course_categories FOR INSERT, UPDATE, DELETE USING (public.is_admin());
+CREATE POLICY course_categories_admin_insert ON course_categories FOR INSERT WITH CHECK (public.is_admin());
+CREATE POLICY course_categories_admin_update ON course_categories FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY course_categories_admin_delete ON course_categories FOR DELETE USING (public.is_admin());
 
 ALTER TABLE modules ENABLE ROW LEVEL SECURITY;
 CREATE POLICY modules_select ON modules FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY modules_manage ON modules FOR INSERT, UPDATE, DELETE USING (public.can_manage_course(course_id));
+CREATE POLICY modules_insert ON modules FOR INSERT WITH CHECK (public.can_manage_course(course_id));
+CREATE POLICY modules_update ON modules FOR UPDATE USING (public.can_manage_course(course_id)) WITH CHECK (public.can_manage_course(course_id));
+CREATE POLICY modules_delete ON modules FOR DELETE USING (public.can_manage_course(course_id));
 
 ALTER TABLE lessons ENABLE ROW LEVEL SECURITY;
 CREATE POLICY lessons_select ON lessons FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY lessons_manage ON lessons FOR INSERT, UPDATE, DELETE USING (public.can_manage_course((SELECT course_id FROM modules WHERE modules.id = module_id)));
+CREATE POLICY lessons_insert ON lessons FOR INSERT WITH CHECK (public.can_manage_course((SELECT course_id FROM modules WHERE modules.id = module_id)));
+CREATE POLICY lessons_update ON lessons FOR UPDATE USING (public.can_manage_course((SELECT course_id FROM modules WHERE modules.id = module_id))) WITH CHECK (public.can_manage_course((SELECT course_id FROM modules WHERE modules.id = module_id)));
+CREATE POLICY lessons_delete ON lessons FOR DELETE USING (public.can_manage_course((SELECT course_id FROM modules WHERE modules.id = module_id)));
 
 ALTER TABLE learning_materials ENABLE ROW LEVEL SECURITY;
 CREATE POLICY materials_select ON learning_materials FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY materials_manage ON learning_materials FOR INSERT, UPDATE, DELETE USING (public.can_manage_lesson(lesson_id));
+CREATE POLICY materials_insert ON learning_materials FOR INSERT WITH CHECK (public.can_manage_lesson(lesson_id));
+CREATE POLICY materials_update ON learning_materials FOR UPDATE USING (public.can_manage_lesson(lesson_id)) WITH CHECK (public.can_manage_lesson(lesson_id));
+CREATE POLICY materials_delete ON learning_materials FOR DELETE USING (public.can_manage_lesson(lesson_id));
 
 ALTER TABLE enrollments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY enrollments_self_select ON enrollments FOR SELECT USING (user_id = auth.uid() OR public.is_admin());
-CREATE POLICY enrollments_self_modify ON enrollments FOR UPDATE USING (user_id = auth.uid() OR public.is_admin());
+CREATE POLICY enrollments_self_modify ON enrollments FOR UPDATE USING (user_id = auth.uid() OR public.is_admin()) WITH CHECK (user_id = auth.uid() OR public.is_admin());
 CREATE POLICY enrollments_insert ON enrollments FOR INSERT WITH CHECK (user_id = auth.uid() OR public.is_admin());
 CREATE POLICY enrollments_delete ON enrollments FOR DELETE USING (public.is_admin());
 
 ALTER TABLE progress_tracking ENABLE ROW LEVEL SECURITY;
-CREATE POLICY progress_self ON progress_tracking FOR SELECT, INSERT, UPDATE USING (
+CREATE POLICY progress_self_select ON progress_tracking FOR SELECT USING (
+  enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid()) OR public.is_admin()
+);
+CREATE POLICY progress_self_insert ON progress_tracking FOR INSERT WITH CHECK (
+  enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid()) OR public.is_admin()
+);
+CREATE POLICY progress_self_update ON progress_tracking FOR UPDATE USING (
+  enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid()) OR public.is_admin()
+) WITH CHECK (
   enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid()) OR public.is_admin()
 );
 
 ALTER TABLE assessments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY assessments_select ON assessments FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY assessments_manage ON assessments FOR INSERT, UPDATE, DELETE USING (public.can_manage_course(course_id));
+CREATE POLICY assessments_insert ON assessments FOR INSERT WITH CHECK (public.can_manage_course(course_id));
+CREATE POLICY assessments_update ON assessments FOR UPDATE USING (public.can_manage_course(course_id)) WITH CHECK (public.can_manage_course(course_id));
+CREATE POLICY assessments_delete ON assessments FOR DELETE USING (public.can_manage_course(course_id));
 
 ALTER TABLE questions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY questions_select ON questions FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY questions_manage ON questions FOR INSERT, UPDATE, DELETE USING (public.can_manage_course((SELECT course_id FROM assessments WHERE assessments.id = assessment_id)));
+CREATE POLICY questions_insert ON questions FOR INSERT WITH CHECK (public.can_manage_course((SELECT course_id FROM assessments WHERE assessments.id = assessment_id)));
+CREATE POLICY questions_update ON questions FOR UPDATE USING (public.can_manage_course((SELECT course_id FROM assessments WHERE assessments.id = assessment_id))) WITH CHECK (public.can_manage_course((SELECT course_id FROM assessments WHERE assessments.id = assessment_id)));
+CREATE POLICY questions_delete ON questions FOR DELETE USING (public.can_manage_course((SELECT course_id FROM assessments WHERE assessments.id = assessment_id)));
 
 ALTER TABLE attempts ENABLE ROW LEVEL SECURITY;
-CREATE POLICY attempts_self ON attempts FOR SELECT, INSERT, UPDATE USING (
+CREATE POLICY attempts_self_select ON attempts FOR SELECT USING (
+  enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid()) OR public.is_admin()
+);
+CREATE POLICY attempts_self_insert ON attempts FOR INSERT WITH CHECK (
+  enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid()) OR public.is_admin()
+);
+CREATE POLICY attempts_self_update ON attempts FOR UPDATE USING (
+  enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid()) OR public.is_admin()
+) WITH CHECK (
   enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid()) OR public.is_admin()
 );
 
 ALTER TABLE answers ENABLE ROW LEVEL SECURITY;
-CREATE POLICY answers_self ON answers FOR SELECT, INSERT, UPDATE USING (
+CREATE POLICY answers_self_select ON answers FOR SELECT USING (
+  attempt_id IN (SELECT id FROM attempts WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid())) OR public.is_admin()
+);
+CREATE POLICY answers_self_insert ON answers FOR INSERT WITH CHECK (
+  attempt_id IN (SELECT id FROM attempts WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid())) OR public.is_admin()
+);
+CREATE POLICY answers_self_update ON answers FOR UPDATE USING (
+  attempt_id IN (SELECT id FROM attempts WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid())) OR public.is_admin()
+) WITH CHECK (
   attempt_id IN (SELECT id FROM attempts WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid())) OR public.is_admin()
 );
 
 ALTER TABLE announcements ENABLE ROW LEVEL SECURITY;
 CREATE POLICY announcements_select ON announcements FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY announcements_manage ON announcements FOR INSERT, UPDATE, DELETE USING (public.is_admin());
+CREATE POLICY announcements_insert ON announcements FOR INSERT WITH CHECK (public.is_admin());
+CREATE POLICY announcements_update ON announcements FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY announcements_delete ON announcements FOR DELETE USING (public.is_admin());
 
 ALTER TABLE certificates ENABLE ROW LEVEL SECURITY;
 CREATE POLICY certificates_self ON certificates FOR SELECT USING (
   enrollment_id IN (SELECT id FROM enrollments WHERE user_id = auth.uid()) OR public.is_admin()
 );
-CREATE POLICY certificates_insert ON certificates FOR INSERT USING (public.is_admin());
-CREATE POLICY certificates_modify ON certificates FOR UPDATE, DELETE USING (public.is_admin());
+CREATE POLICY certificates_insert ON certificates FOR INSERT WITH CHECK (public.is_admin());
+CREATE POLICY certificates_update ON certificates FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY certificates_delete ON certificates FOR DELETE USING (public.is_admin());
 
 ALTER TABLE analytics_events ENABLE ROW LEVEL SECURITY;
 CREATE POLICY analytics_events_insert ON analytics_events FOR INSERT WITH CHECK (user_id = auth.uid() OR public.is_admin());
@@ -470,4 +516,4 @@ CREATE POLICY activity_logs_insert ON activity_logs FOR INSERT WITH CHECK (user_
 CREATE POLICY activity_logs_select ON activity_logs FOR SELECT USING (public.is_admin());
 
 ALTER TABLE system_settings ENABLE ROW LEVEL SECURITY;
-CREATE POLICY system_settings_admin ON system_settings FOR SELECT, INSERT, UPDATE, DELETE USING (public.is_admin());
+CREATE POLICY system_settings_admin ON system_settings FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
